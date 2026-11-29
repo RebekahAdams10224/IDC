@@ -1,0 +1,7 @@
+streamlit
+streamlit-js-eval
+googlemaps
+requests
+pandas
+openpyxl
+scikit-learn
