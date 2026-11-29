@@ -20,7 +20,7 @@ if not API_KEY:
     st.error("Please add GOOGLE_MAPS_API_KEY in your Streamlit Secrets.")
     st.stop()
 
-# 2. State Initialization for Multi-Step Wizard
+# 2. State Initialization
 if "step" not in st.session_state:
     st.session_state.step = 1
 if "user_coords" not in st.session_state:
@@ -40,91 +40,138 @@ if "results" not in st.session_state:
 if "dice_winner" not in st.session_state:
     st.session_state.dice_winner = None
 
+# Exact granular cuisines reflecting your latest spreadsheet data
 ALL_CUISINES = [
-    "Mediterranean",
+    "American",
     "Asian",
-    "Mexican",
-    "Health Foods & Bowls",
-    "Pizza & Italian",
-    "Sandwiches & Deli",
     "Barbecue",
-    "American (Burgers)",
-    "American (Chicken & Wings)",
-    "American / Pub",
+    "Breakfast",
+    "Brewery",
+    "Cafe",
+    "Chinese",
+    "Health Foods & Bowls",
+    "Indian",
+    "Italian",
+    "Japanese",
+    "Mediterranean",
+    "Mexican",
+    "Pizza",
+    "Sandwiches & Deli",
+    "Seafood",
+    "Steak",
+    "Thai",
+    "Vietnamese",
 ]
 
 BRAND_CUISINE_MAP = {
-    r"\b(better blend|currito|clean eatz|corelife|bibibop|tropical smoothie|smoothie king|vitality bowls)\b": "Health Foods & Bowls",
-    r"\b(taste of jerusalem|anatolian grill|al-madina|cedar land|taziki'?s|pita pit|naf naf|halal guys)\b": "Mediterranean",
-    r"\b(taco bell|chipotle|qdoba|del taco|moe's|agave & rye)\b": "Mexican",
-    r"\b(mcdonald'?s|burger king|wendy'?s|culver'?s|five guys|sonic|white castle)\b": "American (Burgers)",
-    r"\b(chick-fil-a|kfc|popeyes|raising cane'?s|church'?s|wingstop|roosters)\b": "American (Chicken & Wings)",
-    r"\b(arby'?s|subway|jersey mike'?s|jimmy john'?s|firehouse subs|penn station|panera)\b": "Sandwiches & Deli",
-    r"\b(domino'?s|pizza hut|papa john'?s|little caesars|marion'?s|cassano'?s|donatos|mod pizza)\b": "Pizza & Italian",
-    r"\b(panda express|pei wei)\b": "Asian",
+    r"\b(better blend|currito|clean eatz|corelife|bibibop|tropical smoothie|smoothie king|pulp juice|playa bowls|frutta bowls)\b": "Health Foods & Bowls",
+    r"\b(taste of jerusalem|anatolian grill|al-madina|cedar land|cedarland|taziki'?s|pita pit|naf naf|halal guys|gyro palace|yaffa grill)\b": "Mediterranean",
+    r"\b(taco bell|chipotle|qdoba|del taco|moe's|agave & rye|victor'?s taco|el toro|chiapas|el rancho grande|sueño|taqueria)\b": "Mexican",
+    r"\b(mcdonald'?s|burger king|wendy'?s|culver'?s|five guys|sonic|white castle|smashburger|rally'?s)\b": "American",
+    r"\b(chick-fil-a|kfc|popeyes|raising cane'?s|church'?s|wingstop|roosters|buffalo wild wings)\b": "American",
+    r"\b(arby'?s|subway|jersey mike'?s|jimmy john'?s|firehouse subs|penn station|mcalister'?s|dibella'?s)\b": "Sandwiches & Deli",
+    r"\b(domino'?s|pizza hut|papa john'?s|little caesars|marion'?s|cassano'?s|marco'?s|donatos|old scratch|gionino'?s|jet'?s pizza)\b": "Pizza",
+    r"\b(first watch|legacy pancake|original pancake|waffle house|brunch pub)\b": "Breakfast",
+    r"\b(city barbecue|city bbq)\b": "Barbecue",
 }
 
 
 def extract_cuisine(name, primary_type, types):
     name_lower = name.lower()
+
+    # Brand mapping
     for pattern, cuisine in BRAND_CUISINE_MAP.items():
         if re.search(pattern, name_lower):
             return cuisine
 
+    # Strict name keywords
     if any(
         w in name_lower
         for w in [
             "gyro",
+            "gyros",
             "shawarma",
             "mediterranean",
             "pita",
             "falafel",
             "kebab",
+            "kabob",
+            "hummus",
             "greek",
             "turkish",
             "jerusalem",
+            "anatolian",
+            "yaffa",
         ]
     ):
         return "Mediterranean"
+
     if any(
         w in name_lower
         for w in [
-            "better blend",
-            "currito",
-            "clean eatz",
-            "corelife",
-            "bibibop",
+            "blend",
             "smoothie",
+            "juice",
             "salad bowl",
+            "clean eatz",
+            "currito",
+            "playa bowls",
+            "vitality bowls",
         ]
     ):
         return "Health Foods & Bowls"
+
+    if any(w in name_lower for w in ["thai", "pad thai", "bangkok"]):
+        return "Thai"
+    if any(w in name_lower for w in ["vietnamese", "pho ", "wat da pho"]):
+        return "Vietnamese"
+    if any(
+        w in name_lower
+        for w in ["japanese", "sushi", "ramen", "hibachi", "teriyaki"]
+    ):
+        return "Japanese"
+    if any(
+        w in name_lower
+        for w in ["chinese", "szechuan", "mandarin", "wok", "dim sum"]
+    ):
+        return "Chinese"
+    if any(
+        w in name_lower
+        for w in ["indian", "curry", "tandoori", "tikka", "masala"]
+    ):
+        return "Indian"
+    if any(w in name_lower for w in ["asian", "kpot", "noodle", "mongolian"]):
+        return "Asian"
+
     if any(
         w in name_lower
         for w in [
-            "asian",
-            "wok",
-            "dim sum",
-            "noodle",
-            "chinese",
-            "japanese",
-            "sushi",
-            "ramen",
-            "thai",
-            "indian",
+            "taco",
+            "cantina",
+            "mexican",
+            "burrito",
+            "taqueria",
+            "agave & rye",
         ]
-    ):
-        return "Asian"
-    if any(
-        w in name_lower
-        for w in ["taco", "cantina", "mexican", "burrito", "agave & rye"]
     ):
         return "Mexican"
     if any(
         w in name_lower
-        for w in ["pizza", "pizzeria", "trattoria", "pasta", "italian"]
+        for w in [
+            "pizza",
+            "pizzeria",
+            "marion's",
+            "cassano's",
+            "donatos",
+            "pies & pints",
+        ]
     ):
-        return "Pizza & Italian"
+        return "Pizza"
+    if any(
+        w in name_lower
+        for w in ["italian", "trattoria", "pasta", "piada", "fazoli"]
+    ):
+        return "Italian"
     if any(
         w in name_lower
         for w in [
@@ -132,19 +179,28 @@ def extract_cuisine(name, primary_type, types):
             "jersey mike",
             "jimmy john",
             "arby",
-            "panera",
-            "sandwich",
             "deli",
+            "sandwich",
+            "panera",
+            "subs",
         ]
     ):
         return "Sandwiches & Deli"
-    if any(w in name_lower for w in ["bbq", "barbeque", "smokehouse"]):
+    if any(
+        w in name_lower
+        for w in ["bbq", "barbeque", "smokehouse", "city barbecue"]
+    ):
         return "Barbecue"
-    if any(w in name_lower for w in ["burger", "culver", "five guys", "wendy"]):
-        return "American (Burgers)"
-    if any(w in name_lower for w in ["wing", "wings", "roosters", "cane"]):
-        return "American (Chicken & Wings)"
+    if any(w in name_lower for w in ["pancake", "waffle", "brunch", "breakfast"]):
+        return "Breakfast"
+    if any(w in name_lower for w in ["brewery", "brewing", "brewpub", "ale"]):
+        return "Brewery"
+    if any(w in name_lower for w in ["steakhouse", "chophouse", "steak"]):
+        return "Steak"
+    if any(w in name_lower for w in ["seafood", "cajun", "fish"]):
+        return "Seafood"
 
+    # Fallback clean tags
     ignored = {
         "restaurant",
         "food",
@@ -158,10 +214,10 @@ def extract_cuisine(name, primary_type, types):
             cleaned = t.replace("_restaurant", "").replace("_", " ").title()
             if "Greek" in cleaned or "Middle Eastern" in cleaned:
                 return "Mediterranean"
-            if "Fast Food" not in cleaned:
+            if "Fast Food" not in cleaned and cleaned in ALL_CUISINES:
                 return cleaned
 
-    return "American / Pub"
+    return "American"
 
 
 def parse_price(price_level_str):
@@ -233,12 +289,13 @@ def fetch_places(api_key, lat, lng):
         ),
     }
     queries = [
-        "best restaurants",
+        "restaurants",
         "mediterranean greek gyro",
-        "asian restaurant sushi",
+        "asian restaurant sushi thai chinese",
         "health food smoothies bowls",
-        "casual dining bar grill",
+        "pizza italian",
         "mexican tacos",
+        "bbq breakfast",
     ]
     seen = set()
     restaurants = []
@@ -300,7 +357,7 @@ st.progress(progress_values[st.session_state.step])
 # ==========================================
 if st.session_state.step == 1:
     st.subheader("Step 1: Where & How Far?")
-    st.caption("Let's set your starting point and driving boundary.")
+    st.caption("Set your starting point and driving boundary.")
 
     loc_mode = st.radio(
         "Choose location method:",
@@ -317,9 +374,7 @@ if st.session_state.step == 1:
             )
             st.success("GPS locked!")
         else:
-            st.info(
-                "Click 'Allow' on your browser's location prompt, or switch to 'Enter Address'."
-            )
+            st.info("Allow browser location access or switch to 'Enter Address'.")
     else:
         addr = st.text_input("Your Location", "Centerville, OH")
         if addr:
@@ -473,7 +528,7 @@ elif st.session_state.step == 3:
 # ==========================================
 elif st.session_state.step == 4:
     st.subheader("🎯 Your Curated Choices")
-    st.caption("Psychology says: pick from these 3. No second-guessing!")
+    st.caption("Pick from your top recommendations—no second-guessing!")
 
     results = st.session_state.results
 
@@ -512,7 +567,7 @@ elif st.session_state.step == 4:
                 deduped.append((label, item))
                 seen.add(item["name"])
 
-        # Display 3 Cards
+        # Display Cards
         for label, pick in deduped:
             with st.container(border=True):
                 c1, c2 = st.columns([3, 1])
@@ -552,7 +607,7 @@ elif st.session_state.step == 4:
                 st.session_state.dice_winner = None
                 st.rerun()
 
-        # Display Dice Winner Persistently
+        # Display Dice Winner
         if st.session_state.dice_winner:
             st.balloons()
             winner = st.session_state.dice_winner
