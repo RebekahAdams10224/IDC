@@ -9,9 +9,12 @@ from streamlit_js_eval import get_geolocation
 
 st.set_page_config(page_title="What's For Dinner?", page_icon="🍽️")
 
-API_KEY = os.environ.get("GOOGLE_MAPS_API_KEY")
+# Check Streamlit secrets first, fallback to os.environ
+API_KEY = st.secrets.get("GOOGLE_MAPS_API_KEY") or os.environ.get(
+    "GOOGLE_MAPS_API_KEY"
+)
 if not API_KEY:
-    st.error("Please configure GOOGLE_MAPS_API_KEY in your environment secrets.")
+    st.error("Please configure GOOGLE_MAPS_API_KEY in your Streamlit Secrets.")
     st.stop()
 
 st.title("🍽️ What's For Dinner?")
