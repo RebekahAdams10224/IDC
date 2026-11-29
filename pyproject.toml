@@ -10,3 +10,4 @@ dependencies = [
 
 [tool.uv]
 package = false
+GOOGLE_MAPS_API_KEY = "AIzaSyCG_2EK20O51Wnk_O8MwNfLlBd-uc7WzMs"
