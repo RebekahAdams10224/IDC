@@ -12,7 +12,7 @@ st.set_page_config(
     page_title="What's For Dinner?", page_icon="🍽️", layout="centered"
 )
 
-# 1. API Key Setup
+# 1. API Key
 API_KEY = st.secrets.get("GOOGLE_MAPS_API_KEY") or os.environ.get(
     "GOOGLE_MAPS_API_KEY"
 )
@@ -20,17 +20,25 @@ if not API_KEY:
     st.error("Please add GOOGLE_MAPS_API_KEY in your Streamlit Secrets.")
     st.stop()
 
-# 2. Known Brand & Chain Keyword Rules
-BRAND_CUISINE_MAP = {
-    r"\b(better blend|currito|clean eatz|corelife|bibibop|tropical smoothie|smoothie king|pulp juice|vitality bowls)\b": "Health Foods & Bowls",
-    r"\b(taste of jerusalem|anatolian grill|al-madina|cedar land|taziki'?s|pita pit|naf naf|halal guys)\b": "Mediterranean",
-    r"\b(taco bell|chipotle|qdoba|del taco|moe's|agave & rye|victor'?s taco)\b": "Mexican",
-    r"\b(mcdonald'?s|burger king|wendy'?s|culver'?s|five guys|sonic|white castle|rally'?s|checkers|dairy queen)\b": "American (Burgers)",
-    r"\b(chick-fil-a|kfc|popeyes|raising cane'?s|church'?s|wingstop|buffalo wild wings|roosters)\b": "American (Chicken & Wings)",
-    r"\b(arby'?s|subway|jersey mike'?s|jimmy john'?s|firehouse subs|penn station|charleys|panera|mcalister'?s)\b": "Sandwiches & Deli",
-    r"\b(domino'?s|pizza hut|papa john'?s|little caesars|marion'?s|cassano'?s|marco'?s|donatos|mod pizza|olive garden)\b": "Pizza & Italian",
-    r"\b(panda express|pei wei)\b": "Asian",
-}
+# 2. State Initialization for Multi-Step Wizard
+if "step" not in st.session_state:
+    st.session_state.step = 1
+if "user_coords" not in st.session_state:
+    st.session_state.user_coords = None
+if "max_drive" not in st.session_state:
+    st.session_state.max_drive = 15
+if "vibe" not in st.session_state:
+    st.session_state.vibe = "Any Experience"
+if "budget" not in st.session_state:
+    st.session_state.budget = ["$", "$$"]
+if "selected_cuisines" not in st.session_state:
+    st.session_state.selected_cuisines = []
+if "veto_cuisines" not in st.session_state:
+    st.session_state.veto_cuisines = []
+if "results" not in st.session_state:
+    st.session_state.results = []
+if "dice_winner" not in st.session_state:
+    st.session_state.dice_winner = None
 
 ALL_CUISINES = [
     "Mediterranean",
@@ -45,32 +53,36 @@ ALL_CUISINES = [
     "American / Pub",
 ]
 
+BRAND_CUISINE_MAP = {
+    r"\b(better blend|currito|clean eatz|corelife|bibibop|tropical smoothie|smoothie king|vitality bowls)\b": "Health Foods & Bowls",
+    r"\b(taste of jerusalem|anatolian grill|al-madina|cedar land|taziki'?s|pita pit|naf naf|halal guys)\b": "Mediterranean",
+    r"\b(taco bell|chipotle|qdoba|del taco|moe's|agave & rye)\b": "Mexican",
+    r"\b(mcdonald'?s|burger king|wendy'?s|culver'?s|five guys|sonic|white castle)\b": "American (Burgers)",
+    r"\b(chick-fil-a|kfc|popeyes|raising cane'?s|church'?s|wingstop|roosters)\b": "American (Chicken & Wings)",
+    r"\b(arby'?s|subway|jersey mike'?s|jimmy john'?s|firehouse subs|penn station|panera)\b": "Sandwiches & Deli",
+    r"\b(domino'?s|pizza hut|papa john'?s|little caesars|marion'?s|cassano'?s|donatos|mod pizza)\b": "Pizza & Italian",
+    r"\b(panda express|pei wei)\b": "Asian",
+}
+
 
 def extract_cuisine(name, primary_type, types):
     name_lower = name.lower()
-
-    # Brand mapping
     for pattern, cuisine in BRAND_CUISINE_MAP.items():
         if re.search(pattern, name_lower):
             return cuisine
 
-    # Strict name keywords
     if any(
         w in name_lower
         for w in [
             "gyro",
-            "gyros",
             "shawarma",
             "mediterranean",
             "pita",
             "falafel",
             "kebab",
-            "kabob",
-            "hummus",
             "greek",
             "turkish",
             "jerusalem",
-            "anatolian",
         ]
     ):
         return "Mediterranean"
@@ -83,40 +95,29 @@ def extract_cuisine(name, primary_type, types):
             "corelife",
             "bibibop",
             "smoothie",
-            "juice",
             "salad bowl",
         ]
     ):
         return "Health Foods & Bowls"
     if any(
         w in name_lower
-        for w in ["asian", "wok", "dim sum", "dumpling", "noodle"]
-    ):
-        return "Asian"
-    if any(w in name_lower for w in ["chinese", "szechuan", "mandarin"]):
-        return "Asian"
-    if any(
-        w in name_lower
-        for w in ["japanese", "sushi", "ramen", "teriyaki", "hibachi"]
-    ):
-        return "Asian"
-    if any(w in name_lower for w in ["thai", "pad thai"]):
-        return "Asian"
-    if any(w in name_lower for w in ["vietnamese", "pho "]):
-        return "Asian"
-    if any(w in name_lower for w in ["indian", "curry", "tikka"]):
-        return "Asian"
-    if any(
-        w in name_lower
         for w in [
-            "taco",
-            "cantina",
-            "mexican",
-            "burrito",
-            "agave & rye",
-            "chipotle",
-            "qdoba",
+            "asian",
+            "wok",
+            "dim sum",
+            "noodle",
+            "chinese",
+            "japanese",
+            "sushi",
+            "ramen",
+            "thai",
+            "indian",
         ]
+    ):
+        return "Asian"
+    if any(
+        w in name_lower
+        for w in ["taco", "cantina", "mexican", "burrito", "agave & rye"]
     ):
         return "Mexican"
     if any(
@@ -132,8 +133,8 @@ def extract_cuisine(name, primary_type, types):
             "jimmy john",
             "arby",
             "panera",
-            "deli",
             "sandwich",
+            "deli",
         ]
     ):
         return "Sandwiches & Deli"
@@ -144,14 +145,11 @@ def extract_cuisine(name, primary_type, types):
     if any(w in name_lower for w in ["wing", "wings", "roosters", "cane"]):
         return "American (Chicken & Wings)"
 
-    # Fallback clean tags
     ignored = {
         "restaurant",
         "food",
         "point_of_interest",
         "establishment",
-        "meal_takeaway",
-        "meal_delivery",
         "fast_food_restaurant",
         "fast_food",
     }
@@ -223,7 +221,7 @@ def compute_routes(api_key, origin_coords, destinations):
     return results
 
 
-def fetch_comprehensive_places(api_key, lat, lng):
+def fetch_places(api_key, lat, lng):
     url = "https://places.googleapis.com/v1/places:searchText"
     headers = {
         "Content-Type": "application/json",
@@ -234,7 +232,6 @@ def fetch_comprehensive_places(api_key, lat, lng):
             "places.location,places.priceLevel,places.dineIn,places.takeout,places.businessStatus"
         ),
     }
-
     queries = [
         "best restaurants",
         "mediterranean greek gyro",
@@ -243,7 +240,6 @@ def fetch_comprehensive_places(api_key, lat, lng):
         "casual dining bar grill",
         "mexican tacos",
     ]
-
     seen = set()
     restaurants = []
 
@@ -261,23 +257,18 @@ def fetch_comprehensive_places(api_key, lat, lng):
         resp = requests.post(url, headers=headers, json=payload)
         if resp.status_code != 200:
             continue
-
         for p in resp.json().get("places", []):
             pid = p.get("id")
-            if not pid or pid in seen:
-                continue
-            if p.get("businessStatus") in [
-                "CLOSED_PERMANENTLY",
-                "CLOSED_TEMPORARILY",
-            ]:
+            if (
+                not pid
+                or pid in seen
+                or p.get("businessStatus")
+                in ["CLOSED_PERMANENTLY", "CLOSED_TEMPORARILY"]
+            ):
                 continue
             seen.add(pid)
-
             loc = p.get("location", {})
             name = p.get("displayName", {}).get("text", "Unknown")
-            ptype = p.get("primaryType", "")
-            types = p.get("types", [])
-
             restaurants.append(
                 {
                     "name": name,
@@ -286,7 +277,9 @@ def fetch_comprehensive_places(api_key, lat, lng):
                     "rating": p.get("rating", 0.0),
                     "reviews": p.get("userRatingCount", 0),
                     "price": parse_price(p.get("priceLevel")),
-                    "cuisine": extract_cuisine(name, ptype, types),
+                    "cuisine": extract_cuisine(
+                        name, p.get("primaryType", ""), p.get("types", [])
+                    ),
                     "desc": p.get("editorialSummary", {}).get(
                         "text", "Popular local spot."
                     ),
@@ -294,138 +287,210 @@ def fetch_comprehensive_places(api_key, lat, lng):
                     "address": p.get("formattedAddress", ""),
                 }
             )
-
     return restaurants
 
 
-# --- UI LAYOUT ---
-
+# --- HEADER & PROGRESS ---
 st.title("🍽️ What's For Dinner?")
-st.caption(
-    "Decision paralysis cured. Tell us your vibe, and we'll pick 3 great options."
-)
+progress_values = {1: 0.25, 2: 0.50, 3: 0.75, 4: 1.0}
+st.progress(progress_values[st.session_state.step])
 
-with st.expander("📍 Location & Drive Limit", expanded=True):
-    col_loc, col_drive = st.columns([2, 1])
-    with col_loc:
-        use_gps = st.toggle("Use Live GPS Location", value=False)
-        if use_gps:
-            loc = get_geolocation()
-            if loc:
-                user_lat = loc["coords"]["latitude"]
-                user_lng = loc["coords"]["longitude"]
-                st.success("GPS locked!")
-            else:
-                st.info("Allow location access or enter address below:")
-                address = st.text_input("Address", "Centerville, OH")
-                user_lat, user_lng = None, None
-        else:
-            address = st.text_input("Address", "Centerville, OH")
-            user_lat, user_lng = None, None
+# ==========================================
+# STEP 1: Location & Drive Tolerance
+# ==========================================
+if st.session_state.step == 1:
+    st.subheader("Step 1: Where & How Far?")
+    st.caption("Let's set your starting point and driving boundary.")
 
-    with col_drive:
-        max_drive = st.slider("Max Drive (Mins)", 5, 35, 15, step=5)
-
-# --- PSYCHOLOGICAL CHOICE FILTERS ---
-st.subheader("🧠 What's the Mood?")
-
-tab1, tab2 = st.tabs(["I know what I want", "VETO MODE: Anything except..."])
-
-with tab1:
-    selected_cuisines = st.multiselect(
-        "Cuisine Cravings (leave empty for any):",
-        options=ALL_CUISINES,
-        default=[],
-    )
-    veto_mode = False
-
-with tab2:
-    veto_cuisines = st.multiselect(
-        "I DO NOT want to eat (veto):", options=ALL_CUISINES, default=[]
-    )
-    if veto_cuisines:
-        veto_mode = True
-
-col_vibe, col_price = st.columns(2)
-with col_vibe:
-    service_pref = st.selectbox(
-        "Experience:", ["Any Vibe", "Sit-down / Dine-in", "Quick / Fast Casual"]
-    )
-with col_price:
-    price_pref = st.multiselect(
-        "Budget:", ["$", "$$", "$$$"], default=["$", "$$"]
+    loc_mode = st.radio(
+        "Choose location method:",
+        ["📍 Current Device Location", "✏️ Enter Address"],
+        horizontal=True,
     )
 
-st.write("")
-
-# --- SUBMIT BUTTON ---
-if st.button("🚀 Find My Dinner", type="primary", use_container_width=True):
-    with st.spinner("Finding best spots and computing live drive times..."):
-        # Resolve address if needed
-        if user_lat is None:
-            gmaps = googlemaps.Client(key=API_KEY)
-            geo = gmaps.geocode(address)
-            if geo:
-                user_lat = geo[0]["geometry"]["location"]["lat"]
-                user_lng = geo[0]["geometry"]["location"]["lng"]
-            else:
-                st.error("Could not find coordinates for your address.")
-                st.stop()
-
-        pool = fetch_comprehensive_places(API_KEY, user_lat, user_lng)
-        if not pool:
-            st.warning("No restaurants found.")
-            st.stop()
-
-        # Compute drive durations
-        dests = [{"lat": p["lat"], "lng": p["lng"]} for p in pool]
-        times = compute_routes(API_KEY, (user_lat, user_lng), dests)
-
-        for i, p in enumerate(pool):
-            p["drive_time"] = times.get(i, 999)
-
-        # 1. Drive Time Filter
-        filtered = [p for p in pool if p["drive_time"] <= max_drive]
-
-        # 2. Cuisine Filter / Veto Filter
-        if veto_mode and veto_cuisines:
-            filtered = [
-                p for p in filtered if p["cuisine"] not in veto_cuisines
-            ]
-        elif selected_cuisines:
-            filtered = [p for p in filtered if p["cuisine"] in selected_cuisines]
-
-        # 3. Price Filter
-        if price_pref:
-            filtered = [p for p in filtered if p["price"] in price_pref]
-
-        # 4. Service Type Filter
-        if service_pref == "Sit-down / Dine-in":
-            filtered = [p for p in filtered if p["dine_in"]]
-        elif service_pref == "Quick / Fast Casual":
-            filtered = [
-                p
-                for p in filtered
-                if not p["dine_in"]
-                or p["price"] == "$"
-                or "Fast" in p["name"]
-            ]
-
-        if not filtered:
-            st.warning(
-                f"No restaurants matched all filters within a {max_drive} min drive. Try loosening the budget or increasing drive time!"
+    if loc_mode == "📍 Current Device Location":
+        coords = get_geolocation()
+        if coords:
+            st.session_state.user_coords = (
+                coords["coords"]["latitude"],
+                coords["coords"]["longitude"],
             )
-            st.stop()
+            st.success("GPS locked!")
+        else:
+            st.info(
+                "Click 'Allow' on your browser's location prompt, or switch to 'Enter Address'."
+            )
+    else:
+        addr = st.text_input("Your Location", "Centerville, OH")
+        if addr:
+            gmaps = googlemaps.Client(key=API_KEY)
+            g = gmaps.geocode(addr)
+            if g:
+                st.session_state.user_coords = (
+                    g[0]["geometry"]["location"]["lat"],
+                    g[0]["geometry"]["location"]["lng"],
+                )
 
-        # Psychological Archetype Selection
-        # 1. Best Rated
-        best_rated = max(filtered, key=lambda x: (x["rating"], x["reviews"]))
-        # 2. Closest / Quickest Drive
-        quickest = min(filtered, key=lambda x: (x["drive_time"], -x["rating"]))
-        # 3. Wildcard / Different Cuisine option
+    st.session_state.max_drive = st.slider(
+        "🚗 Max Drive Time (Minutes)", 5, 40, st.session_state.max_drive, step=5
+    )
+
+    if st.button("Next ➡️", type="primary", use_container_width=True):
+        if st.session_state.user_coords:
+            st.session_state.step = 2
+            st.rerun()
+        else:
+            st.error("Please confirm your location coordinates first.")
+
+# ==========================================
+# STEP 2: Vibe & Budget Check
+# ==========================================
+elif st.session_state.step == 2:
+    st.subheader("Step 2: The Vibe Check")
+    st.caption("Casual takeout or a real sit-down meal?")
+
+    st.session_state.vibe = st.radio(
+        "Experience Type:",
+        ["Any Experience", "Sit-down / Dine-in", "Quick / Fast Casual"],
+        index=[
+            "Any Experience",
+            "Sit-down / Dine-in",
+            "Quick / Fast Casual",
+        ].index(st.session_state.vibe),
+    )
+
+    st.session_state.budget = st.multiselect(
+        "Price Budget:",
+        options=["$", "$$", "$$$", "$$$$"],
+        default=st.session_state.budget,
+    )
+
+    c1, c2 = st.columns(2)
+    with c1:
+        if st.button("⬅️ Back"):
+            st.session_state.step = 1
+            st.rerun()
+    with c2:
+        if st.button("Next ➡️", type="primary"):
+            st.session_state.step = 3
+            st.rerun()
+
+# ==========================================
+# STEP 3: Cravings & Vetoes
+# ==========================================
+elif st.session_state.step == 3:
+    st.subheader("Step 3: What are you craving?")
+    st.caption(
+        "Pick what sounds good, or veto things you definitely don't want."
+    )
+
+    choice_style = st.radio(
+        "Mode:",
+        ["Craving something specific", "Veto Mode (Anything EXCEPT...)"],
+        horizontal=True,
+    )
+
+    if choice_style == "Craving something specific":
+        st.session_state.selected_cuisines = st.multiselect(
+            "Cuisines (Leave empty to allow anything):",
+            ALL_CUISINES,
+            default=st.session_state.selected_cuisines,
+        )
+        st.session_state.veto_cuisines = []
+    else:
+        st.session_state.veto_cuisines = st.multiselect(
+            "Cuisines to VETO:",
+            ALL_CUISINES,
+            default=st.session_state.veto_cuisines,
+        )
+        st.session_state.selected_cuisines = []
+
+    c1, c2 = st.columns(2)
+    with c1:
+        if st.button("⬅️ Back"):
+            st.session_state.step = 2
+            st.rerun()
+    with c2:
+        if st.button(
+            "🚀 Find My Food!", type="primary", use_container_width=True
+        ):
+            with st.spinner("Finding best spots and computing drive times..."):
+                pool = fetch_places(API_KEY, *st.session_state.user_coords)
+                if pool:
+                    dests = [{"lat": p["lat"], "lng": p["lng"]} for p in pool]
+                    times = compute_routes(
+                        API_KEY, st.session_state.user_coords, dests
+                    )
+                    for i, p in enumerate(pool):
+                        p["drive_time"] = times.get(i, 999)
+
+                    # Filter
+                    filtered = [
+                        p
+                        for p in pool
+                        if p["drive_time"] <= st.session_state.max_drive
+                    ]
+                    if st.session_state.selected_cuisines:
+                        filtered = [
+                            p
+                            for p in filtered
+                            if p["cuisine"]
+                            in st.session_state.selected_cuisines
+                        ]
+                    if st.session_state.veto_cuisines:
+                        filtered = [
+                            p
+                            for p in filtered
+                            if p["cuisine"]
+                            not in st.session_state.veto_cuisines
+                        ]
+                    if st.session_state.budget:
+                        filtered = [
+                            p
+                            for p in filtered
+                            if p["price"] in st.session_state.budget
+                        ]
+                    if st.session_state.vibe == "Sit-down / Dine-in":
+                        filtered = [p for p in filtered if p["dine_in"]]
+                    elif st.session_state.vibe == "Quick / Fast Casual":
+                        filtered = [
+                            p
+                            for p in filtered
+                            if not p["dine_in"]
+                            or p["price"] == "$"
+                            or "Fast" in p["name"]
+                        ]
+
+                    st.session_state.results = filtered
+                    st.session_state.dice_winner = None
+                    st.session_state.step = 4
+                    st.rerun()
+                else:
+                    st.error("No restaurants found in this area.")
+
+# ==========================================
+# STEP 4: Decision Hub (The Results)
+# ==========================================
+elif st.session_state.step == 4:
+    st.subheader("🎯 Your Curated Choices")
+    st.caption("Psychology says: pick from these 3. No second-guessing!")
+
+    results = st.session_state.results
+
+    if not results:
+        st.warning(
+            "No restaurants matched all your strict filters! Try increasing drive time or budget."
+        )
+        if st.button("🔄 Try Again"):
+            st.session_state.step = 1
+            st.rerun()
+    else:
+        # Archetype Selection
+        best_rated = max(results, key=lambda x: (x["rating"], x["reviews"]))
+        quickest = min(results, key=lambda x: (x["drive_time"], -x["rating"]))
         remaining = [
             p
-            for p in filtered
+            for p in results
             if p["name"] not in [best_rated["name"], quickest["name"]]
         ]
         wildcard = (
@@ -434,22 +499,20 @@ if st.button("🚀 Find My Dinner", type="primary", use_container_width=True):
             else best_rated
         )
 
-        st.success(f"Found {len(filtered)} candidates! Here are your top 3:")
-
         archetypes = [
             ("⭐ The Gold Standard (Top Rated)", best_rated),
             ("⚡ The Quick Fix (Fastest Drive)", quickest),
             ("💎 The Hidden Gem (Wildcard)", wildcard),
         ]
 
-        # Remove duplicate entries if lists are small
-        seen_names = set()
+        seen = set()
         deduped = []
         for label, item in archetypes:
-            if item["name"] not in seen_names:
+            if item["name"] not in seen:
                 deduped.append((label, item))
-                seen_names.add(item["name"])
+                seen.add(item["name"])
 
+        # Display 3 Cards
         for label, pick in deduped:
             with st.container(border=True):
                 c1, c2 = st.columns([3, 1])
@@ -465,16 +528,41 @@ if st.button("🚀 Find My Dinner", type="primary", use_container_width=True):
 
                 nav_url = f"https://www.google.com/maps/dir/?api=1&destination={pick['lat']},{pick['lng']}"
                 st.link_button(
-                    f"🗺️ Open in Google Maps ({pick['drive_time']} mins)",
+                    f"🗺️ Drive to {pick['name']}",
                     nav_url,
                     use_container_width=True,
                 )
 
-        # Gamified Decision Break
         st.divider()
-        if st.button("🎲 Still Arguing? Roll The Dice!"):
-            final_choice = random.choice([p[1] for p in deduped])
+
+        # Reliable Roll the Dice
+        col_dice, col_restart = st.columns(2)
+        with col_dice:
+            if st.button(
+                "🎲 Still Arguing? Roll The Dice!", use_container_width=True
+            ):
+                st.session_state.dice_winner = random.choice(
+                    [p[1] for p in deduped]
+                )
+
+        with col_restart:
+            if st.button("🔄 Start Over", use_container_width=True):
+                st.session_state.step = 1
+                st.session_state.results = []
+                st.session_state.dice_winner = None
+                st.rerun()
+
+        # Display Dice Winner Persistently
+        if st.session_state.dice_winner:
             st.balloons()
-            st.info(
-                f"🎉 The decision is made! You are going to **{final_choice['name']}** ({final_choice['cuisine']}, {final_choice['drive_time']}m drive). No backsies!"
+            winner = st.session_state.dice_winner
+            st.success(
+                f"🎉 The dice has spoken! You are going to **{winner['name']}** ({winner['cuisine']}, {winner['drive_time']}m drive). No backsies!"
+            )
+            nav_url = f"https://www.google.com/maps/dir/?api=1&destination={winner['lat']},{winner['lng']}"
+            st.link_button(
+                f"🚗 Go to {winner['name']} Now",
+                nav_url,
+                use_container_width=True,
+                type="primary",
             )
