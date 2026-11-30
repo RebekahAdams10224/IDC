@@ -45,28 +45,29 @@ st.markdown(
         transform: scale(0.97);
     }
 
-    /* PURE MINIMALIST HOUSE OUTLINE ICON (img_1 exact match, zero grey box) */
-    button[key="nav_top_home_btn"] {
+    /* RESTORED CLEAN BORDERLESS HOME BUTTON FROM EARLIER ITERATION */
+    button[key="header_home_btn"] {
         background: transparent !important;
         background-color: transparent !important;
         border: none !important;
         box-shadow: none !important;
         padding: 0px !important;
         margin-bottom: 6px !important;
-        height: 32px !important;
-        width: 32px !important;
-        display: inline-flex !important;
+        height: 36px !important;
+        width: 36px !important;
+        font-size: 1.5rem !important;
+        line-height: 1 !important;
+        display: flex !important;
         align-items: center !important;
         justify-content: flex-start !important;
         cursor: pointer !important;
-        outline: none !important;
+        filter: grayscale(100%) opacity(0.65) !important;
+        transition: filter 0.15s ease, transform 0.1s ease !important;
     }
-    button[key="nav_top_home_btn"]:hover {
-        background: transparent !important;
+    button[key="header_home_btn"]:hover {
+        filter: grayscale(100%) opacity(1) !important;
         transform: scale(1.1) !important;
-    }
-    button[key="nav_top_home_btn"]:active {
-        transform: scale(0.95) !important;
+        background: transparent !important;
     }
 
     /* Clean inputs without extra divider lines */
@@ -516,17 +517,11 @@ def compute_routes(api_key, origin_coords, destinations):
     return results
 
 
-def render_minimalist_grey_house():
-    """Renders the EXACT vector house outline [img_1] via inline data SVG (100% visible, no grey box)."""
-    col1, _ = st.columns([1, 8])
+def render_header_nav():
+    """Restored exact working button from earlier iteration: grey minimalist house."""
+    col1, _ = st.columns([1, 6])
     with col1:
-        # Use Streamlit button with custom key, styled to be 100% borderless with SVG background
-        clicked = st.button(
-            "🏠",
-            key="nav_top_home_btn",
-            help="Return to Home",
-        )
-        if clicked:
+        if st.button("🏠", key="header_home_btn", help="Return to Start"):
             st.session_state.screen = "setup"
             st.session_state.duel_champion = None
             st.session_state.duel_challenger = None
@@ -725,7 +720,7 @@ if st.session_state.screen == "setup":
 # SCREEN 1B: Cuisine & Meal Preferences Grid
 # ==========================================
 elif st.session_state.screen == "cuisine_grid":
-    render_minimalist_grey_house()
+    render_header_nav()
 
     st.markdown(
         "<div style='text-align: center; margin-top: 2px; margin-bottom: 16px;'><h2>🍽️ What's the Mood?</h2></div>",
@@ -890,16 +885,24 @@ elif st.session_state.screen == "cuisine_grid":
     c_start, c_skip = st.columns([1.5, 1])
     with c_start:
         if st.button("⚔️ Duel Selected!", type="primary", use_container_width=True):
-            success = start_duel_from_pool()
-            if not success:
-                st.error(
-                    "Not enough open restaurants matched your selections within your drive time! Try increasing drive time or budget."
-                )
-            else:
-                st.rerun()
+            with st.spinner("Finding matches..."):
+                pool = get_filtered_pool_for_duel()
+                if len(pool) < 2:
+                    st.error("Not enough open restaurants matched your selections! Try broadening your filters.")
+                else:
+                    st.session_state.pool = pool
+                    t_pool = pool[:6]
+                    random.shuffle(t_pool)
+                    st.session_state.duel_champion = t_pool[0]
+                    st.session_state.duel_challenger = t_pool[1]
+                    st.session_state.duel_queue = t_pool[2:]
+                    st.session_state.round_num = 1
+                    st.session_state.total_rounds = len(st.session_state.duel_queue) + 1
+                    st.session_state.screen = "duel"
+                    st.rerun()
 
     with c_skip:
-        if st.button("Browse All ➡️", use_container_width=True):
+        if st.button("Skip Grid ➡️ Show List", use_container_width=True):
             st.session_state.screen = "list"
             st.rerun()
 
@@ -907,7 +910,7 @@ elif st.session_state.screen == "cuisine_grid":
 # SCREEN 2: Restaurant Showdowns
 # ==========================================
 elif st.session_state.screen == "duel":
-    render_minimalist_grey_house()
+    render_header_nav()
 
     champ = st.session_state.duel_champion
     challenger = st.session_state.duel_challenger
@@ -997,7 +1000,7 @@ elif st.session_state.screen == "duel":
 # SCREEN 3: The Crowned Winner
 # ==========================================
 elif st.session_state.screen == "winner":
-    render_minimalist_grey_house()
+    render_header_nav()
 
     winner = st.session_state.duel_champion
     st.balloons()
@@ -1024,57 +1027,31 @@ elif st.session_state.screen == "winner":
         unsafe_allow_html=True,
     )
 
-    nav_url = f"https://www.google.com/maps/dir/?api=1&destination={winner['lat']},{winner['lng']}"
-    st.link_button(
-        f"🚗 Navigate to {winner['name']}",
-        nav_url,
-        type="primary",
-        use_container_width=True,
-    )
-
-    col_w1, col_w2 = st.columns(2)
-    with col_w1:
-        if winner.get("phone"):
-            st.link_button(
-                "📞 Call", f"tel:{winner['phone']}", use_container_width=True
-            )
-        else:
-            st.button("📞 No Phone", disabled=True, use_container_width=True)
-    with col_w2:
-        if winner.get("website"):
-            st.link_button(
-                "🌐 View Menu", winner["website"], use_container_width=True
-            )
-        else:
-            st.button("🌐 No Menu", disabled=True, use_container_width=True)
-
+    # Show alternative locations if this is a chain
     if winner.get("alt_locations"):
         with st.expander(
             f"📍 Other Nearby {winner['brand_name']} Locations ({len(winner['alt_locations'])})"
         ):
             for alt in winner["alt_locations"]:
-                alt_nav = f"https://www.google.com/maps/dir/?api=1&destination={alt['lat']},{alt['lng']}"
-                st.markdown(
-                    f"**{alt['name']}** — 🚗 {alt['drive_time']} mins away<br><span style='color:#6b7280; font-size:0.85rem;'>{alt['address']}</span>",
-                    unsafe_allow_html=True,
-                )
-                st.link_button(
-                    f"Directions to this location",
-                    alt_nav,
-                    use_container_width=True,
-                )
-                st.write("")
+                c_a, c_b = st.columns([3, 1])
+                with c_a:
+                    st.markdown(
+                        f"<b>{alt['name']}</b><br><span style='color: #6b7280; font-size: 0.82rem;'>🚗 {alt['drive_time']} mins • {alt['address']}</span>",
+                        unsafe_allow_html=True,
+                    )
+                with c_b:
+                    nav_u = f"https://www.google.com/maps/dir/?api=1&destination={alt['lat']},{alt['lng']}"
+                    st.link_button("Go ↗", nav_u, use_container_width=True)
 
-    st.write("")
+    nav_url = f"https://www.google.com/maps/dir/?api=1&destination={winner['lat']},{winner['lng']}"
+    st.link_button(
+        f"🗺️ Navigate to {winner['name']}",
+        nav_url,
+        type="primary",
+        use_container_width=True,
+    )
 
-    if st.button(
-        "🙅‍♂️ Not feeling it? Pick from Next Best", use_container_width=True
-    ):
-        st.session_state.rejected_ids.add(winner["place_id"])
-        st.session_state.screen = "list"
-        st.rerun()
-
-    if st.button("🔄 Start Fresh Duel", use_container_width=True):
+    if st.button("🔄 Start New Food Duel", use_container_width=True):
         st.session_state.screen = "setup"
         st.session_state.duel_champion = None
         st.session_state.duel_challenger = None
@@ -1083,134 +1060,104 @@ elif st.session_state.screen == "winner":
         st.rerun()
 
 # ==========================================
-# SCREEN 4: Unconstrained Full Restaurant Directory
+# SCREEN 4: Browse All Restaurants (Dedicated Live Filters)
 # ==========================================
 elif st.session_state.screen == "list":
-    render_minimalist_grey_house()
-
-    st.markdown("<h2>📋 All Local Restaurants</h2>", unsafe_allow_html=True)
-
-    lat, lng = get_active_origin()
-    with st.spinner("Fetching local restaurants..."):
-        all_raw = fetch_places_cached(API_KEY, round(lat, 3), round(lng, 3))
-        dests = [{"lat": p["lat"], "lng": p["lng"]} for p in all_raw]
-        times = compute_routes(API_KEY, (lat, lng), dests)
-        for i, p in enumerate(all_raw):
-            p["drive_time"] = times.get(i, 999)
-        all_places = consolidate_chains(all_raw)
-
-    # DEDICATED ON-PAGE FILTER BAR
-    c_s1, c_s2 = st.columns([2, 1])
-    with c_s1:
-        search_kw = st.text_input(
-            "Search", placeholder="Search name or dish...", label_visibility="collapsed"
-        )
-    with c_s2:
-        sort_by = st.selectbox(
-            "Sort",
-            ["🚗 Closest Drive", "⭐ Highest Rating", "💬 Most Reviews"],
-            label_visibility="collapsed",
-        )
-
-    col_f1, col_f2 = st.columns(2)
-    with col_f1:
-        chosen_cuisine = st.selectbox(
-            "Cuisine", ["All Cuisines"] + sorted(ALL_CUISINES)
-        )
-    with col_f2:
-        chosen_price = st.multiselect(
-            "Price",
-            ["$", "$$", "$$$", "$$$$"],
-            default=["$", "$$", "$$$", "$$$$"],
-        )
-
-    c_d1, c_d2 = st.columns([2, 1])
-    with c_d1:
-        browse_max_drive = st.slider(
-            "Max Drive (mins)", 5, 30, 25, label_visibility="collapsed"
-        )
-    with c_d2:
-        browse_open_only = st.checkbox("Open Now", value=True)
-
-    # Apply Directory Filters
-    display_pool = [
-        p
-        for p in all_places
-        if p["drive_time"] <= browse_max_drive
-        and p["place_id"] not in st.session_state.rejected_ids
-    ]
-    if browse_open_only:
-        display_pool = [p for p in display_pool if p.get("open_now", True)]
-    if chosen_cuisine != "All Cuisines":
-        display_pool = [
-            p
-            for p in display_pool
-            if chosen_cuisine.lower() in p["cuisine"].lower()
-        ]
-    if chosen_price:
-        display_pool = [
-            p for p in display_pool if p.get("price") in chosen_price
-        ]
-    if search_kw:
-        kw = search_kw.lower()
-        display_pool = [
-            p
-            for p in display_pool
-            if kw in p["name"].lower()
-            or kw in p["desc"].lower()
-            or kw in p["meal_type"].lower()
-        ]
-
-    if sort_by == "🚗 Closest Drive":
-        display_pool.sort(key=lambda x: (x["drive_time"], -x["rating"]))
-    elif sort_by == "⭐ Highest Rating":
-        display_pool.sort(key=lambda x: (-x["rating"], -x["reviews"]))
-    else:
-        display_pool.sort(key=lambda x: (-x["reviews"], -x["rating"]))
+    render_header_nav()
 
     st.markdown(
-        f"<p style='color: #6b7280; font-size: 0.9rem; margin-top: 6px;'>Showing <b>{len(display_pool)}</b> spots near you</p>",
+        "<div style='text-align: center; margin-bottom: 12px;'><h2>🍽️ All Nearby Restaurants</h2></div>",
         unsafe_allow_html=True,
     )
 
-    for p in display_pool:
-        nav_url = f"https://www.google.com/maps/dir/?api=1&destination={p['lat']},{p['lng']}"
-        st.markdown(
-            f"""
-        <div class="food-card">
-            <span class="badge badge-primary">{p['cuisine']}</span>
-            <span class="badge">{p['meal_type']}</span>
-            <span class="badge">{p['price']}</span>
-            <h3 style="margin-top: 6px; margin-bottom: 2px;">{p['name']}</h3>
-            <p style="color: #6b7280; font-size: 0.85rem; margin-bottom: 6px;">🚗 {p['drive_time']} mins away • ⭐ {p['rating']} ({p['reviews']})</p>
-            <p style="font-size: 0.9rem; color: #374151; margin-bottom: 6px;">{p['desc']}</p>
-            <p style="font-size: 0.78rem; color: #9ca3af; margin-bottom: 10px;">📍 {p['address']}</p>
-        </div>
-        """,
-            unsafe_allow_html=True,
+    lat, lng = get_active_origin()
+    with st.spinner("Fetching all restaurants..."):
+        all_places = fetch_places_cached(API_KEY, round(lat, 3), round(lng, 3))
+        dests = [{"lat": p["lat"], "lng": p["lng"]} for p in all_places]
+        times = compute_routes(API_KEY, (lat, lng), dests)
+        for i, p in enumerate(all_places):
+            p["drive_time"] = times.get(i, 999)
+
+    unique_all = consolidate_chains(all_places)
+
+    # Dedicated Live Filter Bar
+    search_query = st.text_input(
+        "🔍 Search restaurant or food...", placeholder="e.g. Marion's, Tacos, Sushi, First Watch"
+    )
+
+    f_col1, f_col2 = st.columns(2)
+    with f_col1:
+        browse_cuisine = st.selectbox(
+            "Cuisine", ["All Cuisines"] + ALL_CUISINES
         )
-        c_l1, c_l2 = st.columns([1.5, 1])
-        with c_l1:
+    with f_col2:
+        browse_sort = st.selectbox(
+            "Sort by", ["🚗 Shortest Drive", "⭐ Highest Rating", "🔥 Most Reviews"]
+        )
+
+    browse_prices = st.multiselect(
+        "Price", ["$", "$$", "$$$", "$$$$"], default=["$", "$$", "$$$", "$$$$"]
+    )
+    browse_drive = st.slider(
+        "Max Drive (mins)", 5, 45, 25, format="%d mins"
+    )
+    browse_open = st.checkbox("Open Now Only", value=True)
+
+    # Filter logic completely independent of Mood Grid
+    results = [p for p in unique_all if p["drive_time"] <= browse_drive]
+    if browse_open:
+        results = [p for p in results if p.get("open_now", True)]
+    if browse_prices:
+        results = [p for p in results if p.get("price") in browse_prices]
+    if browse_cuisine != "All Cuisines":
+        results = [
+            p
+            for p in results
+            if browse_cuisine.lower() in p["cuisine"].lower()
+            or browse_cuisine.lower() in p["meal_type"].lower()
+        ]
+    if search_query:
+        q = search_query.lower()
+        results = [
+            p
+            for p in results
+            if q in p["name"].lower()
+            or q in p["cuisine"].lower()
+            or q in p["meal_type"].lower()
+            or q in p["desc"].lower()
+        ]
+
+    if browse_sort == "🚗 Shortest Drive":
+        results.sort(key=lambda x: x["drive_time"])
+    elif browse_sort == "⭐ Highest Rating":
+        results.sort(key=lambda x: (-x["rating"], x["drive_time"]))
+    else:
+        results.sort(key=lambda x: (-x["reviews"], x["drive_time"]))
+
+    st.markdown(
+        f"<p style='color: #6b7280; font-size: 0.9rem; font-weight: 600; margin-top: 4px;'>Showing {len(results)} spots near you</p>",
+        unsafe_allow_html=True,
+    )
+
+    for p in results:
+        with st.container():
+            st.markdown(
+                f"""
+            <div class="food-card">
+                <span class="badge badge-primary">{p['cuisine']}</span>
+                <span class="badge">{p['meal_type']}</span>
+                <span class="badge">{p['price']}</span>
+                <h3 style="margin-top: 6px; margin-bottom: 2px;">{p['name']}</h3>
+                <p style="color: #6b7280; font-size: 0.85rem; margin-bottom: 8px;">🚗 {p['drive_time']} mins away • ⭐ {p['rating']} ({p['reviews']})</p>
+                <p style="font-size: 0.9rem; color: #374151; margin-bottom: 4px;">{p['desc']}</p>
+                <p style="font-size: 0.78rem; color: #9ca3af; margin-bottom: 0px;">📍 {p['address']}</p>
+            </div>
+            """,
+                unsafe_allow_html=True,
+            )
+            nav_u = f"https://www.google.com/maps/dir/?api=1&destination={p['lat']},{p['lng']}"
             st.link_button(
-                f"🚗 Directions",
-                nav_url,
-                type="primary",
+                f"Directions to {p['name']} ↗",
+                nav_u,
                 use_container_width=True,
             )
-        with c_l2:
-            if p.get("website"):
-                st.link_button(
-                    "Menu", p["website"], use_container_width=True
-                )
-            elif p.get("phone"):
-                st.link_button(
-                    "Call", f"tel:{p['phone']}", use_container_width=True
-                )
-            else:
-                st.button(
-                    "No Info",
-                    key=f"d_info_{p['place_id']}",
-                    disabled=True,
-                    use_container_width=True,
-                )
-        st.write("")
