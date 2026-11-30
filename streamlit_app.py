@@ -16,131 +16,6 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
-st.markdown(
-    """
-<style>
-    .block-container {
-        padding-top: 0.6rem;
-        padding-bottom: 2rem;
-        max-width: 480px;
-        margin: auto;
-    }
-    h1, h2, h3 {
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-        font-weight: 700;
-        letter-spacing: -0.5px;
-    }
-    
-    /* Standard Big Action Buttons (Start, Duel, Navigate) */
-    .stButton>button {
-        border-radius: 14px;
-        font-weight: 600;
-        box-shadow: 0 3px 10px rgba(0,0,0,0.06);
-        transition: all 0.12s ease;
-    }
-    .stButton>button:active {
-        transform: scale(0.97);
-    }
-    
-    /* EXACT EQUIDISTANT GRID: 8px HORIZONTAL & 8px VERTICAL */
-    [data-testid="stHorizontalBlock"] {
-        gap: 8px !important;
-        margin-bottom: 8px !important;
-        padding-bottom: 0px !important;
-    }
-    [data-testid="stVerticalBlock"] {
-        gap: 0px !important;
-    }
-
-    /* ALL GRID BUTTONS: PERFECT EQUAL-SIZED TILES */
-    div[data-testid="stColumn"] button {
-        height: 3.6rem !important;
-        min-height: 3.6rem !important;
-        max-height: 3.6rem !important;
-        margin: 0px !important;
-        border-radius: 16px !important;
-        font-size: 0.86rem !important;
-        font-weight: 700 !important;
-        padding: 4px 6px !important;
-        line-height: 1.15 !important;
-        display: flex !important;
-        align-items: center !important;
-        justify-content: center !important;
-        text-align: center !important;
-        border: 2px solid rgba(255, 255, 255, 0.2) !important;
-    }
-    div[data-testid="stColumn"] button:active {
-        transform: scale(0.95) !important;
-    }
-
-    /* 1. NEUTRAL STATE (Default Slate Card) */
-    div[data-testid="stColumn"] button[kind="secondary"] {
-        background-color: #1e293b !important;
-        color: #f8fafc !important;
-        border-color: #334155 !important;
-    }
-
-    /* 2. GREEN STATE (Craving / Liked) */
-    div[data-testid="stColumn"] button[kind="primary"] {
-        background-color: #10b981 !important;
-        color: #ffffff !important;
-        border-color: #34d399 !important;
-        box-shadow: 0 0 10px rgba(16, 185, 129, 0.5) !important;
-    }
-
-    /* 3. RED STATE (Veto / Excluded) - 100% Reliable attribute hook */
-    div[data-testid="stColumn"] button[aria-describedby] {
-        background-color: #ef4444 !important;
-        color: #ffffff !important;
-        border-color: #f87171 !important;
-        box-shadow: 0 0 10px rgba(239, 68, 68, 0.5) !important;
-    }
-
-    /* Clean inputs without extra divider lines */
-    div[data-testid="stRadio"], 
-    div[data-testid="stRadio"] > div,
-    div[data-testid="stSlider"],
-    hr {
-        border: none !important;
-        box-shadow: none !important;
-    }
-
-    /* Result Food Cards */
-    .food-card {
-        background: #ffffff;
-        border-radius: 18px;
-        padding: 16px;
-        border: 1px solid #edeef0;
-        box-shadow: 0 4px 15px rgba(0,0,0,0.04);
-        margin-bottom: 12px;
-    }
-    .badge {
-        display: inline-block;
-        padding: 3px 9px;
-        border-radius: 8px;
-        font-size: 0.78rem;
-        font-weight: 600;
-        margin-right: 4px;
-        background-color: #f0f2f5;
-        color: #4b5563;
-    }
-    .badge-primary {
-        background-color: #eff6ff;
-        color: #2563eb;
-    }
-</style>
-""",
-    unsafe_allow_html=True,
-)
-
-# 2. API Key
-API_KEY = st.secrets.get("GOOGLE_MAPS_API_KEY") or os.environ.get(
-    "GOOGLE_MAPS_API_KEY"
-)
-if not API_KEY:
-    st.error("Please add GOOGLE_MAPS_API_KEY in your Streamlit Secrets.")
-    st.stop()
-
 ALL_CUISINES = [
     "American",
     "Asian",
@@ -162,7 +37,7 @@ ALL_CUISINES = [
     "Thai",
 ]
 
-# 3. State Management
+# State Management
 if "screen" not in st.session_state:
     st.session_state.screen = "setup"
 if "user_coords" not in st.session_state:
@@ -191,6 +66,147 @@ if "round_num" not in st.session_state:
     st.session_state.round_num = 1
 if "total_rounds" not in st.session_state:
     st.session_state.total_rounds = 4
+
+# DYNAMIC CSS GENERATOR FOR 100% RELIABLE RED & GREEN BUTTONS
+red_selectors = []
+for c in ALL_CUISINES:
+    if st.session_state.cuisine_states[c] == -1:
+        # Match both Unicode ✕ and HTML representations
+        red_selectors.append(f'button:has(p:contains("✕ {c}"))')
+        red_selectors.append(f'button:has(span:contains("✕ {c}"))')
+        red_selectors.append(f'button:has(p:contains("X {c}"))')
+
+red_css_block = (
+    ",\n".join(red_selectors)
+    + """ {
+    background-color: #ef4444 !important;
+    color: #ffffff !important;
+    border: 2px solid #dc2626 !important;
+    box-shadow: 0 0 12px rgba(239, 68, 68, 0.6) !important;
+}"""
+    if red_selectors
+    else ""
+)
+
+st.markdown(
+    f"""
+<style>
+    .block-container {{
+        padding-top: 0.6rem;
+        padding-bottom: 2rem;
+        max-width: 480px;
+        margin: auto;
+    }}
+    h1, h2, h3 {{
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        font-weight: 700;
+        letter-spacing: -0.5px;
+    }}
+    
+    /* Standard Big Action Buttons */
+    .stButton>button {{
+        border-radius: 14px;
+        font-weight: 600;
+        box-shadow: 0 3px 10px rgba(0,0,0,0.06);
+        transition: all 0.12s ease;
+    }}
+    .stButton>button:active {{
+        transform: scale(0.97);
+    }}
+    
+    /* EXACT EQUIDISTANT GRID: 8px HORIZONTAL & 8px VERTICAL */
+    [data-testid="stHorizontalBlock"] {{
+        gap: 8px !important;
+        margin-bottom: 8px !important;
+        padding-bottom: 0px !important;
+    }}
+    [data-testid="stVerticalBlock"] {{
+        gap: 0px !important;
+    }}
+
+    /* ALL GRID BUTTONS: IDENTICAL RECTANGULAR TILES */
+    div[data-testid="stColumn"] button {{
+        height: 3.6rem !important;
+        min-height: 3.6rem !important;
+        max-height: 3.6rem !important;
+        margin: 0px !important;
+        border-radius: 16px !important;
+        font-size: 0.86rem !important;
+        font-weight: 700 !important;
+        padding: 4px 6px !important;
+        line-height: 1.15 !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        text-align: center !important;
+        border: 2px solid rgba(255, 255, 255, 0.2) !important;
+    }}
+    div[data-testid="stColumn"] button:active {{
+        transform: scale(0.95) !important;
+    }}
+
+    /* NEUTRAL (Default Slate Card) */
+    div[data-testid="stColumn"] button[kind="secondary"] {{
+        background-color: #1e293b !important;
+        color: #f8fafc !important;
+        border-color: #334155 !important;
+    }}
+
+    /* GREEN STATE (Craving) */
+    div[data-testid="stColumn"] button[kind="primary"] {{
+        background-color: #10b981 !important;
+        color: #ffffff !important;
+        border-color: #34d399 !important;
+        box-shadow: 0 0 12px rgba(16, 185, 129, 0.6) !important;
+    }}
+
+    /* DYNAMIC RED STATE (Veto) */
+    {red_css_block}
+
+    /* Clean inputs without extra divider lines */
+    div[data-testid="stRadio"], 
+    div[data-testid="stRadio"] > div,
+    div[data-testid="stSlider"],
+    hr {{
+        border: none !important;
+        box-shadow: none !important;
+    }}
+
+    /* Result Food Cards */
+    .food-card {{
+        background: #ffffff;
+        border-radius: 18px;
+        padding: 16px;
+        border: 1px solid #edeef0;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.04);
+        margin-bottom: 12px;
+    }}
+    .badge {{
+        display: inline-block;
+        padding: 3px 9px;
+        border-radius: 8px;
+        font-size: 0.78rem;
+        font-weight: 600;
+        margin-right: 4px;
+        background-color: #f0f2f5;
+        color: #4b5563;
+    }}
+    .badge-primary {{
+        background-color: #eff6ff;
+        color: #2563eb;
+    }}
+</style>
+""",
+    unsafe_allow_html=True,
+)
+
+# 2. API Key
+API_KEY = st.secrets.get("GOOGLE_MAPS_API_KEY") or os.environ.get(
+    "GOOGLE_MAPS_API_KEY"
+)
+if not API_KEY:
+    st.error("Please add GOOGLE_MAPS_API_KEY in your Streamlit Secrets.")
+    st.stop()
 
 BRAND_CUISINE_MAP = {
     r"\b(better blend|currito|clean eatz|corelife|bibibop|tropical smoothie|smoothie king|pulp juice|playa bowls)\b": "Health Bowls",
@@ -648,13 +664,14 @@ if st.session_state.screen == "setup":
             st.rerun()
 
 # ==========================================
-# SCREEN 1B: Equidistant Grid (Exact 8px horizontal & 8px vertical)
+# SCREEN 1B: Equidistant Grid (Generous Margins Top & Bottom)
 # ==========================================
 elif st.session_state.screen == "cuisine_grid":
     render_header_nav()
 
+    # Generous top spacing
     st.markdown(
-        "<div style='text-align: center; margin-bottom: 12px;'><h3>🍽️ What's the Mood?</h3><p style='color: #6b7280; font-size: 0.88rem; margin-top: -6px;'>Tap <b>1x for Green</b> (Craving), <b>2x for Red</b> (Veto), <b>3x to Clear</b>.</p></div>",
+        "<div style='text-align: center; margin-top: 4px; margin-bottom: 24px;'><h3>🍽️ What's the Mood?</h3><p style='color: #6b7280; font-size: 0.88rem; margin-top: -6px;'>Tap <b>1x for Green</b> (Craving), <b>2x for Red</b> (Veto), <b>3x to Clear</b>.</p></div>",
         unsafe_allow_html=True,
     )
 
@@ -669,29 +686,29 @@ elif st.session_state.screen == "cuisine_grid":
 
                 if state == 1:
                     label = f"✓ {cuisine}"
-                    btn_kind = "primary"  # Painted bright green
-                    help_text = None
+                    btn_kind = "primary"  # Solid Green
                 elif state == -1:
                     label = f"✕ {cuisine}"
-                    btn_kind = "secondary"
-                    help_text = "Veto"  # Triggers button[aria-describedby] to paint solid red
+                    btn_kind = "secondary"  # Solid Red via dynamic CSS
                 else:
                     label = cuisine
-                    btn_kind = "secondary"  # Neutral slate
-                    help_text = None
+                    btn_kind = "secondary"  # Slate Neutral
 
                 with cols[col_idx]:
                     st.button(
                         label,
                         key=f"t_{cuisine}",
                         type=btn_kind,
-                        help=help_text,
                         on_click=toggle_cuisine,
                         args=(cuisine,),
                         use_container_width=True,
                     )
 
-    st.write("")
+    # Generous bottom spacing separating grid from action buttons
+    st.markdown(
+        "<div style='margin-top: 24px; margin-bottom: 8px;'></div>",
+        unsafe_allow_html=True,
+    )
 
     c_start, c_skip = st.columns([1.5, 1])
     with c_start:
