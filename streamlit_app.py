@@ -668,12 +668,10 @@ def on_location_mode_change():
     chosen = st.session_state.loc_selector_radio
     st.session_state.location_mode = chosen
     if chosen == "📍 Current Device Location":
-        # Force the widget to display the true GPS address
         st.session_state["single_location_input"] = (
             st.session_state.device_gps_address
         )
     else:
-        # Force the widget to display the stored typed address
         st.session_state["single_location_input"] = (
             st.session_state.typed_address
         )
@@ -707,7 +705,6 @@ if st.session_state.screen == "setup":
         label_visibility="collapsed",
     )
 
-    # Widget bound directly to session state
     st.text_input(
         "Address",
         key="single_location_input",
@@ -789,7 +786,7 @@ elif st.session_state.screen == "cuisine_grid":
     ]
     cuisines_json_str = json.dumps(cuisines_init)
 
-    # PURE IN-MEMORY 1-TAP GRID (Instantaneous, 0ms double-click bug)
+    # PURE IN-MEMORY 1-TAP GRID (Properly Escaped Braces)
     grid_component_html = f"""
     <!DOCTYPE html>
     <html>
@@ -855,6 +852,13 @@ elif st.session_state.screen == "cuisine_grid":
         <script>
             let items = {cuisines_json_str};
 
+            function syncWithParent() {{
+                const stateMap = {{}};
+                items.forEach(i => stateMap[i.name] = i.state);
+                const jsonStr = encodeURIComponent(JSON.stringify(stateMap));
+                window.parent.history.replaceState(null, '', '?grid_data=' + jsonStr);
+            }}
+
             function render() {{
                 const container = document.getElementById('cuisine-grid');
                 container.innerHTML = '';
@@ -874,7 +878,6 @@ elif st.session_state.screen == "cuisine_grid":
                         else if (item.state === 1) item.state = -1;
                         else item.state = 0;
                         
-                        // Update in-place with zero re-rendering lag
                         const nextClass = item.state === 1 ? 'state-1' : (item.state === -1 ? 'state-neg1' : 'state-0');
                         el.className = 'tile ' + nextClass;
                         let p = '';
@@ -882,10 +885,7 @@ elif st.session_state.screen == "cuisine_grid":
                         if (item.state === -1) p = '✕ ';
                         el.innerText = p + item.name;
 
-                        // Store in hidden window state for duel start
-                        const stateMap = {};
-                        items.forEach(i => stateMap[i.name] = i.state);
-                        window.parent._activeGridStates = stateMap;
+                        syncWithParent();
                     }};
                     container.appendChild(el);
                 }});
@@ -904,18 +904,6 @@ elif st.session_state.screen == "cuisine_grid":
     c_start, c_skip = st.columns([1.5, 1])
     with c_start:
         if st.button("⚔️ Duel Selected!", type="primary", use_container_width=True):
-            # Sync selections before running
-            components.html(
-                """
-            <script>
-            if (window.parent._activeGridStates) {
-                const jsonStr = encodeURIComponent(JSON.stringify(window.parent._activeGridStates));
-                window.parent.history.replaceState(null, '', '?grid_data=' + jsonStr);
-            }
-            </script>
-            """,
-                height=0,
-            )
             success = start_duel_from_pool()
             if not success:
                 st.error(
@@ -949,7 +937,6 @@ elif st.session_state.screen == "duel":
         unsafe_allow_html=True,
     )
 
-    # Contender A
     with st.container():
         st.markdown(
             f"""
@@ -986,7 +973,6 @@ elif st.session_state.screen == "duel":
         unsafe_allow_html=True,
     )
 
-    # Contender B
     with st.container():
         st.markdown(
             f"""
@@ -1074,26 +1060,21 @@ elif st.session_state.screen == "winner":
         else:
             st.button("🌐 No Menu", disabled=True, use_container_width=True)
 
-    # Show Multi-Location Options if this brand has other branches nearby
-    alt_locs = winner.get("alt_locations", [])
-    if alt_locs:
-        with st.expander(f"📍 Other Nearby {winner['brand_name']} Locations"):
-            for alt in alt_locs:
+    if winner.get("alt_locations"):
+        with st.expander(
+            f"📍 {len(winner['alt_locations'])} Other Nearby Locations"
+        ):
+            for alt in winner["alt_locations"]:
                 st.markdown(
-                    f"""
-                <div style="padding: 8px; border-bottom: 1px solid #f1f5f9;">
-                    <b>{alt['name']}</b> • 🚗 {alt['drive_time']} mins<br>
-                    <span style="font-size: 0.8rem; color: #6b7280;">{alt['address']}</span>
-                </div>
-                """,
-                    unsafe_allow_html=True,
+                    f"**{alt['name']}** • 🚗 {alt['drive_time']} mins"
                 )
-                alt_nav = f"https://www.google.com/maps/dir/?api=1&destination={alt['lat']},{alt['lng']}"
+                st.caption(alt["address"])
                 st.link_button(
-                    f"Directions to this {winner['brand_name']}",
-                    alt_nav,
+                    f"🚗 Navigate to {alt['name']}",
+                    f"https://www.google.com/maps/dir/?api=1&destination={alt['lat']},{alt['lng']}",
                     use_container_width=True,
                 )
+                st.divider()
 
     st.write("")
 
@@ -1123,117 +1104,89 @@ elif st.session_state.screen == "winner":
             st.rerun()
 
 # ==========================================
-# SCREEN 4: Browse All Restaurants Directory (With Dedicated Live Filter Bar!)
+# SCREEN 4: Browse All Restaurants (Full Unrestricted Directory)
 # ==========================================
 elif st.session_state.screen == "list":
     render_minimalist_home_icon()
 
     st.markdown(
-        "<div style='text-align: center; margin-bottom: 12px;'><h2>📍 All Local Restaurants</h2><p style='color: #6b7280; font-size: 0.88rem; margin-top: -8px;'>Explore every nearby spot with live filters.</p></div>",
+        "<div style='text-align: center; margin-bottom: 12px;'><h2>🍽️ All Local Restaurants</h2><p style='color: #6b7280; margin-top: -8px;'>Explore every open dining option near you.</p></div>",
         unsafe_allow_html=True,
     )
 
-    # Fetch complete unconstrained local directory
     lat, lng = get_active_origin()
-    raw_directory = fetch_places_cached(API_KEY, round(lat, 3), round(lng, 3))
-    dests = [{"lat": p["lat"], "lng": p["lng"]} for p in raw_directory]
+    all_places = fetch_places_cached(API_KEY, round(lat, 3), round(lng, 3))
+    dests = [{"lat": p["lat"], "lng": p["lng"]} for p in all_places]
     times = compute_routes(API_KEY, (lat, lng), dests)
-    for i, p in enumerate(raw_directory):
+    for i, p in enumerate(all_places):
         p["drive_time"] = times.get(i, 999)
 
-    directory = consolidate_chains(raw_directory)
+    unique_list = consolidate_chains(all_places)
 
-    # Dedicated On-Page Filter Bar
-    with st.expander("🔍 Filter & Sort Directory", expanded=True):
-        search_kw = st.text_input(
-            "Search by name or dish", placeholder="e.g. Marion's, Tacos, Sushi"
+    # In-Page Live Filtering
+    search_q = st.text_input(
+        "🔍 Search name or dish:", placeholder="e.g. Marion's, Wings, Tacos..."
+    )
+
+    f_col1, f_col2 = st.columns(2)
+    with f_col1:
+        f_cuisine = st.selectbox(
+            "Cuisine Filter", ["All"] + sorted(ALL_CUISINES)
+        )
+    with f_col2:
+        f_sort = st.selectbox(
+            "Sort by",
+            ["Shortest Drive 🚗", "Highest Rating ⭐", "Most Reviews 💬"],
         )
 
-        col_f1, col_f2 = st.columns(2)
-        with col_f1:
-            avail_cuisines = ["All Cuisines"] + sorted(
-                list(set(p["cuisine"] for p in directory))
-            )
-            selected_c = st.selectbox("Cuisine", avail_cuisines)
-        with col_f2:
-            sort_by = st.selectbox(
-                "Sort by", ["Shortest Drive", "Highest Rating", "Most Reviews"]
-            )
-
-        col_f3, col_f4 = st.columns(2)
-        with col_f3:
-            list_open_only = st.toggle("Open Right Now Only", value=True)
-        with col_f4:
-            list_max_drive = st.slider("Max Drive", 5, 45, 25, format="%d mins")
-
-    # Apply live directory filters
-    filtered_dir = [
-        p
-        for p in directory
-        if p["drive_time"] <= list_max_drive
-        and p["place_id"] not in st.session_state.rejected_ids
-    ]
-    if list_open_only:
-        filtered_dir = [p for p in filtered_dir if p.get("open_now", True)]
-    if selected_c != "All Cuisines":
-        filtered_dir = [p for p in filtered_dir if p["cuisine"] == selected_c]
-    if search_kw:
-        kw = search_kw.lower()
-        filtered_dir = [
+    # Apply Directory Filters
+    filtered_list = unique_list
+    if search_q:
+        q_lower = search_q.lower()
+        filtered_list = [
             p
-            for p in filtered_dir
-            if kw in p["name"].lower()
-            or kw in p["meal_type"].lower()
-            or kw in p["cuisine"].lower()
+            for p in filtered_list
+            if q_lower in p["name"].lower()
+            or q_lower in p["desc"].lower()
+            or q_lower in p["meal_type"].lower()
         ]
 
-    # Sort
-    if sort_by == "Shortest Drive":
-        filtered_dir.sort(key=lambda x: (x["drive_time"], -x["rating"]))
-    elif sort_by == "Highest Rating":
-        filtered_dir.sort(key=lambda x: (-x["rating"], x["drive_time"]))
+    if f_cuisine != "All":
+        filtered_list = [
+            p for p in filtered_list if f_cuisine.lower() in p["cuisine"].lower()
+        ]
+
+    if f_sort == "Shortest Drive 🚗":
+        filtered_list.sort(key=lambda x: x["drive_time"])
+    elif f_sort == "Highest Rating ⭐":
+        filtered_list.sort(key=lambda x: (-x["rating"], x["drive_time"]))
     else:
-        filtered_dir.sort(key=lambda x: (-x["reviews"], -x["rating"]))
+        filtered_list.sort(key=lambda x: -x["reviews"])
 
-    st.caption(f"Showing {len(filtered_dir)} restaurants")
+    st.caption(
+        f"Showing **{len(filtered_list)}** restaurants within driving distance"
+    )
 
-    if not filtered_dir:
-        st.info("No restaurants matched your filters. Try widening drive time!")
-    else:
-        for p in filtered_dir:
-            st.markdown(
-                f"""
-            <div class="food-card">
-                <span class="badge badge-primary">{p['cuisine']}</span>
-                <span class="badge">{p['meal_type']}</span>
-                <span class="badge">{p['price']}</span>
-                <h3 style="margin-top: 6px; margin-bottom: 2px;">{p['name']}</h3>
-                <p style="color: #6b7280; font-size: 0.85rem; margin-bottom: 6px;">
-                    🚗 {p['drive_time']} mins • ⭐ {p['rating']} ({p['reviews']} reviews)
-                </p>
-                <p style="font-size: 0.88rem; color: #374151; margin-bottom: 8px;">{p['desc']}</p>
-                <p style="font-size: 0.78rem; color: #9ca3af; margin-bottom: 0px;">📍 {p['address']}</p>
-            </div>
-            """,
-                unsafe_allow_html=True,
-            )
-            nav_url = f"https://www.google.com/maps/dir/?api=1&destination={p['lat']},{p['lng']}"
-            c_btn1, c_btn2 = st.columns([1.5, 1])
-            with c_btn1:
-                st.link_button(
-                    f"🚗 Directions", nav_url, use_container_width=True
-                )
-            with c_btn2:
-                if p.get("website"):
-                    st.link_button(
-                        "🌐 Website", p["website"], use_container_width=True
-                    )
-                elif p.get("phone"):
-                    st.link_button(
-                        "📞 Call", f"tel:{p['phone']}", use_container_width=True
-                    )
-
-    st.write("")
-    if st.button("⬅️ Return to Food Duel", use_container_width=True):
-        st.session_state.screen = "setup"
-        st.rerun()
+    for p in filtered_list:
+        st.markdown(
+            f"""
+        <div class="food-card">
+            <span class="badge badge-primary">{p['cuisine']}</span>
+            <span class="badge">{p['meal_type']}</span>
+            <span class="badge">{p['price']}</span>
+            <h3 style="margin-top: 6px; margin-bottom: 2px;">{p['name']}</h3>
+            <p style="color: #6b7280; font-size: 0.85rem; margin-bottom: 8px;">
+                🚗 <b>{p['drive_time']} mins</b> away • ⭐ <b>{p['rating']}</b> ({p['reviews']})
+            </p>
+            <p style="font-size: 0.9rem; color: #374151; margin-bottom: 6px;">{p['desc']}</p>
+            <p style="font-size: 0.8rem; color: #9ca3af; margin-bottom: 0;">📍 {p['address']}</p>
+        </div>
+        """,
+            unsafe_allow_html=True,
+        )
+        st.link_button(
+            f"🚗 Navigate to {p['name']}",
+            f"https://www.google.com/maps/dir/?api=1&destination={p['lat']},{p['lng']}",
+            use_container_width=True,
+        )
+        st.write("")
