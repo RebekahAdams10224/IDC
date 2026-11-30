@@ -535,7 +535,7 @@ def consolidate_chains(restaurant_list):
     return consolidated
 
 
-def start_duel_from_pool():
+def get_filtered_pool():
     if not st.session_state.user_coords:
         st.session_state.user_coords = (39.6284, -84.1594)
 
@@ -617,7 +617,11 @@ def start_duel_from_pool():
     unique_brands.sort(
         key=lambda x: (-x["rating"], x["drive_time"], -x["reviews"])
     )
+    return unique_brands
 
+
+def start_duel_from_pool():
+    unique_brands = get_filtered_pool()
     if len(unique_brands) < 2:
         return False
     else:
@@ -668,13 +672,15 @@ if st.session_state.screen == "setup":
                 st.session_state.user_coords = (39.6284, -84.1594)
                 st.session_state.detected_address = "Centerville, OH"
 
-        # Displays inside a matching disabled text input box
-        st.text_input(
+        # Enabled input matching the exact text brightness & styling of typed address
+        curr_val = st.text_input(
             "Address",
             value=st.session_state.detected_address,
-            disabled=True,
+            key="input_curr_loc",
             label_visibility="collapsed",
         )
+        if curr_val != st.session_state.detected_address:
+            st.session_state.detected_address = curr_val
     else:
         typed_addr = st.text_input(
             "Address", "Centerville, OH", label_visibility="collapsed"
@@ -707,27 +713,8 @@ if st.session_state.screen == "setup":
         st.session_state.screen = "cuisine_grid"
         st.rerun()
 
-    if st.button("👀 Skip Duel & Show Top 3", use_container_width=True):
-        if not st.session_state.user_coords:
-            st.session_state.user_coords = (39.6284, -84.1594)
-        pool = fetch_places_cached(API_KEY, *st.session_state.user_coords)
-        dests = [{"lat": p["lat"], "lng": p["lng"]} for p in pool]
-        times = compute_routes(API_KEY, st.session_state.user_coords, dests)
-        for i, p in enumerate(pool):
-            p["drive_time"] = times.get(i, 999)
-
-        filtered = [
-            p
-            for p in pool
-            if p["drive_time"] <= st.session_state.max_drive
-            and p["place_id"] not in st.session_state.rejected_ids
-        ]
-        if st.session_state.open_now_only:
-            filtered = [p for p in filtered if p.get("open_now", True)]
-
-        unique_brands = consolidate_chains(filtered)
-        unique_brands.sort(key=lambda x: (-x["rating"], x["drive_time"]))
-        st.session_state.pool = unique_brands[:3]
+    if st.button("👀 Skip Duel & Browse All Restaurants", use_container_width=True):
+        st.session_state.pool = get_filtered_pool()
         st.session_state.screen = "list"
         st.rerun()
 
@@ -901,9 +888,10 @@ elif st.session_state.screen == "cuisine_grid":
                 st.rerun()
 
     with c_skip:
-        if st.button("Skip Grid ➡️", use_container_width=True):
-            st.session_state.cuisine_states = {c: 0 for c in ALL_CUISINES}
-            start_duel_from_pool()
+        # SKIP GRID -> SHOWS COMPLETE LIST DIRECTLY
+        if st.button("Skip Grid ➡️ Show List", use_container_width=True):
+            st.session_state.pool = get_filtered_pool()
+            st.session_state.screen = "list"
             st.rerun()
 
 # ==========================================
@@ -1035,6 +1023,23 @@ elif st.session_state.screen == "winner":
         use_container_width=True,
     )
 
+    # MULTI-LOCATION DISPLAY: Shows alternative branches of the same brand
+    if winner.get("alt_locations"):
+        with st.expander(
+            f"📍 Other Nearby {winner['brand_name']} Locations ({len(winner['alt_locations'])})",
+            expanded=False,
+        ):
+            for alt in winner["alt_locations"]:
+                alt_nav = f"https://www.google.com/maps/dir/?api=1&destination={alt['lat']},{alt['lng']}"
+                st.markdown(
+                    f"**{alt['name']}** • 🚗 {alt['drive_time']} mins away\n\n<small style='color: #6b7280;'>{alt['address']}</small>",
+                    unsafe_allow_html=True,
+                )
+                st.link_button(
+                    f"Navigate here", alt_nav, use_container_width=True
+                )
+                st.divider()
+
     col_w1, col_w2 = st.columns(2)
     with col_w1:
         if winner.get("phone"):
@@ -1050,22 +1055,6 @@ elif st.session_state.screen == "winner":
             )
         else:
             st.button("🌐 No Menu", disabled=True, use_container_width=True)
-
-    # Multi-Location Options Accordion (If chain has multiple nearby branches)
-    if winner.get("alt_locations"):
-        with st.expander(
-            f"📍 Other Nearby {winner['brand_name']} Locations", expanded=False
-        ):
-            for alt in winner["alt_locations"]:
-                alt_nav = f"https://www.google.com/maps/dir/?api=1&destination={alt['lat']},{alt['lng']}"
-                st.markdown(
-                    f"**{alt['name']}** • 🚗 {alt['drive_time']} mins away"
-                )
-                st.caption(f"📍 {alt['address']}")
-                st.link_button(
-                    f"Navigate to {alt['name']}", alt_nav, use_container_width=True
-                )
-                st.write("---")
 
     st.write("")
 
@@ -1095,32 +1084,59 @@ elif st.session_state.screen == "winner":
             st.rerun()
 
 # ==========================================
-# SCREEN 4: Top 3 Cards
+# SCREEN 4: Top Curated List (Direct from Skip)
 # ==========================================
 elif st.session_state.screen == "list":
     render_pure_home_icon()
 
-    st.subheader("🎯 Top 3 Curated Picks")
-    for pick in st.session_state.pool:
-        with st.container():
-            st.markdown(
-                f"""
-            <div class="food-card">
-                <span class="badge badge-primary">{pick['cuisine']}</span>
-                <span class="badge">{pick['meal_type']}</span>
-                <span class="badge">{pick['price']}</span>
-                <h3 style="margin-top: 6px; margin-bottom: 2px;">{pick['name']}</h3>
-                <p style="color: #6b7280; font-size: 0.85rem; margin-bottom: 8px;">🚗 {pick['drive_time']} mins away • ⭐ {pick['rating']} ({pick['reviews']})</p>
-                <p style="font-size: 0.9rem; color: #374151; margin-bottom: 0;">{pick['desc']}</p>
-            </div>
-            """,
-                unsafe_allow_html=True,
-            )
-            nav_url = f"https://www.google.com/maps/dir/?api=1&destination={pick['lat']},{pick['lng']}"
-            st.link_button(
-                f"🚗 Navigate to {pick['name']}",
-                nav_url,
-                type="primary",
-                use_container_width=True,
-            )
-            st.write("")
+    st.subheader("📋 Filtered Restaurant Picks")
+    if not st.session_state.pool:
+        st.warning(
+            "No restaurants matched your exact filters. Try widening your drive time or price preferences!"
+        )
+    else:
+        for pick in st.session_state.pool[:10]:
+            with st.container():
+                st.markdown(
+                    f"""
+                <div class="food-card">
+                    <span class="badge badge-primary">{pick['cuisine']}</span>
+                    <span class="badge">{pick['meal_type']}</span>
+                    <span class="badge">{pick['price']}</span>
+                    <h3 style="margin-top: 6px; margin-bottom: 2px;">{pick['name']}</h3>
+                    <p style="color: #6b7280; font-size: 0.85rem; margin-bottom: 8px;">
+                        🚗 {pick['drive_time']} mins away • ⭐ {pick['rating']} ({pick['reviews']})
+                    </p>
+                    <p style="font-size: 0.9rem; color: #374151; margin-bottom: 4px;">{pick['desc']}</p>
+                    <p style="font-size: 0.8rem; color: #9ca3af; margin-bottom: 8px;">📍 {pick['address']}</p>
+                </div>
+                """,
+                    unsafe_allow_html=True,
+                )
+                c_dir, c_site = st.columns(2)
+                with c_dir:
+                    nav_u = f"https://www.google.com/maps/dir/?api=1&destination={pick['lat']},{pick['lng']}"
+                    st.link_button(
+                        f"🚗 Directions",
+                        nav_u,
+                        type="primary",
+                        use_container_width=True,
+                    )
+                with c_site:
+                    if pick.get("website"):
+                        st.link_button(
+                            "🌐 Website",
+                            pick["website"],
+                            use_container_width=True,
+                        )
+                    else:
+                        st.button(
+                            "🌐 No Website",
+                            disabled=True,
+                            use_container_width=True,
+                        )
+
+    st.write("")
+    if st.button("🔄 Back to Start", use_container_width=True):
+        st.session_state.screen = "setup"
+        st.rerun()
