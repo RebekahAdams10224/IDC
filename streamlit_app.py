@@ -157,20 +157,22 @@ ALL_MEAL_TYPES = [
 if "screen" not in st.session_state:
     st.session_state.screen = "setup"
 
-# SEPARATE LOCATION STATES: Never cross-contaminate!
+# Separate real device coordinates from custom typed inputs
 if "device_gps_coords" not in st.session_state:
     st.session_state.device_gps_coords = (39.6284, -84.1594)
 if "device_gps_address" not in st.session_state:
     st.session_state.device_gps_address = "Centerville, OH"
 
 if "typed_address" not in st.session_state:
-    st.session_state.typed_address = "Beavercreek, OH"
+    st.session_state.typed_address = "Centerville, OH"
 if "location_mode" not in st.session_state:
     st.session_state.location_mode = "📍 Current Device Location"
 
-# Active address shown in the text input box
-if "current_input_value" not in st.session_state:
-    st.session_state.current_input_value = st.session_state.device_gps_address
+# Active widget key initialization
+if "single_location_input" not in st.session_state:
+    st.session_state["single_location_input"] = (
+        st.session_state.device_gps_address
+    )
 
 if "max_drive" not in st.session_state:
     st.session_state.max_drive = 20
@@ -661,25 +663,25 @@ def get_filtered_pool_for_duel():
     return unique_brands
 
 
-# Callback when switching Location Mode (Clean, Zero-Glitch)
+# CALLBACK: Instantly update widget input value when switching radio
 def on_location_mode_change():
-    if (
-        st.session_state.loc_selector_radio
-        == "📍 Current Device Location"
-    ):
-        st.session_state.location_mode = "📍 Current Device Location"
-        st.session_state.current_input_value = (
+    chosen = st.session_state.loc_selector_radio
+    st.session_state.location_mode = chosen
+    if chosen == "📍 Current Device Location":
+        # Force the widget to display the true GPS address
+        st.session_state["single_location_input"] = (
             st.session_state.device_gps_address
         )
     else:
-        st.session_state.location_mode = "✏️ Type Address"
-        st.session_state.current_input_value = st.session_state.typed_address
+        # Force the widget to display the stored typed address
+        st.session_state["single_location_input"] = (
+            st.session_state.typed_address
+        )
 
 
-# Callback when user modifies the address text box
+# CALLBACK: When user types into the box
 def on_address_text_change():
-    val = st.session_state.single_location_input
-    st.session_state.current_input_value = val
+    val = st.session_state["single_location_input"]
     if st.session_state.location_mode == "✏️ Type Address":
         st.session_state.typed_address = val
 
@@ -693,7 +695,6 @@ if st.session_state.screen == "setup":
         unsafe_allow_html=True,
     )
 
-    # Clean 2-Way Mode Selector with immediate reactive callback
     st.radio(
         "Location Mode",
         ["📍 Current Device Location", "✏️ Type Address"],
@@ -706,10 +707,9 @@ if st.session_state.screen == "setup":
         label_visibility="collapsed",
     )
 
-    # SINGLE UNIVERSAL ADDRESS BOX (Never unmounts, never shifts, never glitches)
+    # Widget bound directly to session state
     st.text_input(
         "Address",
-        value=st.session_state.current_input_value,
         key="single_location_input",
         on_change=on_address_text_change,
         label_visibility="collapsed",
@@ -868,22 +868,25 @@ elif st.session_state.screen == "cuisine_grid":
                     if (item.state === -1) prefix = '✕ ';
                     el.innerText = prefix + item.name;
 
-                    // Direct pointerdown: Instant 0ms response
-                    el.addEventListener('pointerdown', (e) => {{
+                    el.onpointerdown = (e) => {{
                         e.preventDefault();
                         if (item.state === 0) item.state = 1;
                         else if (item.state === 1) item.state = -1;
                         else item.state = 0;
                         
-                        // In-place CSS toggle without destroying DOM
-                        el.className = 'tile ' + (item.state === 1 ? 'state-1' : (item.state === -1 ? 'state-neg1' : 'state-0'));
-                        let p = item.state === 1 ? '✓ ' : (item.state === -1 ? '✕ ' : '');
+                        // Update in-place with zero re-rendering lag
+                        const nextClass = item.state === 1 ? 'state-1' : (item.state === -1 ? 'state-neg1' : 'state-0');
+                        el.className = 'tile ' + nextClass;
+                        let p = '';
+                        if (item.state === 1) p = '✓ ';
+                        if (item.state === -1) p = '✕ ';
                         el.innerText = p + item.name;
-                        
-                        // Silently store without reloading page
-                        sessionStorage.setItem('food_duel_grid', JSON.stringify(items));
-                    }});
 
+                        // Store in hidden window state for duel start
+                        const stateMap = {};
+                        items.forEach(i => stateMap[i.name] = i.state);
+                        window.parent._activeGridStates = stateMap;
+                    }};
                     container.appendChild(el);
                 }});
             }}
@@ -901,43 +904,30 @@ elif st.session_state.screen == "cuisine_grid":
     c_start, c_skip = st.columns([1.5, 1])
     with c_start:
         if st.button("⚔️ Duel Selected!", type="primary", use_container_width=True):
-            with st.spinner(""):
-                pool = get_filtered_pool_for_duel()
-                if len(pool) < 2:
-                    st.error(
-                        "Not enough open restaurants matched your selections within your drive time! Try increasing drive time or budget."
-                    )
-                else:
-                    st.session_state.pool = pool
-                    t_pool = pool[:6]
-                    random.shuffle(t_pool)
-                    st.session_state.duel_champion = t_pool[0]
-                    st.session_state.duel_challenger = t_pool[1]
-                    st.session_state.duel_queue = t_pool[2:]
-                    st.session_state.round_num = 1
-                    st.session_state.total_rounds = (
-                        len(st.session_state.duel_queue) + 1
-                    )
-                    st.session_state.screen = "duel"
-                    st.rerun()
+            # Sync selections before running
+            components.html(
+                """
+            <script>
+            if (window.parent._activeGridStates) {
+                const jsonStr = encodeURIComponent(JSON.stringify(window.parent._activeGridStates));
+                window.parent.history.replaceState(null, '', '?grid_data=' + jsonStr);
+            }
+            </script>
+            """,
+                height=0,
+            )
+            success = start_duel_from_pool()
+            if not success:
+                st.error(
+                    "Not enough open restaurants matched your selections within your drive time! Try increasing drive time or budget."
+                )
+            else:
+                st.rerun()
 
     with c_skip:
-        if st.button("Skip Grid ➡️", use_container_width=True):
-            st.session_state.cuisine_states = {c: 0 for c in ALL_CUISINES}
-            pool = get_filtered_pool_for_duel()
-            if len(pool) >= 2:
-                st.session_state.pool = pool
-                t_pool = pool[:6]
-                random.shuffle(t_pool)
-                st.session_state.duel_champion = t_pool[0]
-                st.session_state.duel_challenger = t_pool[1]
-                st.session_state.duel_queue = t_pool[2:]
-                st.session_state.round_num = 1
-                st.session_state.total_rounds = (
-                    len(st.session_state.duel_queue) + 1
-                )
-                st.session_state.screen = "duel"
-                st.rerun()
+        if st.button("Skip Grid ➡️ Show List", use_container_width=True):
+            st.session_state.screen = "list"
+            st.rerun()
 
 # ==========================================
 # SCREEN 2: Restaurant Showdowns
@@ -1030,7 +1020,7 @@ elif st.session_state.screen == "duel":
                 st.rerun()
 
 # ==========================================
-# SCREEN 3: Winner Screen
+# SCREEN 3: The Crowned Winner
 # ==========================================
 elif st.session_state.screen == "winner":
     render_minimalist_home_icon()
@@ -1068,25 +1058,6 @@ elif st.session_state.screen == "winner":
         use_container_width=True,
     )
 
-    # Show alternate branches if a multi-location chain won
-    if winner.get("alt_locations"):
-        with st.expander(
-            f"📍 Other Nearby Locations for {winner['brand_name']}"
-        ):
-            for alt in winner["alt_locations"]:
-                c_a, c_b = st.columns([3, 1])
-                with c_a:
-                    st.write(
-                        f"**{alt['name']}**\n\n📍 {alt['address']} ({alt['drive_time']} mins away)"
-                    )
-                with c_b:
-                    st.link_button(
-                        "Directions",
-                        f"https://www.google.com/maps/dir/?api=1&destination={alt['lat']},{alt['lng']}",
-                        use_container_width=True,
-                    )
-                st.divider()
-
     col_w1, col_w2 = st.columns(2)
     with col_w1:
         if winner.get("phone"):
@@ -1102,6 +1073,27 @@ elif st.session_state.screen == "winner":
             )
         else:
             st.button("🌐 No Menu", disabled=True, use_container_width=True)
+
+    # Show Multi-Location Options if this brand has other branches nearby
+    alt_locs = winner.get("alt_locations", [])
+    if alt_locs:
+        with st.expander(f"📍 Other Nearby {winner['brand_name']} Locations"):
+            for alt in alt_locs:
+                st.markdown(
+                    f"""
+                <div style="padding: 8px; border-bottom: 1px solid #f1f5f9;">
+                    <b>{alt['name']}</b> • 🚗 {alt['drive_time']} mins<br>
+                    <span style="font-size: 0.8rem; color: #6b7280;">{alt['address']}</span>
+                </div>
+                """,
+                    unsafe_allow_html=True,
+                )
+                alt_nav = f"https://www.google.com/maps/dir/?api=1&destination={alt['lat']},{alt['lng']}"
+                st.link_button(
+                    f"Directions to this {winner['brand_name']}",
+                    alt_nav,
+                    use_container_width=True,
+                )
 
     st.write("")
 
@@ -1131,99 +1123,117 @@ elif st.session_state.screen == "winner":
             st.rerun()
 
 # ==========================================
-# SCREEN 4: Browse All Restaurants Directory
+# SCREEN 4: Browse All Restaurants Directory (With Dedicated Live Filter Bar!)
 # ==========================================
 elif st.session_state.screen == "list":
     render_minimalist_home_icon()
 
     st.markdown(
-        "<div style='text-align: center; margin-bottom: 12px;'><h2>🍽️ All Nearby Restaurants</h2></div>",
+        "<div style='text-align: center; margin-bottom: 12px;'><h2>📍 All Local Restaurants</h2><p style='color: #6b7280; font-size: 0.88rem; margin-top: -8px;'>Explore every nearby spot with live filters.</p></div>",
         unsafe_allow_html=True,
     )
 
+    # Fetch complete unconstrained local directory
     lat, lng = get_active_origin()
-    raw_list = fetch_places_cached(API_KEY, round(lat, 3), round(lng, 3))
-    dests = [{"lat": p["lat"], "lng": p["lng"]} for p in raw_list]
+    raw_directory = fetch_places_cached(API_KEY, round(lat, 3), round(lng, 3))
+    dests = [{"lat": p["lat"], "lng": p["lng"]} for p in raw_directory]
     times = compute_routes(API_KEY, (lat, lng), dests)
-    for i, p in enumerate(raw_list):
+    for i, p in enumerate(raw_directory):
         p["drive_time"] = times.get(i, 999)
 
-    consolidated_all = consolidate_chains(raw_list)
+    directory = consolidate_chains(raw_directory)
 
-    # DEDICATED LIVE FILTER CONTROLS FOR BROWSE ALL
-    search_query = st.text_input(
-        "🔍 Search restaurant, dish, or cuisine", placeholder="e.g. Pizza, Thai, Burgers..."
-    )
-
-    f_col1, f_col2 = st.columns(2)
-    with f_col1:
-        f_cuisine = st.selectbox(
-            "Cuisine Filter", ["All Cuisines"] + ALL_CUISINES
-        )
-    with f_col2:
-        f_price = st.multiselect(
-            "Price",
-            ["$", "$$", "$$$", "$$$$"],
-            default=["$", "$$", "$$$", "$$$$"],
+    # Dedicated On-Page Filter Bar
+    with st.expander("🔍 Filter & Sort Directory", expanded=True):
+        search_kw = st.text_input(
+            "Search by name or dish", placeholder="e.g. Marion's, Tacos, Sushi"
         )
 
-    f_drive = st.select_slider(
-        "Max Drive Time",
-        options=[5, 10, 15, 20, 25, 30, 45],
-        value=30,
-        format_func=lambda x: f"{x} mins",
-    )
+        col_f1, col_f2 = st.columns(2)
+        with col_f1:
+            avail_cuisines = ["All Cuisines"] + sorted(
+                list(set(p["cuisine"] for p in directory))
+            )
+            selected_c = st.selectbox("Cuisine", avail_cuisines)
+        with col_f2:
+            sort_by = st.selectbox(
+                "Sort by", ["Shortest Drive", "Highest Rating", "Most Reviews"]
+            )
 
-    filtered_browse = [p for p in consolidated_all if p["drive_time"] <= f_drive]
-    if f_cuisine != "All Cuisines":
-        filtered_browse = [
+        col_f3, col_f4 = st.columns(2)
+        with col_f3:
+            list_open_only = st.toggle("Open Right Now Only", value=True)
+        with col_f4:
+            list_max_drive = st.slider("Max Drive", 5, 45, 25, format="%d mins")
+
+    # Apply live directory filters
+    filtered_dir = [
+        p
+        for p in directory
+        if p["drive_time"] <= list_max_drive
+        and p["place_id"] not in st.session_state.rejected_ids
+    ]
+    if list_open_only:
+        filtered_dir = [p for p in filtered_dir if p.get("open_now", True)]
+    if selected_c != "All Cuisines":
+        filtered_dir = [p for p in filtered_dir if p["cuisine"] == selected_c]
+    if search_kw:
+        kw = search_kw.lower()
+        filtered_dir = [
             p
-            for p in filtered_browse
-            if f_cuisine.lower() in p["cuisine"].lower()
-            or f_cuisine.lower() in p["meal_type"].lower()
-        ]
-    if f_price:
-        filtered_browse = [
-            p for p in filtered_browse if p.get("price") in f_price
-        ]
-    if search_query:
-        sq = search_query.lower()
-        filtered_browse = [
-            p
-            for p in filtered_browse
-            if sq in p["name"].lower()
-            or sq in p["cuisine"].lower()
-            or sq in p["meal_type"].lower()
-            or sq in p["desc"].lower()
+            for p in filtered_dir
+            if kw in p["name"].lower()
+            or kw in p["meal_type"].lower()
+            or kw in p["cuisine"].lower()
         ]
 
-    filtered_browse.sort(
-        key=lambda x: (x["drive_time"], -x["rating"], -x["reviews"])
-    )
+    # Sort
+    if sort_by == "Shortest Drive":
+        filtered_dir.sort(key=lambda x: (x["drive_time"], -x["rating"]))
+    elif sort_by == "Highest Rating":
+        filtered_dir.sort(key=lambda x: (-x["rating"], x["drive_time"]))
+    else:
+        filtered_dir.sort(key=lambda x: (-x["reviews"], -x["rating"]))
 
-    st.markdown(
-        f"<p style='color: #9ca3af; font-size: 0.88rem; margin-top: 6px; margin-bottom: 14px;'>Showing <b>{len(filtered_browse)}</b> places near your location.</p>",
-        unsafe_allow_html=True,
-    )
+    st.caption(f"Showing {len(filtered_dir)} restaurants")
 
-    for r in filtered_browse:
-        st.markdown(
-            f"""
-        <div class="food-card">
-            <span class="badge badge-primary">{r['cuisine']}</span>
-            <span class="badge">{r['meal_type']}</span>
-            <span class="badge">{r['price']}</span>
-            <h3 style="margin-top: 6px; margin-bottom: 2px;">{r['name']}</h3>
-            <p style="color: #6b7280; font-size: 0.85rem; margin-bottom: 6px;">🚗 {r['drive_time']} mins away • ⭐ {r['rating']} ({r['reviews']})</p>
-            <p style="font-size: 0.88rem; color: #374151; margin-bottom: 8px;">{r['desc']}</p>
-            <p style="font-size: 0.8rem; color: #9ca3af; margin-bottom: 0;">📍 {r['address']}</p>
-        </div>
-        """,
-            unsafe_allow_html=True,
-        )
-        st.link_button(
-            f"🚗 Directions to {r['name']}",
-            f"https://www.google.com/maps/dir/?api=1&destination={r['lat']},{r['lng']}",
-            use_container_width=True,
-        )
-        st.write("")
+    if not filtered_dir:
+        st.info("No restaurants matched your filters. Try widening drive time!")
+    else:
+        for p in filtered_dir:
+            st.markdown(
+                f"""
+            <div class="food-card">
+                <span class="badge badge-primary">{p['cuisine']}</span>
+                <span class="badge">{p['meal_type']}</span>
+                <span class="badge">{p['price']}</span>
+                <h3 style="margin-top: 6px; margin-bottom: 2px;">{p['name']}</h3>
+                <p style="color: #6b7280; font-size: 0.85rem; margin-bottom: 6px;">
+                    🚗 {p['drive_time']} mins • ⭐ {p['rating']} ({p['reviews']} reviews)
+                </p>
+                <p style="font-size: 0.88rem; color: #374151; margin-bottom: 8px;">{p['desc']}</p>
+                <p style="font-size: 0.78rem; color: #9ca3af; margin-bottom: 0px;">📍 {p['address']}</p>
+            </div>
+            """,
+                unsafe_allow_html=True,
+            )
+            nav_url = f"https://www.google.com/maps/dir/?api=1&destination={p['lat']},{p['lng']}"
+            c_btn1, c_btn2 = st.columns([1.5, 1])
+            with c_btn1:
+                st.link_button(
+                    f"🚗 Directions", nav_url, use_container_width=True
+                )
+            with c_btn2:
+                if p.get("website"):
+                    st.link_button(
+                        "🌐 Website", p["website"], use_container_width=True
+                    )
+                elif p.get("phone"):
+                    st.link_button(
+                        "📞 Call", f"tel:{p['phone']}", use_container_width=True
+                    )
+
+    st.write("")
+    if st.button("⬅️ Return to Food Duel", use_container_width=True):
+        st.session_state.screen = "setup"
+        st.rerun()
