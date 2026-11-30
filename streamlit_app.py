@@ -63,21 +63,6 @@ st.markdown(
         transform: scale(1.08);
     }
 
-    /* 3-Way Segmented Control (Dine-in | Any | Fast Food) */
-    div[data-testid="stRadio"] > div {
-        background-color: #f1f5f9;
-        border-radius: 14px;
-        padding: 3px;
-        display: flex;
-        justify-content: space-around;
-        border: 1px solid #e2e8f0;
-    }
-    div[data-testid="stRadio"] label {
-        font-weight: 600;
-        font-size: 0.88rem;
-        padding: 4px 8px;
-    }
-
     /* Clean inputs without extra divider lines */
     div[data-testid="stRadio"], 
     div[data-testid="stSlider"],
@@ -180,8 +165,10 @@ if "max_drive" not in st.session_state:
     st.session_state.max_drive = 15
 if "open_now_only" not in st.session_state:
     st.session_state.open_now_only = True
-if "vibe_pref" not in st.session_state:
-    st.session_state.vibe_pref = "Any"
+if "only_dine_in" not in st.session_state:
+    st.session_state.only_dine_in = False
+if "only_fast_food" not in st.session_state:
+    st.session_state.only_fast_food = False
 if "selected_meals" not in st.session_state:
     st.session_state.selected_meals = []
 if "pool" not in st.session_state:
@@ -563,10 +550,10 @@ def start_duel_from_pool():
     if st.session_state.open_now_only:
         filtered = [p for p in filtered if p.get("open_now", True)]
 
-    # 1. 3-Way Experience Filter (Dine-in | Any | Fast Food)
-    if st.session_state.vibe_pref == "🍽️ Dine-In":
+    # 1. Apply Checkbox Service Filters
+    if st.session_state.only_dine_in and not st.session_state.only_fast_food:
         filtered = [p for p in filtered if p.get("dine_in", True)]
-    elif st.session_state.vibe_pref == "⚡ Fast Food":
+    elif st.session_state.only_fast_food and not st.session_state.only_dine_in:
         filtered = [
             p
             for p in filtered
@@ -576,7 +563,7 @@ def start_duel_from_pool():
             or "express" in p["name"].lower()
         ]
 
-    # 2. Preferred Meals Filter
+    # 2. Apply Preferred Meals Filter
     if st.session_state.selected_meals:
         filtered = [
             p
@@ -584,7 +571,7 @@ def start_duel_from_pool():
             if p["meal_type"] in st.session_state.selected_meals
         ]
 
-    # 3. Green (Craving) & Red (Veto) Cuisines
+    # 3. Enforce Green & Red Cuisines
     green_cuisines = [
         c
         for c, state in st.session_state.cuisine_states.items()
@@ -726,15 +713,18 @@ elif st.session_state.screen == "cuisine_grid":
         unsafe_allow_html=True,
     )
 
-    # 1. 3-Way Experience Toggle (Dine-In on Left, Any in the Middle, Fast Food on Right)
-    vibe_options = ["🍽️ Dine-In", "Any", "⚡ Fast Food"]
-    st.session_state.vibe_pref = st.radio(
-        "Experience Toggle:",
-        vibe_options,
-        index=vibe_options.index(st.session_state.vibe_pref),
-        horizontal=True,
-        label_visibility="collapsed",
-    )
+    # 1. Clean Checkboxes for Service Type (Side by Side)
+    col_chk1, col_chk2 = st.columns(2)
+    with col_chk1:
+        st.session_state.only_dine_in = st.checkbox(
+            "🍽️ Sit-down / Dine-in only",
+            value=st.session_state.only_dine_in,
+        )
+    with col_chk2:
+        st.session_state.only_fast_food = st.checkbox(
+            "⚡ Fast Food / Quick only",
+            value=st.session_state.only_fast_food,
+        )
 
     # 2. Preferred Meals Selector (Optional)
     st.session_state.selected_meals = st.multiselect(
@@ -853,7 +843,7 @@ elif st.session_state.screen == "cuisine_grid":
 
     components.html(grid_component_html, height=395)
 
-    # Clean, balanced spacing separating grid from action buttons
+    # Clean spacing separating grid from action buttons
     st.markdown("<div style='margin-top: 12px;'></div>", unsafe_allow_html=True)
 
     c_start, c_skip = st.columns([1.5, 1])
@@ -874,7 +864,7 @@ elif st.session_state.screen == "cuisine_grid":
             st.rerun()
 
 # ==========================================
-# SCREEN 2: Restaurant Showdowns (No Duplicates!)
+# SCREEN 2: Restaurant Showdowns
 # ==========================================
 elif st.session_state.screen == "duel":
     render_pure_home_icon()
@@ -1002,6 +992,23 @@ elif st.session_state.screen == "winner":
         use_container_width=True,
     )
 
+    # Show Alternate Locations if Chain has multiple nearby spots
+    if winner.get("alt_locations"):
+        with st.expander(
+            f"📍 Other Nearby Locations for {winner['brand_name']} ({len(winner['alt_locations'])})",
+            expanded=False,
+        ):
+            for alt in winner["alt_locations"]:
+                c1, c2 = st.columns([3, 1])
+                with c1:
+                    st.markdown(f"**{alt['name']}**")
+                    st.caption(f"{alt['address']} • 🚗 {alt['drive_time']}m")
+                with c2:
+                    alt_nav = f"https://www.google.com/maps/dir/?api=1&destination={alt['lat']},{alt['lng']}"
+                    st.link_button(
+                        "Directions", alt_nav, use_container_width=True
+                    )
+
     col_w1, col_w2 = st.columns(2)
     with col_w1:
         if winner.get("phone"):
@@ -1017,23 +1024,6 @@ elif st.session_state.screen == "winner":
             )
         else:
             st.button("🌐 No Menu", disabled=True, use_container_width=True)
-
-    # Show alternate locations if this brand has multiple nearby branches
-    if winner.get("alt_locations"):
-        with st.expander(
-            f"📍 Other Nearby {winner['brand_name']} Locations", expanded=False
-        ):
-            for alt in winner["alt_locations"]:
-                st.markdown(
-                    f"**{alt['name']}** (🚗 {alt['drive_time']} mins) — *{alt['address']}*"
-                )
-                alt_nav = f"https://www.google.com/maps/dir/?api=1&destination={alt['lat']},{alt['lng']}"
-                st.link_button(
-                    f"🗺️ Drive Here ({alt['drive_time']}m)",
-                    alt_nav,
-                    use_container_width=True,
-                )
-                st.write("")
 
     st.write("")
 
