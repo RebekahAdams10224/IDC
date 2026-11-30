@@ -30,7 +30,6 @@ st.markdown(
         font-weight: 700;
         letter-spacing: -0.5px;
     }
-    /* Standard primary action buttons */
     .stButton>button {
         border-radius: 14px;
         height: 3.2rem;
@@ -43,25 +42,31 @@ st.markdown(
         transform: scale(0.97);
     }
     
-    /* Minimalist Greyed-out Home Icon in Top-Left */
-    .nav-home-icon button {
+    /* Exact SVG Home Icon Button in Top Left */
+    .svg-home-container {
+        display: flex;
+        align-items: center;
+        margin-bottom: 6px;
+    }
+    .svg-home-container button {
         background: transparent !important;
         border: none !important;
         box-shadow: none !important;
-        padding: 0px 4px !important;
+        padding: 0 !important;
         height: 32px !important;
-        width: 38px !important;
-        font-size: 1.4rem !important;
-        color: #9ca3af !important;
-        opacity: 0.65;
-        transition: opacity 0.2s ease, transform 0.1s ease;
+        width: 32px !important;
+        cursor: pointer;
     }
-    .nav-home-icon button:hover, .nav-home-icon button:active {
-        opacity: 1.0 !important;
-        transform: scale(1.08);
-        background: transparent !important;
+    .svg-home-container svg {
+        fill: #9ca3af;
+        transition: fill 0.15s ease, transform 0.1s ease;
     }
-    
+    .svg-home-container button:hover svg,
+    .svg-home-container button:active svg {
+        fill: #4b5563;
+        transform: scale(1.05);
+    }
+
     .food-card {
         background: #ffffff;
         border-radius: 18px;
@@ -527,12 +532,27 @@ def return_to_home():
     st.rerun()
 
 
-def render_grey_home_icon():
-    """Renders a sleek greyed-out home symbol in the top left corner."""
-    st.markdown('<div class="nav-home-icon">', unsafe_allow_html=True)
-    if st.button("🏠", key="nav_home_icon_btn", help="Return to Start"):
-        return_to_home()
-    st.markdown("</div>", unsafe_allow_html=True)
+def render_svg_home_icon():
+    """Renders the exact home vector silhouette from your image as a clean grey icon in the top left."""
+    # SVG path recreating the exact home silhouette: pointed gable roof with overhang and rounded doorway
+    home_svg = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="26" height="26">
+        <path d="M12 2.5L1 12.2h3.5v9.3h5.8v-5.4c0-.7.6-1.3 1.3-1.3h1.8c.7 0 1.3.6 1.3 1.3v5.4h5.8v-9.3H23L12 2.5z"/>
+    </svg>"""
+
+    col_home, _ = st.columns([1, 8])
+    with col_home:
+        st.markdown(
+            f'<div class="svg-home-container">{home_svg}</div>',
+            unsafe_allow_html=True,
+        )
+        # Invisible overlay button matching the icon footprint
+        if st.button(
+            " ",
+            key="home_svg_action_btn",
+            help="Return Home",
+            use_container_width=True,
+        ):
+            return_to_home()
 
 
 def setup_restaurant_duel(genre_filter=None):
@@ -593,7 +613,6 @@ if st.session_state.screen == "setup":
         unsafe_allow_html=True,
     )
 
-    # Seamless Location Picker
     loc_choice = st.radio(
         "Location",
         ["📍 Current Device Location", "✏️ Type Address"],
@@ -620,7 +639,6 @@ if st.session_state.screen == "setup":
                     g[0]["geometry"]["location"]["lng"],
                 )
 
-    # Drive Slider & Open Now Toggle
     st.session_state.max_drive = st.select_slider(
         "🚗 Maximum Drive Tolerance",
         options=[5, 10, 15, 20, 25, 30],
@@ -634,7 +652,6 @@ if st.session_state.screen == "setup":
 
     st.write("")
 
-    # Duel Launcher
     if st.button("⚔️ Start Food Duel!", type="primary", use_container_width=True):
         shuffled_genres = GENRE_ARCHETYPES.copy()
         random.shuffle(shuffled_genres)
@@ -670,7 +687,7 @@ if st.session_state.screen == "setup":
 # SCREEN 1B: PHASE 1 - The Craving / Genre Duel
 # ==========================================
 elif st.session_state.screen == "genre_duel":
-    render_grey_home_icon()
+    render_svg_home_icon()
 
     g_champ = st.session_state.genre_champ
     g_challenger = st.session_state.genre_challenger
@@ -767,7 +784,7 @@ elif st.session_state.screen == "genre_duel":
 # SCREEN 2: PHASE 2 - Restaurant Showdowns
 # ==========================================
 elif st.session_state.screen == "duel":
-    render_grey_home_icon()
+    render_svg_home_icon()
 
     champ = st.session_state.duel_champion
     challenger = st.session_state.duel_challenger
@@ -783,7 +800,6 @@ elif st.session_state.screen == "duel":
         unsafe_allow_html=True,
     )
 
-    # Restaurant A
     with st.container():
         st.markdown(
             f"""
@@ -820,7 +836,6 @@ elif st.session_state.screen == "duel":
         unsafe_allow_html=True,
     )
 
-    # Restaurant B
     with st.container():
         st.markdown(
             f"""
@@ -857,7 +872,7 @@ elif st.session_state.screen == "duel":
 # SCREEN 3: The Crowned Winner
 # ==========================================
 elif st.session_state.screen == "winner":
-    render_grey_home_icon()
+    render_svg_home_icon()
 
     winner = st.session_state.duel_champion
     st.balloons()
@@ -938,7 +953,7 @@ elif st.session_state.screen == "winner":
 # SCREEN 4: Top 3 Cards
 # ==========================================
 elif st.session_state.screen == "list":
-    render_grey_home_icon()
+    render_svg_home_icon()
 
     st.subheader("🎯 Top 3 Curated Picks")
     for pick in st.session_state.pool:
