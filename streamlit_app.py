@@ -31,40 +31,45 @@ st.markdown(
         letter-spacing: -0.5px;
     }
     
-    /* Clean inputs without extra divider lines */
-    div[data-testid="stRadio"], 
-    div[data-testid="stRadio"] > div,
-    div[data-testid="stSlider"],
-    hr {
-        border: none !important;
-        box-shadow: none !important;
+    /* Standard Big Action Buttons (Start, Duel, Navigate) */
+    .stButton>button {
+        border-radius: 14px;
+        font-weight: 600;
+        box-shadow: 0 3px 10px rgba(0,0,0,0.06);
+        transition: all 0.12s ease;
     }
-
-    /* ELIMINATE STREAMLIT'S VERTICAL ROW GAPS (Key for equidistant grid) */
+    .stButton>button:active {
+        transform: scale(0.97);
+    }
+    
+    /* TIGHT EQUIDISTANT GRID SPACING (Horizontal & Vertical) */
+    [data-testid="stHorizontalBlock"] {
+        gap: 6px !important;
+        margin-bottom: 0px !important;
+        padding-bottom: 0px !important;
+    }
     [data-testid="stVerticalBlock"] > div:has(div.grid-row-marker) {
         gap: 0px !important;
         margin-bottom: 0px !important;
         padding-bottom: 0px !important;
     }
 
-    /* ALL GRID BUTTONS: IDENTICAL EQUIDISTANT RECTANGLES */
+    /* ALL GRID BUTTONS: SNUG, EQUAL-SIZED TILES */
     div[data-testid="stColumn"] button {
-        height: 3.8rem !important;
-        min-height: 3.8rem !important;
-        max-height: 3.8rem !important;
-        margin-top: 5px !important;
-        margin-bottom: 5px !important;
-        border-radius: 18px !important;
-        font-size: 0.88rem !important;
+        height: 3.4rem !important;
+        min-height: 3.4rem !important;
+        max-height: 3.4rem !important;
+        margin: 3px 0px !important;
+        border-radius: 14px !important;
+        font-size: 0.84rem !important;
         font-weight: 700 !important;
-        padding: 4px 6px !important;
+        padding: 2px 4px !important;
         line-height: 1.15 !important;
         display: flex !important;
         align-items: center !important;
         justify-content: center !important;
         text-align: center !important;
-        border: 2px solid rgba(255, 255, 255, 0.25) !important;
-        transition: transform 0.1s ease, background-color 0.15s ease !important;
+        border: 1.5px solid rgba(255, 255, 255, 0.2) !important;
     }
     div[data-testid="stColumn"] button:active {
         transform: scale(0.95) !important;
@@ -82,16 +87,24 @@ st.markdown(
         background-color: #10b981 !important;
         color: #ffffff !important;
         border-color: #34d399 !important;
-        box-shadow: 0 0 14px rgba(16, 185, 129, 0.6) !important;
+        box-shadow: 0 0 10px rgba(16, 185, 129, 0.5) !important;
     }
 
-    /* 3. RED STATE (Veto / Excluded) - Target buttons starting with '✕' */
-    div[data-testid="stColumn"] button:has(p:first-child:contains("✕")),
-    div[data-testid="stColumn"] button:has(div:first-child:contains("✕")) {
+    /* 3. RED STATE (Veto / Excluded) - Targeted by explicit wrapper class */
+    div.tile-veto-red button {
         background-color: #ef4444 !important;
         color: #ffffff !important;
         border-color: #f87171 !important;
-        box-shadow: 0 0 14px rgba(239, 68, 68, 0.6) !important;
+        box-shadow: 0 0 10px rgba(239, 68, 68, 0.5) !important;
+    }
+
+    /* Clean inputs without extra divider lines */
+    div[data-testid="stRadio"], 
+    div[data-testid="stRadio"] > div,
+    div[data-testid="stSlider"],
+    hr {
+        border: none !important;
+        box-shadow: none !important;
     }
 
     /* Result Food Cards */
@@ -637,19 +650,19 @@ if st.session_state.screen == "setup":
             st.rerun()
 
 # ==========================================
-# SCREEN 1B: Equidistant Colored Grid
+# SCREEN 1B: Snug Equidistant Colored Grid
 # ==========================================
 elif st.session_state.screen == "cuisine_grid":
     render_header_nav()
 
     st.markdown(
-        "<div style='text-align: center; margin-bottom: 12px;'><h3>🍽️ What's the Mood?</h3><p style='color: #6b7280; font-size: 0.88rem; margin-top: -6px;'>Tap <b>1x for Green</b> (Craving), <b>2x for Red</b> (Veto), <b>3x to Clear</b>.</p></div>",
+        "<div style='text-align: center; margin-bottom: 8px;'><h3>🍽️ What's the Mood?</h3><p style='color: #6b7280; font-size: 0.88rem; margin-top: -6px;'>Tap <b>1x for Green</b> (Craving), <b>2x for Red</b> (Veto), <b>3x to Clear</b>.</p></div>",
         unsafe_allow_html=True,
     )
 
     st.markdown('<div class="grid-row-marker"></div>', unsafe_allow_html=True)
 
-    # 6 Rows of 3 Equidistant Columns
+    # 6 Rows of 3 Equidistant Columns with tight gaps
     for row_start in range(0, len(ALL_CUISINES), 3):
         cols = st.columns(3)
         for col_idx in range(3):
@@ -658,18 +671,27 @@ elif st.session_state.screen == "cuisine_grid":
                 cuisine = ALL_CUISINES[c_idx]
                 state = st.session_state.cuisine_states[cuisine]
 
-                # Map state to label & button kind
+                wrapper_class = ""
                 if state == 1:
                     label = f"✓ {cuisine}"
                     btn_kind = "primary"  # Painted bright green via CSS
                 elif state == -1:
                     label = f"✕ {cuisine}"
-                    btn_kind = "secondary"  # Painted crimson red via CSS :contains("✕")
+                    btn_kind = "secondary"
+                    wrapper_class = (
+                        "tile-veto-red"  # Forces solid red via CSS
+                    )
                 else:
                     label = cuisine
-                    btn_kind = "secondary"  # Slate dark/blue
+                    btn_kind = "secondary"
 
                 with cols[col_idx]:
+                    if wrapper_class:
+                        st.markdown(
+                            f'<div class="{wrapper_class}">',
+                            unsafe_allow_html=True,
+                        )
+
                     st.button(
                         label,
                         key=f"t_{cuisine}",
@@ -678,6 +700,9 @@ elif st.session_state.screen == "cuisine_grid":
                         args=(cuisine,),
                         use_container_width=True,
                     )
+
+                    if wrapper_class:
+                        st.markdown("</div>", unsafe_allow_html=True)
 
     st.write("")
 
