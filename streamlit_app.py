@@ -169,6 +169,8 @@ if "only_dine_in" not in st.session_state:
     st.session_state.only_dine_in = False
 if "only_fast_food" not in st.session_state:
     st.session_state.only_fast_food = False
+if "budget" not in st.session_state:
+    st.session_state.budget = ["$", "$$"]
 if "selected_meals" not in st.session_state:
     st.session_state.selected_meals = []
 if "pool" not in st.session_state:
@@ -563,7 +565,11 @@ def start_duel_from_pool():
             or "express" in p["name"].lower()
         ]
 
-    # 2. Apply Preferred Meals Filter
+    # 2. Apply Budget Filter
+    if st.session_state.budget:
+        filtered = [p for p in filtered if p.get("price") in st.session_state.budget]
+
+    # 3. Apply Preferred Meals Filter
     if st.session_state.selected_meals:
         filtered = [
             p
@@ -571,7 +577,7 @@ def start_duel_from_pool():
             if p["meal_type"] in st.session_state.selected_meals
         ]
 
-    # 3. Enforce Green & Red Cuisines
+    # 4. Enforce Green & Red Cuisines
     green_cuisines = [
         c
         for c, state in st.session_state.cuisine_states.items()
@@ -708,7 +714,6 @@ if st.session_state.screen == "setup":
 elif st.session_state.screen == "cuisine_grid":
     render_pure_home_icon()
 
-    # RESTORED TOP TITLE
     st.markdown(
         "<div style='text-align: center; margin-top: 2px; margin-bottom: 16px;'><h2>🍽️ What's the Mood?</h2></div>",
         unsafe_allow_html=True,
@@ -727,7 +732,15 @@ elif st.session_state.screen == "cuisine_grid":
             value=st.session_state.only_fast_food,
         )
 
-    # 2. Preferred Meals Selector (Optional)
+    # 2. Price Range Selector
+    st.session_state.budget = st.multiselect(
+        "Price range:",
+        ["$", "$$", "$$$", "$$$$"],
+        default=st.session_state.budget,
+        placeholder="Select acceptable price ranges (e.g. $, $$)",
+    )
+
+    # 3. Preferred Meals Selector (Optional)
     st.session_state.selected_meals = st.multiselect(
         "Craving a specific dish? (optional)",
         ALL_MEAL_TYPES,
@@ -735,7 +748,7 @@ elif st.session_state.screen == "cuisine_grid":
         placeholder="e.g. Burgers, Tacos, Sushi, Pasta...",
     )
 
-    # 3. Grid Instructions: Positioned IMMEDIATELY above the grid
+    # 4. Grid Instructions: Positioned IMMEDIATELY above the grid
     st.markdown(
         "<div style='text-align: center; margin-top: 14px; margin-bottom: 8px;'><p style='color: #6b7280; font-size: 0.88rem;'>Tap <b>1x for Green</b> (Craving), <b>2x for Red</b> (Veto), <b>3x to Clear</b>.</p></div>",
         unsafe_allow_html=True,
@@ -859,7 +872,7 @@ elif st.session_state.screen == "cuisine_grid":
             success = start_duel_from_pool()
             if not success:
                 st.error(
-                    "Not enough open restaurants matched your selections within your drive time! Try increasing drive time."
+                    "Not enough open restaurants matched your selections within your drive time! Try increasing drive time or widening price ranges."
                 )
             else:
                 st.rerun()
