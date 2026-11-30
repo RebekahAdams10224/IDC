@@ -30,6 +30,8 @@ st.markdown(
         font-weight: 700;
         letter-spacing: -0.5px;
     }
+    
+    /* Standard Big Action Buttons */
     .stButton>button {
         border-radius: 14px;
         height: 3.2rem;
@@ -42,81 +44,53 @@ st.markdown(
         transform: scale(0.97);
     }
     
+    /* Equal-sized, equidistant grid buttons */
+    div[data-testid="column"] button {
+        height: 3.8rem !important;
+        min-height: 3.8rem !important;
+        max-height: 3.8rem !important;
+        border-radius: 16px !important;
+        font-size: 0.88rem !important;
+        font-weight: 700 !important;
+        padding: 4px 6px !important;
+        line-height: 1.2 !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        text-align: center !important;
+        box-shadow: 0 3px 8px rgba(0,0,0,0.05) !important;
+    }
+    
+    /* State: Neutral */
+    .btn-state-neutral button {
+        background-color: #f1f5f9 !important;
+        color: #334155 !important;
+        border: 2px solid #e2e8f0 !important;
+    }
+    
+    /* State: Green (Craving) */
+    .btn-state-green button {
+        background-color: #10b981 !important;
+        color: #ffffff !important;
+        border: 2px solid #059669 !important;
+        box-shadow: 0 0 12px rgba(16, 185, 129, 0.45) !important;
+    }
+    
+    /* State: Red (Veto) */
+    .btn-state-red button {
+        background-color: #ef4444 !important;
+        color: #ffffff !important;
+        border: 2px solid #dc2626 !important;
+        box-shadow: 0 0 12px rgba(239, 68, 68, 0.45) !important;
+    }
+    
+    /* Clean inputs without random lines */
     div[data-testid="stRadio"], 
     div[data-testid="stRadio"] > div,
     div[data-testid="stSlider"],
     hr {
         border: none !important;
         box-shadow: none !important;
-    }
-    
-    .home-icon-link {
-        display: inline-block;
-        text-decoration: none;
-        outline: none;
-        margin-bottom: 8px;
-        cursor: pointer;
-    }
-    .home-icon-link svg {
-        fill: #9ca3af;
-        transition: fill 0.15s ease, transform 0.1s ease;
-    }
-    .home-icon-link:hover svg, .home-icon-link:active svg {
-        fill: #4b5563;
-        transform: scale(1.08);
-    }
-
-    /* EQUIDISTANT GRID TILES (Matching user diagram) */
-    .cuisine-grid-container {
-        display: grid;
-        grid-template-columns: repeat(2, 1fr);
-        gap: 12px;
-        width: 100%;
-        margin-top: 10px;
-        margin-bottom: 16px;
-    }
-    @media (min-width: 420px) {
-        .cuisine-grid-container {
-            grid-template-columns: repeat(4, 1fr);
-            gap: 10px;
-        }
-    }
-    
-    .tile-card {
-        display: flex;
-        flex-direction: column;
-        align-items: center;
-        justify-content: center;
-        aspect-ratio: 1 / 1.15;
-        border-radius: 20px;
-        text-decoration: none !important;
-        color: #ffffff !important;
-        font-weight: 700;
-        font-size: 0.92rem;
-        text-align: center;
-        padding: 8px;
-        border: 2px solid rgba(255, 255, 255, 0.85);
-        box-shadow: 0 4px 12px rgba(0,0,0,0.1);
-        transition: transform 0.12s ease, filter 0.15s ease;
-        user-select: none;
-    }
-    .tile-card:active {
-        transform: scale(0.94);
-    }
-    
-    /* 3 State Colors */
-    .tile-neutral {
-        background-color: #3b82f6; /* Modern crisp blue matching diagram */
-    }
-    .tile-green {
-        background-color: #10b981; /* Emerald Green */
-        border-color: #ffffff !important;
-        box-shadow: 0 0 14px rgba(16, 185, 129, 0.6) !important;
-    }
-    .tile-red {
-        background-color: #ef4444; /* Crimson Red */
-        border-color: #ffffff !important;
-        box-shadow: 0 0 14px rgba(239, 68, 68, 0.6) !important;
     }
 
     .food-card {
@@ -154,21 +128,31 @@ if not API_KEY:
     st.error("Please add GOOGLE_MAPS_API_KEY in your Streamlit Secrets.")
     st.stop()
 
-# 8 Core Cuisines (2 rows of 4 equidistant tiles matching image diagram)
-GRID_CUISINES = [
-    ("Tacos & Mexican", "Mexican"),
-    ("Pizza & Italian", "Pizza"),
-    ("Burgers & Pub", "American"),
-    ("Asian & Sushi", "Asian"),
-    ("Mediterranean", "Mediterranean"),
-    ("Wings & Chicken", "Wings"),
-    ("Health Bowls", "Health Foods & Bowls"),
-    ("BBQ & Smoked", "Barbecue"),
+# All 18 granular cuisines from your master spreadsheet
+ALL_CUISINES = [
+    "American",
+    "Asian",
+    "Barbecue",
+    "Breakfast",
+    "Brewery",
+    "Cafe",
+    "Chinese",
+    "Health Bowls",
+    "Indian",
+    "Italian",
+    "Japanese",
+    "Mediterranean",
+    "Mexican",
+    "Pizza",
+    "Sandwiches",
+    "Seafood",
+    "Steak",
+    "Thai",
 ]
 
-# State Initialization
+# 3. State Management
 if "screen" not in st.session_state:
-    st.session_state.screen = "setup"
+    st.session_state.screen = "setup"  # "setup", "cuisine_grid", "duel", "winner", "list"
 if "user_coords" not in st.session_state:
     st.session_state.user_coords = None
 if "max_drive" not in st.session_state:
@@ -180,34 +164,9 @@ if "pool" not in st.session_state:
 if "rejected_ids" not in st.session_state:
     st.session_state.rejected_ids = set()
 
-# Tri-State Tracker: 0 = Neutral, 1 = Green, -1 = Red
+# Tri-State Tracker in Python memory: 0 = Neutral, 1 = Green, -1 = Red
 if "cuisine_states" not in st.session_state:
-    st.session_state.cuisine_states = {c[1]: 0 for c in GRID_CUISINES}
-
-# Query Params Handler (Instant Home & Click toggles)
-query_params = st.query_params
-
-if query_params.get("nav") == "home":
-    st.query_params.clear()
-    st.session_state.screen = "setup"
-    st.session_state.duel_champion = None
-    st.session_state.duel_challenger = None
-    st.session_state.duel_queue = []
-    st.session_state.rejected_ids = set()
-    st.rerun()
-
-if "toggle" in query_params:
-    t_key = query_params["toggle"]
-    st.query_params.clear()
-    if t_key in st.session_state.cuisine_states:
-        curr = st.session_state.cuisine_states[t_key]
-        if curr == 0:
-            st.session_state.cuisine_states[t_key] = 1
-        elif curr == 1:
-            st.session_state.cuisine_states[t_key] = -1
-        else:
-            st.session_state.cuisine_states[t_key] = 0
-    st.rerun()
+    st.session_state.cuisine_states = {c: 0 for c in ALL_CUISINES}
 
 # Duel State
 if "duel_champion" not in st.session_state:
@@ -222,7 +181,7 @@ if "total_rounds" not in st.session_state:
     st.session_state.total_rounds = 4
 
 BRAND_CUISINE_MAP = {
-    r"\b(better blend|currito|clean eatz|corelife|bibibop|tropical smoothie|smoothie king|pulp juice|playa bowls)\b": "Health Foods & Bowls",
+    r"\b(better blend|currito|clean eatz|corelife|bibibop|tropical smoothie|smoothie king|pulp juice|playa bowls)\b": "Health Bowls",
     r"\b(taste of jerusalem|anatolian grill|al-madina|cedar land|cedarland|taziki'?s|pita pit|naf naf|halal guys|gyro palace)\b": "Mediterranean",
     r"\b(taco bell|chipotle|qdoba|del taco|moe's|agave & rye|victor'?s taco|el toro|chiapas|sueño|taqueria)\b": "Mexican",
     r"\b(mcdonald'?s|burger king|wendy'?s|culver'?s|five guys|sonic|white castle|smashburger)\b": "American",
@@ -302,19 +261,16 @@ def extract_cuisine(name, primary_type, types):
             "playa bowls",
         ]
     ):
-        return "Health Foods & Bowls"
-    if any(
-        w in name_lower
-        for w in [
-            "asian",
-            "sushi",
-            "ramen",
-            "chinese",
-            "thai",
-            "vietnamese",
-            "kpot",
-        ]
-    ):
+        return "Health Bowls"
+    if any(w in name_lower for w in ["thai", "pad thai"]):
+        return "Thai"
+    if any(w in name_lower for w in ["japanese", "sushi", "ramen"]):
+        return "Japanese"
+    if any(w in name_lower for w in ["chinese", "szechuan", "mandarin", "wok"]):
+        return "Chinese"
+    if any(w in name_lower for w in ["indian", "curry", "tikka"]):
+        return "Indian"
+    if any(w in name_lower for w in ["asian", "kpot", "noodle"]):
         return "Asian"
     if any(
         w in name_lower
@@ -333,13 +289,26 @@ def extract_cuisine(name, primary_type, types):
         for w in ["pizza", "pizzeria", "marion's", "cassano's", "donatos"]
     ):
         return "Pizza"
+    if any(w in name_lower for w in ["italian", "trattoria", "pasta"]):
+        return "Italian"
+    if any(
+        w in name_lower
+        for w in ["subway", "jersey mike", "jimmy john", "arby", "deli", "panera"]
+    ):
+        return "Sandwiches"
     if any(
         w in name_lower
         for w in ["bbq", "barbeque", "smokehouse", "city barbecue"]
     ):
         return "Barbecue"
-    if any(w in name_lower for w in ["wing", "wings", "roosters"]):
-        return "Wings"
+    if any(w in name_lower for w in ["pancake", "waffle", "brunch", "breakfast"]):
+        return "Breakfast"
+    if any(w in name_lower for w in ["brewery", "brewing", "brewpub"]):
+        return "Brewery"
+    if any(w in name_lower for w in ["steakhouse", "chophouse", "steak"]):
+        return "Steak"
+    if any(w in name_lower for w in ["seafood", "fish"]):
+        return "Seafood"
 
     return "American"
 
@@ -368,7 +337,8 @@ def fetch_places_cached(api_key, lat, lng):
         ),
     }
     queries = [
-        "top restaurants",
+        "restaurants",
+        "top dinner restaurants",
         "mediterranean greek gyro",
         "asian restaurant sushi thai ramen",
         "health food smoothies bowls",
@@ -385,7 +355,7 @@ def fetch_places_cached(api_key, lat, lng):
             "locationBias": {
                 "circle": {
                     "center": {"latitude": lat, "longitude": lng},
-                    "radius": 25000.0,
+                    "radius": 30000.0,
                 }
             },
             "maxResultCount": 20,
@@ -485,17 +455,28 @@ def compute_routes(api_key, origin_coords, destinations):
     return results
 
 
-def render_pure_home_icon():
-    st.markdown(
-        """
-    <a href="?nav=home" target="_self" class="home-icon-link" title="Return Home">
-        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="28" height="28">
-            <path d="M 50 14 L 8 49 L 20 49 L 20 86 L 39 86 L 39 63 C 39 57 43 53 49 53 L 51 53 C 57 53 61 57 61 63 L 61 86 L 80 86 L 80 49 L 92 49 Z"/>
-        </svg>
-    </a>
-    """,
-        unsafe_allow_html=True,
-    )
+def render_header_nav():
+    """In-app Home Button without URL changes that preserves session."""
+    col1, _ = st.columns([1, 6])
+    with col1:
+        if st.button("🏠", key="header_home_btn", help="Return to Start"):
+            st.session_state.screen = "setup"
+            st.session_state.duel_champion = None
+            st.session_state.duel_challenger = None
+            st.session_state.duel_queue = []
+            st.session_state.rejected_ids.clear()
+            st.rerun()
+
+
+def toggle_cuisine_state(cuisine):
+    """Pure Python in-memory state toggle (0 -> 1 -> -1 -> 0)."""
+    curr = st.session_state.cuisine_states[cuisine]
+    if curr == 0:
+        st.session_state.cuisine_states[cuisine] = 1
+    elif curr == 1:
+        st.session_state.cuisine_states[cuisine] = -1
+    else:
+        st.session_state.cuisine_states[cuisine] = 0
 
 
 def start_duel_from_pool():
@@ -518,31 +499,35 @@ def start_duel_from_pool():
         filtered = [p for p in filtered if p.get("open_now", True)]
 
     # Apply Green (Want) and Red (Veto) from Grid
-    green_keys = [
-        k for k, state in st.session_state.cuisine_states.items() if state == 1
+    green_cuisines = [
+        c
+        for c, state in st.session_state.cuisine_states.items()
+        if state == 1
     ]
-    red_keys = [
-        k for k, state in st.session_state.cuisine_states.items() if state == -1
+    red_cuisines = [
+        c
+        for c, state in st.session_state.cuisine_states.items()
+        if state == -1
     ]
 
-    if green_keys:
+    if green_cuisines:
         filtered = [
             p
             for p in filtered
             if any(
-                gk.lower() in p["cuisine"].lower()
-                or gk.lower() in p["meal_type"].lower()
-                for gk in green_keys
+                g.lower() in p["cuisine"].lower()
+                or g.lower() in p["meal_type"].lower()
+                for g in green_cuisines
             )
         ]
-    if red_keys:
+    if red_cuisines:
         filtered = [
             p
             for p in filtered
             if not any(
-                rk.lower() in p["cuisine"].lower()
-                or rk.lower() in p["meal_type"].lower()
-                for rk in red_keys
+                r.lower() in p["cuisine"].lower()
+                or r.lower() in p["meal_type"].lower()
+                for r in red_cuisines
             )
         ]
 
@@ -642,36 +627,45 @@ if st.session_state.screen == "setup":
             st.rerun()
 
 # ==========================================
-# SCREEN 1B: Equidistant Grid (Matching User Diagram)
+# SCREEN 1B: Equidistant Grid (Full 18 Cuisines)
 # ==========================================
 elif st.session_state.screen == "cuisine_grid":
-    render_pure_home_icon()
+    render_header_nav()
 
     st.markdown(
-        "<div style='text-align: center; margin-bottom: 8px;'><h3>🍽️ What's the Mood?</h3><p style='color: #6b7280; font-size: 0.88rem; margin-top: -6px;'>Tap <b>1x for Green</b> (Want), <b>2x for Red</b> (Veto), <b>3x to Clear</b>.</p></div>",
+        "<div style='text-align: center; margin-bottom: 12px;'><h3>🍽️ What's the Mood?</h3><p style='color: #6b7280; font-size: 0.88rem; margin-top: -6px;'>Tap <b>1x for Green</b> (Want), <b>2x for Red</b> (Veto), <b>3x to Clear</b>.</p></div>",
         unsafe_allow_html=True,
     )
 
-    # Render True CSS Equidistant Grid
-    tiles_html = ['<div class="cuisine-grid-container">']
-    for label, key in GRID_CUISINES:
-        state = st.session_state.cuisine_states[key]
+    # Clean 3-column equidistant grid (6 rows of 3)
+    cols = st.columns(3)
+    for idx, cuisine in enumerate(ALL_CUISINES):
+        col = cols[idx % 3]
+        state = st.session_state.cuisine_states[cuisine]
+
+        # Determine state styling
         if state == 1:
-            tile_class = "tile-green"
-            icon = "✓ "
+            wrapper_class = "btn-state-green"
+            display_text = f"✓ {cuisine}"
         elif state == -1:
-            tile_class = "tile-red"
-            icon = "✕ "
+            wrapper_class = "btn-state-red"
+            display_text = f"✕ {cuisine}"
         else:
-            tile_class = "tile-neutral"
-            icon = ""
+            wrapper_class = "btn-state-neutral"
+            display_text = cuisine
 
-        tiles_html.append(
-            f'<a href="?toggle={key}" target="_self" class="tile-card {tile_class}">{icon}{label}</a>'
-        )
-    tiles_html.append("</div>")
+        with col:
+            st.markdown(f'<div class="{wrapper_class}">', unsafe_allow_html=True)
+            st.button(
+                display_text,
+                key=f"grid_btn_{cuisine}",
+                on_click=toggle_cuisine_state,
+                args=(cuisine,),
+                use_container_width=True,
+            )
+            st.markdown("</div>", unsafe_allow_html=True)
 
-    st.markdown("".join(tiles_html), unsafe_allow_html=True)
+    st.write("")
 
     # Action Buttons
     c_start, c_skip = st.columns([1.5, 1])
@@ -688,7 +682,7 @@ elif st.session_state.screen == "cuisine_grid":
 
     with c_skip:
         if st.button("Skip Grid ➡️", use_container_width=True):
-            st.session_state.cuisine_states = {c[1]: 0 for c in GRID_CUISINES}
+            st.session_state.cuisine_states = {c: 0 for c in ALL_CUISINES}
             with st.spinner("Loading all contenders..."):
                 start_duel_from_pool()
                 st.rerun()
@@ -697,7 +691,7 @@ elif st.session_state.screen == "cuisine_grid":
 # SCREEN 2: Restaurant Showdowns
 # ==========================================
 elif st.session_state.screen == "duel":
-    render_pure_home_icon()
+    render_header_nav()
 
     champ = st.session_state.duel_champion
     challenger = st.session_state.duel_challenger
@@ -785,7 +779,7 @@ elif st.session_state.screen == "duel":
 # SCREEN 3: The Crowned Winner
 # ==========================================
 elif st.session_state.screen == "winner":
-    render_pure_home_icon()
+    render_header_nav()
 
     winner = st.session_state.duel_champion
     st.balloons()
@@ -860,14 +854,14 @@ elif st.session_state.screen == "winner":
             st.rerun()
         else:
             st.info("No more alternatives found. Starting over!")
-            st.query_params["nav"] = "home"
+            st.session_state.screen = "setup"
             st.rerun()
 
 # ==========================================
 # SCREEN 4: Top 3 Cards
 # ==========================================
 elif st.session_state.screen == "list":
-    render_pure_home_icon()
+    render_header_nav()
 
     st.subheader("🎯 Top 3 Curated Picks")
     for pick in st.session_state.pool:
