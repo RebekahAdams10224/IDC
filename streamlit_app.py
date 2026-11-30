@@ -449,6 +449,16 @@ def compute_routes(api_key, origin_coords, destinations):
     return results
 
 
+def return_to_home():
+    """Resets tournament queues and returns to setup screen."""
+    st.session_state.screen = "setup"
+    st.session_state.duel_champion = None
+    st.session_state.duel_challenger = None
+    st.session_state.duel_queue = []
+    st.session_state.rejected_ids.clear()
+    st.rerun()
+
+
 # ==========================================
 # SCREEN 1: Setup & Starting Gate
 # ==========================================
@@ -538,7 +548,7 @@ if st.session_state.screen == "setup":
                 default=st.session_state.budget,
             )
 
-    # 2. OPEN NOW TOGGLE (Placed below the preferences tray)
+    # 2. OPEN NOW TOGGLE
     st.session_state.open_now_only = st.toggle(
         "🕒 Open Right Now Only", value=st.session_state.open_now_only
     )
@@ -691,6 +701,12 @@ if st.session_state.screen == "setup":
 # SCREEN 2: The Duel Showdowns
 # ==========================================
 elif st.session_state.screen == "duel":
+    # Top navigation bar
+    top_c1, top_c2 = st.columns([1, 4])
+    with top_c1:
+        if st.button("🏠 Home", use_container_width=True):
+            return_to_home()
+
     champ = st.session_state.duel_champion
     challenger = st.session_state.duel_challenger
 
@@ -775,15 +791,16 @@ elif st.session_state.screen == "duel":
                 st.session_state.screen = "winner"
                 st.rerun()
 
-    st.write("")
-    if st.button("Cancel & Start Over", use_container_width=True):
-        st.session_state.screen = "setup"
-        st.rerun()
-
 # ==========================================
 # SCREEN 3: The Crowned Winner
 # ==========================================
 elif st.session_state.screen == "winner":
+    # Top navigation bar
+    top_c1, top_c2 = st.columns([1, 4])
+    with top_c1:
+        if st.button("🏠 Home", use_container_width=True):
+            return_to_home()
+
     winner = st.session_state.duel_champion
     st.balloons()
 
@@ -809,7 +826,6 @@ elif st.session_state.screen == "winner":
         unsafe_allow_html=True,
     )
 
-    # Primary Navigate Button
     nav_url = f"https://www.google.com/maps/dir/?api=1&destination={winner['lat']},{winner['lng']}"
     st.link_button(
         f"🚗 Navigate to {winner['name']}",
@@ -818,7 +834,6 @@ elif st.session_state.screen == "winner":
         use_container_width=True,
     )
 
-    # Quick Contact
     col_w1, col_w2 = st.columns(2)
     with col_w1:
         if winner.get("phone"):
@@ -837,12 +852,10 @@ elif st.session_state.screen == "winner":
 
     st.write("")
 
-    # RELIEF VALVE: REJECT & TRY AGAIN
     if st.button(
         "🙅‍♂️ Not feeling this? Reject & Try Runner-Up", use_container_width=True
     ):
         st.session_state.rejected_ids.add(winner["place_id"])
-        # Pull next options from the pool excluding rejected
         remaining_pool = [
             p
             for p in st.session_state.pool
@@ -861,18 +874,17 @@ elif st.session_state.screen == "winner":
             st.rerun()
         else:
             st.info("No more alternatives found. Let's adjust filters!")
-            st.session_state.screen = "setup"
-            st.rerun()
-
-    if st.button("🔄 Start New Tournament", use_container_width=True):
-        st.session_state.rejected_ids.clear()
-        st.session_state.screen = "setup"
-        st.rerun()
+            return_to_home()
 
 # ==========================================
 # SCREEN 4: Top 3 Cards
 # ==========================================
 elif st.session_state.screen == "list":
+    top_c1, top_c2 = st.columns([1, 4])
+    with top_c1:
+        if st.button("🏠 Home", use_container_width=True):
+            return_to_home()
+
     st.subheader("🎯 Top 3 Curated Picks")
     for pick in st.session_state.pool:
         with st.container():
@@ -895,8 +907,3 @@ elif st.session_state.screen == "list":
                 nav_url,
                 use_container_width=True,
             )
-
-    st.write("")
-    if st.button("⬅️ Back to Start", use_container_width=True):
-        st.session_state.screen = "setup"
-        st.rerun()
