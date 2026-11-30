@@ -22,7 +22,7 @@ st.markdown(
     """
 <style>
     .block-container {
-        padding-top: 0.8rem;
+        padding-top: 0.6rem;
         padding-bottom: 2rem;
         max-width: 480px;
         margin: auto;
@@ -46,6 +46,23 @@ st.markdown(
         transform: scale(0.97);
     }
     
+    /* Minimalist standalone SVG Home Icon */
+    .home-icon-link {
+        display: inline-block;
+        text-decoration: none;
+        outline: none;
+        margin-bottom: 6px;
+        cursor: pointer;
+    }
+    .home-icon-link svg {
+        fill: #9ca3af;
+        transition: fill 0.15s ease, transform 0.1s ease;
+    }
+    .home-icon-link:hover svg, .home-icon-link:active svg {
+        fill: #4b5563;
+        transform: scale(1.08);
+    }
+
     /* Clean inputs without extra divider lines */
     div[data-testid="stRadio"], 
     div[data-testid="stRadio"] > div,
@@ -91,6 +108,17 @@ if not API_KEY:
     st.error("Please add GOOGLE_MAPS_API_KEY in your Streamlit Secrets.")
     st.stop()
 
+# Handle Instant Home Navigation via query param
+query_params = st.query_params
+if query_params.get("nav") == "home":
+    st.query_params.clear()
+    st.session_state.screen = "setup"
+    st.session_state.duel_champion = None
+    st.session_state.duel_challenger = None
+    st.session_state.duel_queue = []
+    st.session_state.rejected_ids = set()
+    st.rerun()
+
 ALL_CUISINES = [
     "American",
     "Asian",
@@ -112,6 +140,23 @@ ALL_CUISINES = [
     "Thai",
 ]
 
+ALL_MEAL_TYPES = [
+    "Burgers",
+    "Wings & Chicken",
+    "Pizza & Calzones",
+    "Pasta & Italian",
+    "Sushi & Poke",
+    "Noodles & Ramen",
+    "Tacos & Burritos",
+    "Gyros & Shawarma",
+    "Subs & Sandwiches",
+    "Bowls & Salads",
+    "BBQ & Smoked",
+    "Steakhouse",
+    "Seafood",
+    "Breakfast",
+]
+
 # 3. State Management
 if "screen" not in st.session_state:
     st.session_state.screen = "setup"
@@ -121,6 +166,10 @@ if "max_drive" not in st.session_state:
     st.session_state.max_drive = 15
 if "open_now_only" not in st.session_state:
     st.session_state.open_now_only = True
+if "vibe_pref" not in st.session_state:
+    st.session_state.vibe_pref = "Any"
+if "selected_meals" not in st.session_state:
+    st.session_state.selected_meals = []
 if "pool" not in st.session_state:
     st.session_state.pool = []
 if "rejected_ids" not in st.session_state:
@@ -131,10 +180,9 @@ if "cuisine_states" not in st.session_state:
     st.session_state.cuisine_states = {c: 0 for c in ALL_CUISINES}
 
 # Read incoming selection from Grid JS bridge
-q_params = st.query_params
-if "grid_data" in q_params:
+if "grid_data" in query_params:
     try:
-        raw_states = json.loads(q_params["grid_data"])
+        raw_states = json.loads(query_params["grid_data"])
         st.session_state.cuisine_states.update(raw_states)
     except Exception:
         pass
@@ -166,7 +214,6 @@ BRAND_CUISINE_MAP = {
 
 
 def normalize_brand_name(name):
-    """Strips city names, branch numbers, and descriptors to consolidate multi-location chains."""
     clean = re.sub(
         r"\s*-\s*(Centerville|Dayton|Kettering|Miamisburg|Springboro|Beavercreek|Cornerstone|Wilmington|Lebanon|Bellbrook|Washington Township|Fairborn).*",
         "",
@@ -203,7 +250,7 @@ def extract_meal_type(name, desc, types):
     if any(w in text for w in ["bowl", "smoothie", "salad"]):
         return "Bowls & Salads"
     if any(w in text for w in ["bbq", "barbeque", "ribs", "brisket"]):
-        return "BBQ & Smoked Meats"
+        return "BBQ & Smoked"
     if any(w in text for w in ["steak", "prime rib", "chophouse"]):
         return "Steakhouse"
     if any(w in text for w in ["seafood", "fish", "shrimp"]):
@@ -452,23 +499,21 @@ def compute_routes(api_key, origin_coords, destinations):
     return results
 
 
-def render_header_nav():
-    col1, _ = st.columns([1, 6])
-    with col1:
-        if st.button("🏠", key="header_home_btn", help="Return to Start"):
-            st.session_state.screen = "setup"
-            st.session_state.duel_champion = None
-            st.session_state.duel_challenger = None
-            st.session_state.duel_queue = []
-            st.session_state.rejected_ids.clear()
-            st.rerun()
+def render_pure_home_icon():
+    """Renders the exact vector house silhouette [img_1] in clean grey."""
+    st.markdown(
+        """
+    <a href="?nav=home" target="_self" class="home-icon-link" title="Return Home">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="28" height="28">
+            <path d="M 50 14 L 8 49 L 20 49 L 20 86 L 39 86 L 39 63 C 39 57 43 53 49 53 L 51 53 C 57 53 61 57 61 63 L 61 86 L 80 86 L 80 49 L 92 49 Z"/>
+        </svg>
+    </a>
+    """,
+        unsafe_allow_html=True,
+    )
 
 
 def consolidate_chains(restaurant_list):
-    """Consolidates multiple branches of the same brand into one primary entry
-
-    while attaching all other branches for the winner screen.
-    """
     groups = {}
     for r in restaurant_list:
         b = r["brand_name"].lower()
@@ -478,10 +523,8 @@ def consolidate_chains(restaurant_list):
 
     consolidated = []
     for b, locs in groups.items():
-        # Sort locations of this chain by shortest drive time
         locs.sort(key=lambda x: x["drive_time"])
         primary = locs[0].copy()
-        # Attach other locations if there are more than 1
         primary["alt_locations"] = locs[1:]
         consolidated.append(primary)
 
@@ -507,7 +550,28 @@ def start_duel_from_pool():
     if st.session_state.open_now_only:
         filtered = [p for p in filtered if p.get("open_now", True)]
 
-    # 1. Enforce Green & Red Cuisines
+    # 1. Apply Dine-in vs. Fast Food Vibe
+    if st.session_state.vibe_pref == "🍽️ Dine-In Only":
+        filtered = [p for p in filtered if p.get("dine_in", True)]
+    elif st.session_state.vibe_pref == "⚡ Fast Food / Quick":
+        filtered = [
+            p
+            for p in filtered
+            if not p.get("dine_in", True)
+            or p.get("price") == "$"
+            or "fast" in p["name"].lower()
+            or "express" in p["name"].lower()
+        ]
+
+    # 2. Apply Preferred Meals Filter
+    if st.session_state.selected_meals:
+        filtered = [
+            p
+            for p in filtered
+            if p["meal_type"] in st.session_state.selected_meals
+        ]
+
+    # 3. Enforce Green & Red Cuisines
     green_cuisines = [
         c
         for c, state in st.session_state.cuisine_states.items()
@@ -541,9 +605,7 @@ def start_duel_from_pool():
             )
         ]
 
-    # Consolidate multiple locations of the same brand
     unique_brands = consolidate_chains(filtered)
-
     unique_brands.sort(
         key=lambda x: (-x["rating"], x["drive_time"], -x["reviews"])
     )
@@ -619,37 +681,55 @@ if st.session_state.screen == "setup":
     if st.button("👀 Skip Duel & Show Top 3", use_container_width=True):
         if not st.session_state.user_coords:
             st.session_state.user_coords = (39.6284, -84.1594)
-        with st.spinner("Finding picks..."):
-            pool = fetch_places_cached(API_KEY, *st.session_state.user_coords)
-            dests = [{"lat": p["lat"], "lng": p["lng"]} for p in pool]
-            times = compute_routes(API_KEY, st.session_state.user_coords, dests)
-            for i, p in enumerate(pool):
-                p["drive_time"] = times.get(i, 999)
+        pool = fetch_places_cached(API_KEY, *st.session_state.user_coords)
+        dests = [{"lat": p["lat"], "lng": p["lng"]} for p in pool]
+        times = compute_routes(API_KEY, st.session_state.user_coords, dests)
+        for i, p in enumerate(pool):
+            p["drive_time"] = times.get(i, 999)
 
-            filtered = [
-                p
-                for p in pool
-                if p["drive_time"] <= st.session_state.max_drive
-                and p["place_id"] not in st.session_state.rejected_ids
-            ]
-            if st.session_state.open_now_only:
-                filtered = [p for p in filtered if p.get("open_now", True)]
+        filtered = [
+            p
+            for p in pool
+            if p["drive_time"] <= st.session_state.max_drive
+            and p["place_id"] not in st.session_state.rejected_ids
+        ]
+        if st.session_state.open_now_only:
+            filtered = [p for p in filtered if p.get("open_now", True)]
 
-            unique_brands = consolidate_chains(filtered)
-            unique_brands.sort(key=lambda x: (-x["rating"], x["drive_time"]))
-            st.session_state.pool = unique_brands[:3]
-            st.session_state.screen = "list"
-            st.rerun()
+        unique_brands = consolidate_chains(filtered)
+        unique_brands.sort(key=lambda x: (-x["rating"], x["drive_time"]))
+        st.session_state.pool = unique_brands[:3]
+        st.session_state.screen = "list"
+        st.rerun()
 
 # ==========================================
-# SCREEN 1B: Interactive Equidistant Grid (Balanced Spacing)
+# SCREEN 1B: Cuisine & Meal Preferences Grid
 # ==========================================
 elif st.session_state.screen == "cuisine_grid":
-    render_header_nav()
+    render_pure_home_icon()
 
     st.markdown(
         "<div style='text-align: center; margin-top: 2px; margin-bottom: 12px;'><h3>🍽️ What's the Mood?</h3><p style='color: #6b7280; font-size: 0.88rem; margin-top: -6px;'>Tap <b>1x for Green</b> (Craving), <b>2x for Red</b> (Veto), <b>3x to Clear</b>.</p></div>",
         unsafe_allow_html=True,
+    )
+
+    # 1. Dine-in vs. Fast Food Pill Selector
+    st.session_state.vibe_pref = st.radio(
+        "Experience:",
+        ["Any", "🍽️ Dine-In Only", "⚡ Fast Food / Quick"],
+        index=["Any", "🍽️ Dine-In Only", "⚡ Fast Food / Quick"].index(
+            st.session_state.vibe_pref
+        ),
+        horizontal=True,
+        label_visibility="collapsed",
+    )
+
+    # 2. Preferred Meals Selector (Optional)
+    st.session_state.selected_meals = st.multiselect(
+        "Craving a specific dish? (optional)",
+        ALL_MEAL_TYPES,
+        default=st.session_state.selected_meals,
+        placeholder="e.g. Burgers, Tacos, Sushi, Pasta...",
     )
 
     cuisines_init = [
@@ -658,7 +738,7 @@ elif st.session_state.screen == "cuisine_grid":
     ]
     cuisines_json_str = json.dumps(cuisines_init)
 
-    # HTML/JS Grid Component
+    # Interactive Grid Component
     grid_component_html = f"""
     <!DOCTYPE html>
     <html>
@@ -702,17 +782,14 @@ elif st.session_state.screen == "cuisine_grid":
         .tile:active {{
             transform: scale(0.94);
         }}
-        /* Neutral State */
         .state-0 {{
             background-color: #0284c7;
         }}
-        /* Green State (Craving) */
         .state-1 {{
             background-color: #10b981 !important;
             border-color: #ffffff !important;
             box-shadow: 0 0 12px rgba(16, 185, 129, 0.7) !important;
         }}
-        /* Red State (Veto) */
         .state-neg1 {{
             background-color: #ef4444 !important;
             border-color: #ffffff !important;
@@ -764,33 +841,32 @@ elif st.session_state.screen == "cuisine_grid":
 
     components.html(grid_component_html, height=395)
 
-    # Clean, balanced spacing (12px) separating grid from action buttons
+    # Clean, balanced spacing separating grid from action buttons
     st.markdown("<div style='margin-top: 12px;'></div>", unsafe_allow_html=True)
 
     c_start, c_skip = st.columns([1.5, 1])
     with c_start:
+        # Silent transition without awkward loading message
         if st.button("⚔️ Duel Selected!", type="primary", use_container_width=True):
-            with st.spinner("Finding best matching restaurants..."):
-                success = start_duel_from_pool()
-                if not success:
-                    st.error(
-                        "Not enough open restaurants matched your green selection within your drive time! Try increasing drive time or tapping fewer restrictions."
-                    )
-                else:
-                    st.rerun()
+            success = start_duel_from_pool()
+            if not success:
+                st.error(
+                    "Not enough open restaurants matched your selections within your drive time! Try increasing drive time."
+                )
+            else:
+                st.rerun()
 
     with c_skip:
         if st.button("Skip Grid ➡️", use_container_width=True):
             st.session_state.cuisine_states = {c: 0 for c in ALL_CUISINES}
-            with st.spinner("Loading all contenders..."):
-                start_duel_from_pool()
-                st.rerun()
+            start_duel_from_pool()
+            st.rerun()
 
 # ==========================================
-# SCREEN 2: Restaurant Showdowns (No Duplicates!)
+# SCREEN 2: Restaurant Showdowns
 # ==========================================
 elif st.session_state.screen == "duel":
-    render_header_nav()
+    render_pure_home_icon()
 
     champ = st.session_state.duel_champion
     challenger = st.session_state.duel_challenger
@@ -880,7 +956,7 @@ elif st.session_state.screen == "duel":
 # SCREEN 3: The Crowned Winner + Multi-Location Options
 # ==========================================
 elif st.session_state.screen == "winner":
-    render_header_nav()
+    render_pure_home_icon()
 
     winner = st.session_state.duel_champion
     st.balloons()
@@ -898,7 +974,7 @@ elif st.session_state.screen == "winner":
         <span class="badge">{winner['meal_type']}</span>
         <h2 style="margin-top: 8px; margin-bottom: 4px; color: #1e3a8a;">{winner['name']}</h2>
         <p style="color: #4b5563; font-size: 0.95rem; margin-bottom: 10px;">
-            🚗 <b>{winner['drive_time']} mins drive (Closest)</b> • ⭐ <b>{winner['rating']}</b> ({winner['reviews']} reviews) • {winner['price']}
+            🚗 <b>{winner['drive_time']} mins drive</b> • ⭐ <b>{winner['rating']}</b> ({winner['reviews']} reviews) • {winner['price']}
         </p>
         <p style="font-size: 0.92rem; color: #374151;">{winner['desc']}</p>
         <p style="font-size: 0.8rem; color: #9ca3af; margin-top: 8px;">📍 {winner['address']}</p>
@@ -915,6 +991,21 @@ elif st.session_state.screen == "winner":
         use_container_width=True,
     )
 
+    # If chain has other locations nearby, list them cleanly
+    if winner.get("alt_locations"):
+        with st.expander(
+            f"📍 Other Nearby {winner['brand_name']} Locations",
+            expanded=False,
+        ):
+            for alt in winner["alt_locations"]:
+                c_a1, c_a2 = st.columns([3, 1])
+                with c_a1:
+                    st.write(f"**{alt['name']}** ({alt['drive_time']}m)")
+                    st.caption(alt["address"])
+                with c_a2:
+                    alt_nav = f"https://www.google.com/maps/dir/?api=1&destination={alt['lat']},{alt['lng']}"
+                    st.link_button("🗺️ Go", alt_nav, use_container_width=True)
+
     col_w1, col_w2 = st.columns(2)
     with col_w1:
         if winner.get("phone"):
@@ -930,26 +1021,6 @@ elif st.session_state.screen == "winner":
             )
         else:
             st.button("🌐 No Menu", disabled=True, use_container_width=True)
-
-    # MULTI-LOCATION DISPLAY: Shows other branches if they exist!
-    alt_locs = winner.get("alt_locations", [])
-    if alt_locs:
-        with st.expander(
-            f"📍 {len(alt_locs)} Other Nearby {winner['brand_name']} Locations",
-            expanded=False,
-        ):
-            for alt in alt_locs:
-                st.markdown(
-                    f"**{alt['name']}** • 🚗 {alt['drive_time']} mins • ⭐ {alt['rating']}"
-                )
-                st.caption(alt["address"])
-                alt_nav = f"https://www.google.com/maps/dir/?api=1&destination={alt['lat']},{alt['lng']}"
-                st.link_button(
-                    f"🗺️ Navigate to {alt['name']}",
-                    alt_nav,
-                    use_container_width=True,
-                )
-                st.write("")
 
     st.write("")
 
@@ -982,7 +1053,7 @@ elif st.session_state.screen == "winner":
 # SCREEN 4: Top 3 Cards
 # ==========================================
 elif st.session_state.screen == "list":
-    render_header_nav()
+    render_pure_home_icon()
 
     st.subheader("🎯 Top 3 Curated Picks")
     for pick in st.session_state.pool:
