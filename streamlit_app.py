@@ -157,13 +157,12 @@ ALL_MEAL_TYPES = [
 if "screen" not in st.session_state:
     st.session_state.screen = "setup"
 
-# Separate real device coordinates from custom typed inputs
 if "device_gps_coords" not in st.session_state:
     st.session_state.device_gps_coords = None
 if "device_gps_address" not in st.session_state:
     st.session_state.device_gps_address = ""
 if "typed_address" not in st.session_state:
-    st.session_state.typed_address = "Beavercreek, OH"
+    st.session_state.typed_address = "Centerville, OH"
 if "location_mode" not in st.session_state:
     st.session_state.location_mode = "📍 Current Device Location"
 
@@ -184,7 +183,7 @@ if "pool" not in st.session_state:
 if "rejected_ids" not in st.session_state:
     st.session_state.rejected_ids = set()
 
-# Process incoming GPS coordinates from browser if sent
+# Process incoming GPS coordinates from browser
 query_params = st.query_params
 if "browser_lat" in query_params and "browser_lng" in query_params:
     try:
@@ -201,7 +200,6 @@ if "browser_lat" in query_params and "browser_lng" in query_params:
         pass
     st.query_params.clear()
 
-# If device address hasn't been fetched yet, use fast IP fallback
 if not st.session_state.device_gps_address:
     try:
         ip_data = requests.get("https://ipapi.co/json/", timeout=2).json()
@@ -220,7 +218,6 @@ if not st.session_state.device_gps_address:
 if "cuisine_states" not in st.session_state:
     st.session_state.cuisine_states = {c: 0 for c in ALL_CUISINES}
 
-# Read incoming selection from Grid JS bridge
 if "grid_data" in query_params:
     try:
         raw_states = json.loads(query_params["grid_data"])
@@ -545,7 +542,7 @@ def compute_routes(api_key, origin_coords, destinations):
 
 
 def render_minimalist_home_icon():
-    """Renders the exact simple house outline icon [img_1] with 100% reliable state reset."""
+    """Renders the simple house outline icon [img_1] with 100% reliable state reset."""
     c_btn, _ = st.columns([1, 8])
     with c_btn:
         st.markdown(
@@ -589,14 +586,13 @@ def consolidate_chains(restaurant_list):
 
 
 def get_active_origin():
-    """Returns (lat, lng) strictly based on the user's active choice."""
+    """Returns (lat, lng) strictly based on user selection."""
     if (
         st.session_state.location_mode == "📍 Current Device Location"
         and st.session_state.device_gps_coords
     ):
         return st.session_state.device_gps_coords
     else:
-        # Geocode typed address
         try:
             gmaps = googlemaps.Client(key=API_KEY)
             g = gmaps.geocode(st.session_state.typed_address)
@@ -719,7 +715,7 @@ if st.session_state.screen == "setup":
         unsafe_allow_html=True,
     )
 
-    # Browser GPS Trigger
+    # Silent Browser GPS Trigger
     components.html(
         """
     <script>
@@ -749,9 +745,7 @@ if st.session_state.screen == "setup":
     )
     st.session_state.location_mode = loc_choice
 
-    # INDEPENDENT TEXT BOX HANDLING PER MODE
     if loc_choice == "📍 Current Device Location":
-        # Always shows actual live GPS detected location
         st.text_input(
             "Current Location",
             value=st.session_state.device_gps_address,
@@ -759,7 +753,6 @@ if st.session_state.screen == "setup":
             label_visibility="collapsed",
         )
     else:
-        # Shows independent typed address
         new_typed = st.text_input(
             "Address",
             value=st.session_state.typed_address,
@@ -844,7 +837,7 @@ elif st.session_state.screen == "cuisine_grid":
     ]
     cuisines_json_str = json.dumps(cuisines_init)
 
-    # Interactive Grid Component
+    # INSTANT 1-TAP INTERACTIVE GRID (pointerdown with zero 300ms mobile lag)
     grid_component_html = f"""
     <!DOCTYPE html>
     <html>
@@ -857,6 +850,7 @@ elif st.session_state.screen == "cuisine_grid":
             padding: 0;
             font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
             user-select: none;
+            touch-action: manipulation;
             -webkit-tap-highlight-color: transparent;
         }}
         body {{
@@ -883,10 +877,10 @@ elif st.session_state.screen == "cuisine_grid":
             color: #ffffff;
             border: 2px solid rgba(255, 255, 255, 0.85);
             box-shadow: 0 4px 10px rgba(0,0,0,0.15);
-            transition: transform 0.08s ease, background-color 0.12s ease;
+            transition: transform 0.06s ease, background-color 0.1s ease;
         }}
         .tile:active {{
-            transform: scale(0.94);
+            transform: scale(0.93);
         }}
         .state-0 {{
             background-color: #0284c7;
@@ -916,30 +910,34 @@ elif st.session_state.screen == "cuisine_grid":
                 window.parent.history.replaceState(null, '', '?grid_data=' + jsonStr);
             }}
 
-            function render() {{
-                const container = document.getElementById('cuisine-grid');
-                container.innerHTML = '';
-                items.forEach(item => {{
-                    const el = document.createElement('div');
-                    const cssClass = item.state === 1 ? 'state-1' : (item.state === -1 ? 'state-neg1' : 'state-0');
-                    el.className = 'tile ' + cssClass;
-                    
-                    let prefix = '';
-                    if (item.state === 1) prefix = '✓ ';
-                    if (item.state === -1) prefix = '✕ ';
-                    el.innerText = prefix + item.name;
-
-                    el.onclick = () => {{
-                        if (item.state === 0) item.state = 1;
-                        else if (item.state === 1) item.state = -1;
-                        else item.state = 0;
-                        render();
-                        syncWithParent();
-                    }};
-                    container.appendChild(el);
-                }});
+            function updateTileElement(el, item) {{
+                const cssClass = item.state === 1 ? 'state-1' : (item.state === -1 ? 'state-neg1' : 'state-0');
+                el.className = 'tile ' + cssClass;
+                let prefix = '';
+                if (item.state === 1) prefix = '✓ ';
+                if (item.state === -1) prefix = '✕ ';
+                el.innerText = prefix + item.name;
             }}
-            render();
+
+            const container = document.getElementById('cuisine-grid');
+            items.forEach((item, idx) => {{
+                const el = document.createElement('div');
+                updateTileElement(el, item);
+
+                // Immediate 1-tap handler (triggers on touch start with zero delay)
+                const handleTap = (e) => {{
+                    e.preventDefault();
+                    if (item.state === 0) item.state = 1;
+                    else if (item.state === 1) item.state = -1;
+                    else item.state = 0;
+                    
+                    updateTileElement(el, item);
+                    syncWithParent();
+                }};
+
+                el.addEventListener('pointerdown', handleTap);
+                container.appendChild(el);
+            }});
         </script>
     </body>
     </html>
@@ -1058,7 +1056,7 @@ elif st.session_state.screen == "duel":
                 st.rerun()
 
 # ==========================================
-# SCREEN 3: The Crowned Winner + Multi-Location Options
+# SCREEN 3: The Crowned Winner
 # ==========================================
 elif st.session_state.screen == "winner":
     render_minimalist_home_icon()
@@ -1096,6 +1094,28 @@ elif st.session_state.screen == "winner":
         use_container_width=True,
     )
 
+    # Multi-Location Drawer if branches exist
+    if winner.get("alt_locations"):
+        with st.expander(
+            f"📍 {len(winner['alt_locations'])} Other Nearby Locations"
+        ):
+            for loc in winner["alt_locations"]:
+                st.markdown(
+                    f"""
+                <div style="border-bottom: 1px solid #f1f5f9; padding: 8px 0;">
+                    <b>{loc['name']}</b> • 🚗 {loc['drive_time']} mins drive<br>
+                    <small style="color: #6b7280;">{loc['address']}</small>
+                </div>
+                """,
+                    unsafe_allow_html=True,
+                )
+                alt_nav = f"https://www.google.com/maps/dir/?api=1&destination={loc['lat']},{loc['lng']}"
+                st.link_button(
+                    f"Directions to {loc['name']}",
+                    alt_nav,
+                    use_container_width=True,
+                )
+
     col_w1, col_w2 = st.columns(2)
     with col_w1:
         if winner.get("phone"):
@@ -1111,24 +1131,6 @@ elif st.session_state.screen == "winner":
             )
         else:
             st.button("🌐 No Menu", disabled=True, use_container_width=True)
-
-    # Multi-Location Options for Chains
-    if winner.get("alt_locations"):
-        with st.expander(
-            f"📍 Other Nearby {winner['brand_name']} Locations ({len(winner['alt_locations'])})",
-            expanded=False,
-        ):
-            for alt in winner["alt_locations"]:
-                st.markdown(
-                    f"**{alt['name']}** • 🚗 {alt['drive_time']} mins away"
-                )
-                st.caption(alt["address"])
-                st.link_button(
-                    f"Directions to this branch",
-                    f"https://www.google.com/maps/dir/?api=1&destination={alt['lat']},{alt['lng']}",
-                    use_container_width=True,
-                )
-                st.divider()
 
     st.write("")
 
@@ -1158,66 +1160,41 @@ elif st.session_state.screen == "winner":
             st.rerun()
 
 # ==========================================
-# SCREEN 4: Browse All Matching Restaurants (No Cap)
+# SCREEN 4: Full Restaurant List (All Open Filtered Places)
 # ==========================================
 elif st.session_state.screen == "list":
     render_minimalist_home_icon()
 
-    st.markdown(
-        f"<h3 style='margin-bottom: 4px;'>🍽️ Matching Restaurants ({len(st.session_state.pool)})</h3>",
-        unsafe_allow_html=True,
-    )
-    st.caption("Browse all open places matching your drive time & preferences.")
+    st.markdown("<h2>🎯 All Filtered Restaurants</h2>", unsafe_allow_html=True)
 
-    # Sort Controller
-    sort_choice = st.selectbox(
-        "Sort results by:",
-        ["🚗 Shortest Drive Time", "⭐ Highest Rating", "🔥 Most Reviews"],
-        label_visibility="collapsed",
-    )
-
-    sorted_pool = list(st.session_state.pool)
-    if "Shortest Drive" in sort_choice:
-        sorted_pool.sort(key=lambda x: (x["drive_time"], -x["rating"]))
-    elif "Highest Rating" in sort_choice:
-        sorted_pool.sort(key=lambda x: (-x["rating"], x["drive_time"]))
+    if not st.session_state.pool:
+        st.info("No open restaurants found matching your current filters.")
     else:
-        sorted_pool.sort(key=lambda x: (-x["reviews"], x["drive_time"]))
-
-    for pick in sorted_pool:
-        st.markdown(
-            f"""
-        <div class="food-card">
-            <span class="badge badge-primary">{pick['cuisine']}</span>
-            <span class="badge">{pick['meal_type']}</span>
-            <span class="badge">{pick['price']}</span>
-            <h3 style="margin-top: 6px; margin-bottom: 2px;">{pick['name']}</h3>
-            <p style="color: #6b7280; font-size: 0.85rem; margin-bottom: 8px;">
-                🚗 <b>{pick['drive_time']} mins</b> away • ⭐ {pick['rating']} ({pick['reviews']} reviews)
-            </p>
-            <p style="font-size: 0.9rem; color: #374151; margin-bottom: 8px;">{pick['desc']}</p>
-            <p style="font-size: 0.78rem; color: #9ca3af; margin-bottom: 0px;">📍 {pick['address']}</p>
-        </div>
-        """,
-            unsafe_allow_html=True,
+        st.caption(
+            f"Found **{len(st.session_state.pool)} restaurants** matching your filters within {st.session_state.max_drive} mins drive."
         )
-        c_nav, c_menu = st.columns(2)
-        with c_nav:
-            st.link_button(
-                f"🚗 Directions",
-                f"https://www.google.com/maps/dir/?api=1&destination={pick['lat']},{pick['lng']}",
-                use_container_width=True,
-            )
-        with c_menu:
-            if pick.get("website"):
-                st.link_button(
-                    "🌐 Menu", pick["website"], use_container_width=True
+
+        for pick in st.session_state.pool:
+            with st.container():
+                st.markdown(
+                    f"""
+                <div class="food-card">
+                    <span class="badge badge-primary">{pick['cuisine']}</span>
+                    <span class="badge">{pick['meal_type']}</span>
+                    <span class="badge">{pick['price']}</span>
+                    <h3 style="margin-top: 6px; margin-bottom: 2px;">{pick['name']}</h3>
+                    <p style="color: #6b7280; font-size: 0.85rem; margin-bottom: 6px;">
+                        🚗 {pick['drive_time']} mins • ⭐ {pick['rating']} ({pick['reviews']} reviews)
+                    </p>
+                    <p style="font-size: 0.9rem; color: #374151; margin-bottom: 0;">{pick['desc']}</p>
+                    <p style="font-size: 0.8rem; color: #9ca3af; margin-top: 4px;">📍 {pick['address']}</p>
+                </div>
+                """,
+                    unsafe_allow_html=True,
                 )
-            else:
-                st.button(
-                    "No Menu Link",
-                    disabled=True,
-                    key=f"no_m_{pick['place_id']}",
+                map_url = f"https://www.google.com/maps/dir/?api=1&destination={pick['lat']},{pick['lng']}"
+                st.link_button(
+                    f"🚗 Navigate to {pick['name']}",
+                    map_url,
                     use_container_width=True,
                 )
-        st.write("")
