@@ -20,7 +20,7 @@ st.markdown(
     """
 <style>
     .block-container {
-        padding-top: 0.8rem;
+        padding-top: 0.6rem;
         padding-bottom: 2rem;
         max-width: 480px;
         margin: auto;
@@ -30,6 +30,7 @@ st.markdown(
         font-weight: 700;
         letter-spacing: -0.5px;
     }
+    /* Standard primary action buttons */
     .stButton>button {
         border-radius: 14px;
         height: 3.2rem;
@@ -41,13 +42,26 @@ st.markdown(
     .stButton>button:active {
         transform: scale(0.97);
     }
-    .home-btn>button {
-        height: 2.4rem !important;
-        font-size: 0.9rem !important;
-        padding: 0 16px !important;
-        border-radius: 10px !important;
-        margin-bottom: 8px !important;
+    
+    /* Minimalist Greyed-out Home Icon in Top-Left */
+    .nav-home-icon button {
+        background: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+        padding: 0px 4px !important;
+        height: 32px !important;
+        width: 38px !important;
+        font-size: 1.4rem !important;
+        color: #9ca3af !important;
+        opacity: 0.65;
+        transition: opacity 0.2s ease, transform 0.1s ease;
     }
+    .nav-home-icon button:hover, .nav-home-icon button:active {
+        opacity: 1.0 !important;
+        transform: scale(1.08);
+        background: transparent !important;
+    }
+    
     .food-card {
         background: #ffffff;
         border-radius: 18px;
@@ -85,7 +99,7 @@ if not API_KEY:
 
 # 3. State Management
 if "screen" not in st.session_state:
-    st.session_state.screen = "setup"  # "setup", "genre_duel", "duel", "winner", "list"
+    st.session_state.screen = "setup"
 if "user_coords" not in st.session_state:
     st.session_state.user_coords = None
 if "max_drive" not in st.session_state:
@@ -121,7 +135,6 @@ if "round_num" not in st.session_state:
 if "total_rounds" not in st.session_state:
     st.session_state.total_rounds = 4
 
-# High-Level Food Archetypes for the Category Duel
 GENRE_ARCHETYPES = [
     {
         "name": "🌮 Tacos & Mexican",
@@ -514,6 +527,14 @@ def return_to_home():
     st.rerun()
 
 
+def render_grey_home_icon():
+    """Renders a sleek greyed-out home symbol in the top left corner."""
+    st.markdown('<div class="nav-home-icon">', unsafe_allow_html=True)
+    if st.button("🏠", key="nav_home_icon_btn", help="Return to Start"):
+        return_to_home()
+    st.markdown("</div>", unsafe_allow_html=True)
+
+
 def setup_restaurant_duel(genre_filter=None):
     if not st.session_state.user_coords:
         st.session_state.user_coords = (39.6284, -84.1594)
@@ -533,7 +554,6 @@ def setup_restaurant_duel(genre_filter=None):
     if st.session_state.open_now_only:
         filtered = [p for p in filtered if p.get("open_now", True)]
 
-    # Filter to winning genre if applicable
     if genre_filter:
         key = genre_filter["key"]
         filtered = [
@@ -565,7 +585,7 @@ def setup_restaurant_duel(genre_filter=None):
 
 
 # ==========================================
-# SCREEN 1: Clean Starting Gate
+# SCREEN 1: Setup & Starting Gate
 # ==========================================
 if st.session_state.screen == "setup":
     st.markdown(
@@ -573,7 +593,7 @@ if st.session_state.screen == "setup":
         unsafe_allow_html=True,
     )
 
-    # Seamless Location Picker (No status noise, no divider line)
+    # Seamless Location Picker
     loc_choice = st.radio(
         "Location",
         ["📍 Current Device Location", "✏️ Type Address"],
@@ -616,7 +636,6 @@ if st.session_state.screen == "setup":
 
     # Duel Launcher
     if st.button("⚔️ Start Food Duel!", type="primary", use_container_width=True):
-        # Seed the Category Showdown first
         shuffled_genres = GENRE_ARCHETYPES.copy()
         random.shuffle(shuffled_genres)
         st.session_state.genre_champ = shuffled_genres[0]
@@ -651,10 +670,7 @@ if st.session_state.screen == "setup":
 # SCREEN 1B: PHASE 1 - The Craving / Genre Duel
 # ==========================================
 elif st.session_state.screen == "genre_duel":
-    st.markdown('<div class="home-btn">', unsafe_allow_html=True)
-    if st.button("🏠 Home"):
-        return_to_home()
-    st.markdown("</div>", unsafe_allow_html=True)
+    render_grey_home_icon()
 
     g_champ = st.session_state.genre_champ
     g_challenger = st.session_state.genre_challenger
@@ -669,7 +685,6 @@ elif st.session_state.screen == "genre_duel":
         unsafe_allow_html=True,
     )
 
-    # Genre Card A
     with st.container():
         st.markdown(
             f"""
@@ -707,7 +722,6 @@ elif st.session_state.screen == "genre_duel":
         unsafe_allow_html=True,
     )
 
-    # Genre Card B
     with st.container():
         st.markdown(
             f"""
@@ -753,10 +767,7 @@ elif st.session_state.screen == "genre_duel":
 # SCREEN 2: PHASE 2 - Restaurant Showdowns
 # ==========================================
 elif st.session_state.screen == "duel":
-    st.markdown('<div class="home-btn">', unsafe_allow_html=True)
-    if st.button("🏠 Home"):
-        return_to_home()
-    st.markdown("</div>", unsafe_allow_html=True)
+    render_grey_home_icon()
 
     champ = st.session_state.duel_champion
     challenger = st.session_state.duel_challenger
@@ -846,10 +857,7 @@ elif st.session_state.screen == "duel":
 # SCREEN 3: The Crowned Winner
 # ==========================================
 elif st.session_state.screen == "winner":
-    st.markdown('<div class="home-btn">', unsafe_allow_html=True)
-    if st.button("🏠 Home"):
-        return_to_home()
-    st.markdown("</div>", unsafe_allow_html=True)
+    render_grey_home_icon()
 
     winner = st.session_state.duel_champion
     st.balloons()
@@ -930,10 +938,7 @@ elif st.session_state.screen == "winner":
 # SCREEN 4: Top 3 Cards
 # ==========================================
 elif st.session_state.screen == "list":
-    st.markdown('<div class="home-btn">', unsafe_allow_html=True)
-    if st.button("🏠 Home"):
-        return_to_home()
-    st.markdown("</div>", unsafe_allow_html=True)
+    render_grey_home_icon()
 
     st.subheader("🎯 Top 3 Curated Picks")
     for pick in st.session_state.pool:
