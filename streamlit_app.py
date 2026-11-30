@@ -1,4 +1,3 @@
-import json
 import os
 import random
 import re
@@ -7,7 +6,6 @@ import numpy as np
 import pandas as pd
 import requests
 import streamlit as st
-import streamlit.components.v1 as components
 from streamlit_js_eval import get_geolocation
 
 # 1. Page Config & Mobile Styling
@@ -18,77 +16,7 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
-st.markdown(
-    """
-<style>
-    .block-container {
-        padding-top: 0.6rem;
-        padding-bottom: 2rem;
-        max-width: 480px;
-        margin: auto;
-    }
-    h1, h2, h3 {
-        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-        font-weight: 700;
-        letter-spacing: -0.5px;
-    }
-    
-    .stButton>button {
-        border-radius: 14px;
-        height: 3.2rem;
-        font-size: 1.05rem;
-        font-weight: 600;
-        box-shadow: 0 3px 10px rgba(0,0,0,0.06);
-        transition: all 0.15s ease;
-    }
-    .stButton>button:active {
-        transform: scale(0.97);
-    }
-    
-    div[data-testid="stRadio"], 
-    div[data-testid="stRadio"] > div,
-    div[data-testid="stSlider"],
-    hr {
-        border: none !important;
-        box-shadow: none !important;
-    }
-
-    .food-card {
-        background: #ffffff;
-        border-radius: 18px;
-        padding: 16px;
-        border: 1px solid #edeef0;
-        box-shadow: 0 4px 15px rgba(0,0,0,0.04);
-        margin-bottom: 12px;
-    }
-    .badge {
-        display: inline-block;
-        padding: 3px 9px;
-        border-radius: 8px;
-        font-size: 0.78rem;
-        font-weight: 600;
-        margin-right: 4px;
-        background-color: #f0f2f5;
-        color: #4b5563;
-    }
-    .badge-primary {
-        background-color: #eff6ff;
-        color: #2563eb;
-    }
-</style>
-""",
-    unsafe_allow_html=True,
-)
-
-# 2. API Key
-API_KEY = st.secrets.get("GOOGLE_MAPS_API_KEY") or os.environ.get(
-    "GOOGLE_MAPS_API_KEY"
-)
-if not API_KEY:
-    st.error("Please add GOOGLE_MAPS_API_KEY in your Streamlit Secrets.")
-    st.stop()
-
-# All 18 granular cuisines
+# 2. All 18 Granular Cuisines
 ALL_CUISINES = [
     "American",
     "Asian",
@@ -139,6 +67,123 @@ if "round_num" not in st.session_state:
     st.session_state.round_num = 1
 if "total_rounds" not in st.session_state:
     st.session_state.total_rounds = 4
+
+# DYNAMIC INLINE CSS TO ENFORCE EQUIDISTANCE & SOLID COLORS (Diagram img_2 match)
+css_rules = [
+    """
+<style>
+    .block-container {
+        padding-top: 0.6rem;
+        padding-bottom: 2rem;
+        max-width: 480px;
+        margin: auto;
+    }
+    h1, h2, h3 {
+        font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+        font-weight: 700;
+        letter-spacing: -0.5px;
+    }
+    .stButton>button {
+        border-radius: 14px;
+        font-weight: 600;
+        box-shadow: 0 3px 10px rgba(0,0,0,0.06);
+        transition: all 0.12s ease;
+    }
+    .stButton>button:active {
+        transform: scale(0.97);
+    }
+    
+    div[data-testid="stRadio"], 
+    div[data-testid="stRadio"] > div,
+    div[data-testid="stSlider"],
+    hr {
+        border: none !important;
+        box-shadow: none !important;
+    }
+
+    .food-card {
+        background: #ffffff;
+        border-radius: 18px;
+        padding: 16px;
+        border: 1px solid #edeef0;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.04);
+        margin-bottom: 12px;
+    }
+    .badge {
+        display: inline-block;
+        padding: 3px 9px;
+        border-radius: 8px;
+        font-size: 0.78rem;
+        font-weight: 600;
+        margin-right: 4px;
+        background-color: #f0f2f5;
+        color: #4b5563;
+    }
+    .badge-primary {
+        background-color: #eff6ff;
+        color: #2563eb;
+    }
+"""
+]
+
+# Generate exact CSS button overrides per cuisine tile
+for c in ALL_CUISINES:
+    safe_c = c.replace(" ", "_")
+    state = st.session_state.cuisine_states[c]
+
+    if state == 1:
+        # Solid Green (Craving)
+        bg = "#10b981"
+        b_border = "#059669"
+        text_c = "#ffffff"
+        glow = "0 0 12px rgba(16, 185, 129, 0.6)"
+    elif state == -1:
+        # Solid Red (Veto)
+        bg = "#ef4444"
+        b_border = "#dc2626"
+        text_c = "#ffffff"
+        glow = "0 0 12px rgba(239, 68, 68, 0.6)"
+    else:
+        # Diagram Blue (Neutral)
+        bg = "#0284c7"
+        b_border = "rgba(255, 255, 255, 0.85)"
+        text_c = "#ffffff"
+        glow = "0 4px 10px rgba(0,0,0,0.15)"
+
+    css_rules.append(
+        f"""
+    button[key="tile_btn_{safe_c}"] {{
+        background-color: {bg} !important;
+        border: 2px solid {b_border} !important;
+        color: {text_c} !important;
+        height: 4.0rem !important;
+        min-height: 4.0rem !important;
+        max-height: 4.0rem !important;
+        border-radius: 18px !important;
+        font-size: 0.88rem !important;
+        font-weight: 700 !important;
+        box-shadow: {glow} !important;
+        margin: 4px 0px !important;
+        padding: 4px !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        text-align: center !important;
+        line-height: 1.15 !important;
+    }}
+    """
+    )
+
+css_rules.append("</style>")
+st.markdown("".join(css_rules), unsafe_allow_html=True)
+
+# 4. API Key
+API_KEY = st.secrets.get("GOOGLE_MAPS_API_KEY") or os.environ.get(
+    "GOOGLE_MAPS_API_KEY"
+)
+if not API_KEY:
+    st.error("Please add GOOGLE_MAPS_API_KEY in your Streamlit Secrets.")
+    st.stop()
 
 BRAND_CUISINE_MAP = {
     r"\b(better blend|currito|clean eatz|corelife|bibibop|tropical smoothie|smoothie king|pulp juice|playa bowls)\b": "Health Bowls",
@@ -228,7 +273,18 @@ def extract_cuisine(name, primary_type, types):
         return "Japanese"
     if any(w in name_lower for w in ["chinese", "szechuan", "mandarin", "wok"]):
         return "Chinese"
-    if any(w in name_lower for w in ["indian", "curry", "tikka"]):
+    if any(
+        w in name_lower
+        for w in [
+            "indian",
+            "curry",
+            "tikka",
+            "tandoori",
+            "masala",
+            "pasha",
+            "amar",
+        ]
+    ):
         return "Indian"
     if any(w in name_lower for w in ["asian", "kpot", "noodle"]):
         return "Asian"
@@ -298,7 +354,7 @@ def fetch_places_cached(api_key, lat, lng):
     }
     queries = [
         "restaurants",
-        "top dinner restaurants",
+        "indian restaurant curry",
         "mediterranean greek gyro",
         "asian restaurant sushi thai ramen",
         "health food smoothies bowls",
@@ -427,6 +483,16 @@ def render_header_nav():
             st.rerun()
 
 
+def toggle_cuisine(c_name):
+    curr = st.session_state.cuisine_states[c_name]
+    if curr == 0:
+        st.session_state.cuisine_states[c_name] = 1
+    elif curr == 1:
+        st.session_state.cuisine_states[c_name] = -1
+    else:
+        st.session_state.cuisine_states[c_name] = 0
+
+
 def start_duel_from_pool():
     if not st.session_state.user_coords:
         st.session_state.user_coords = (39.6284, -84.1594)
@@ -446,7 +512,7 @@ def start_duel_from_pool():
     if st.session_state.open_now_only:
         filtered = [p for p in filtered if p.get("open_now", True)]
 
-    # 1. Apply Green Cuisines (Inclusions) & Red Cuisines (Vetoes)
+    # 1. ENFORCE GREEN & RED CUISINES STRICTLY
     green_cuisines = [
         c
         for c, state in st.session_state.cuisine_states.items()
@@ -458,6 +524,7 @@ def start_duel_from_pool():
         if state == -1
     ]
 
+    # If user selected green cuisines, MUST MATCH ONE OF THEM
     if green_cuisines:
         filtered = [
             p
@@ -468,6 +535,8 @@ def start_duel_from_pool():
                 for g in green_cuisines
             )
         ]
+
+    # If user vetoed any cuisine, MUST NOT MATCH ANY RED
     if red_cuisines:
         filtered = [
             p
@@ -484,7 +553,6 @@ def start_duel_from_pool():
     )
 
     if len(filtered) < 2:
-        st.session_state.pool = pool
         return False
     else:
         st.session_state.pool = filtered
@@ -575,149 +643,52 @@ if st.session_state.screen == "setup":
             st.rerun()
 
 # ==========================================
-# SCREEN 1B: Interactive HTML Equidistant Grid (Matching [img_2])
+# SCREEN 1B: Interactive Equidistant Grid (Diagram img_2 match)
 # ==========================================
 elif st.session_state.screen == "cuisine_grid":
     render_header_nav()
 
     st.markdown(
-        "<div style='text-align: center; margin-bottom: 8px;'><h3>🍽️ What's the Mood?</h3><p style='color: #6b7280; font-size: 0.88rem; margin-top: -6px;'>Tap <b>1x for Green</b> (Want), <b>2x for Red</b> (Veto), <b>3x to Clear</b>.</p></div>",
+        "<div style='text-align: center; margin-bottom: 12px;'><h3>🍽️ What's the Mood?</h3><p style='color: #6b7280; font-size: 0.88rem; margin-top: -6px;'>Tap <b>1x for Green</b> (Craving), <b>2x for Red</b> (Veto), <b>3x to Clear</b>.</p></div>",
         unsafe_allow_html=True,
     )
 
-    # Convert Python states to JSON for HTML Component
-    cuisines_data = []
-    for c in ALL_CUISINES:
-        cuisines_data.append(
-            {"name": c, "state": st.session_state.cuisine_states[c]}
-        )
-    cuisines_json = json.dumps(cuisines_data)
+    # Clean, Equidistant 3-Column Grid (6 rows of 3)
+    for row_start in range(0, len(ALL_CUISINES), 3):
+        cols = st.columns(3)
+        for col_idx in range(3):
+            c_idx = row_start + col_idx
+            if c_idx < len(ALL_CUISINES):
+                cuisine = ALL_CUISINES[c_idx]
+                safe_name = cuisine.replace(" ", "_")
+                state = st.session_state.cuisine_states[cuisine]
 
-    # Self-Contained Native HTML/CSS/JS Grid (Immune to Streamlit Dark Mode overrides)
-    html_code = f"""
-    <!DOCTYPE html>
-    <html>
-    <head>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <style>
-        * {{
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            user-select: none;
-            -webkit-tap-highlight-color: transparent;
-        }}
-        body {{
-            background: transparent;
-            padding: 4px;
-        }}
-        .grid {{
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 10px;
-            width: 100%;
-        }}
-        .card {{
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            text-align: center;
-            height: 64px;
-            border-radius: 18px;
-            font-weight: 700;
-            font-size: 13.5px;
-            padding: 6px;
-            cursor: pointer;
-            transition: transform 0.1s ease, background-color 0.15s ease, box-shadow 0.15s ease;
-            color: #ffffff;
-            border: 2px solid rgba(255, 255, 255, 0.85);
-            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
-        }}
-        .card:active {{
-            transform: scale(0.94);
-        }}
-        /* Neutral State (diagram bright blue) */
-        .state-0 {{
-            background-color: #0284c7;
-        }}
-        /* Green State (Craving) */
-        .state-1 {{
-            background-color: #10b981;
-            border-color: #ffffff;
-            box-shadow: 0 0 14px rgba(16, 185, 129, 0.7);
-        }}
-        /* Red State (Veto) */
-        .state--1 {{
-            background-color: #ef4444;
-            border-color: #ffffff;
-            box-shadow: 0 0 14px rgba(239, 68, 68, 0.7);
-        }}
-    </style>
-    </head>
-    <body>
-        <div class="grid" id="grid"></div>
-        <input type="hidden" id="state-data" value="">
+                if state == 1:
+                    label = f"✓ {cuisine}"
+                elif state == -1:
+                    label = f"✕ {cuisine}"
+                else:
+                    label = cuisine
 
-        <script>
-            let items = {cuisines_json};
-
-            function render() {{
-                const container = document.getElementById('grid');
-                container.innerHTML = '';
-                items.forEach((item, index) => {{
-                    const el = document.createElement('div');
-                    el.className = 'card state-' + item.state;
-                    
-                    let prefix = '';
-                    if (item.state === 1) prefix = '✓ ';
-                    if (item.state === -1) prefix = '✕ ';
-                    
-                    el.innerText = prefix + item.name;
-                    el.onclick = () => {{
-                        if (item.state === 0) item.state = 1;
-                        else if (item.state === 1) item.state = -1;
-                        else item.state = 0;
-                        render();
-                        
-                        // Send data back to Streamlit
-                        window.parent.postMessage({{
-                            type: 'streamlit:setComponentValue',
-                            value: JSON.stringify(items)
-                        }}, '*');
-                    }};
-                    container.appendChild(el);
-                }});
-            }}
-            render();
-        </script>
-    </body>
-    </html>
-    """
-
-    # Embed Component with exact height
-    grid_response = components.html(html_code, height=440)
-
-    # Sync back changes if user tapped inside the component
-    if grid_response:
-        try:
-            updated_list = json.loads(grid_response)
-            for entry in updated_list:
-                st.session_state.cuisine_states[entry["name"]] = entry["state"]
-        except Exception:
-            pass
+                with cols[col_idx]:
+                    st.button(
+                        label,
+                        key=f"tile_btn_{safe_name}",
+                        on_click=toggle_cuisine,
+                        args=(cuisine,),
+                        use_container_width=True,
+                    )
 
     st.write("")
 
-    # Action Buttons
     c_start, c_skip = st.columns([1.5, 1])
     with c_start:
         if st.button("⚔️ Duel Selected!", type="primary", use_container_width=True):
-            with st.spinner("Finding best contenders..."):
+            with st.spinner("Finding matching restaurants..."):
                 success = start_duel_from_pool()
                 if not success:
                     st.error(
-                        "No open restaurants matched your green/red filters within your drive time! Try tapping fewer restrictions."
+                        "Not enough open restaurants matched your green selection within your drive time! Try increasing drive time or tapping fewer restrictions."
                     )
                 else:
                     st.rerun()
