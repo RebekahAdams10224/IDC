@@ -708,6 +708,12 @@ if st.session_state.screen == "setup":
 elif st.session_state.screen == "cuisine_grid":
     render_pure_home_icon()
 
+    # RESTORED TOP TITLE
+    st.markdown(
+        "<div style='text-align: center; margin-top: 2px; margin-bottom: 16px;'><h2>🍽️ What's the Mood?</h2></div>",
+        unsafe_allow_html=True,
+    )
+
     # 1. Clean Checkboxes for Service Type (Side by Side)
     col_chk1, col_chk2 = st.columns(2)
     with col_chk1:
