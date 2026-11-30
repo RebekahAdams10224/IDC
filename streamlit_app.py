@@ -1,3 +1,4 @@
+import json
 import os
 import random
 import re
@@ -6,6 +7,7 @@ import numpy as np
 import pandas as pd
 import requests
 import streamlit as st
+import streamlit.components.v1 as components
 from streamlit_js_eval import get_geolocation
 
 # 1. Page Config & Mobile Styling
@@ -31,9 +33,10 @@ st.markdown(
         letter-spacing: -0.5px;
     }
     
-    /* Standard Big Action Buttons (Start, Duel, Navigate) */
     .stButton>button {
         border-radius: 14px;
+        height: 3.2rem;
+        font-size: 1.05rem;
         font-weight: 600;
         box-shadow: 0 3px 10px rgba(0,0,0,0.06);
         transition: all 0.15s ease;
@@ -42,56 +45,6 @@ st.markdown(
         transform: scale(0.97);
     }
     
-    /* ELIMINATE STREAMLIT'S VERTICAL ROW GAPS (Key for equidistant grid) */
-    [data-testid="stVerticalBlock"] > div:has(div.grid-row-marker) {
-        gap: 0px !important;
-        margin-bottom: 0px !important;
-        padding-bottom: 0px !important;
-    }
-    
-    /* UNIFORM EQUIDISTANT GRID TILES */
-    div.grid-tile-container button {
-        height: 3.6rem !important;
-        min-height: 3.6rem !important;
-        max-height: 3.6rem !important;
-        margin-top: 5px !important;
-        margin-bottom: 5px !important;
-        border-radius: 16px !important;
-        font-size: 0.86rem !important;
-        font-weight: 700 !important;
-        padding: 4px 6px !important;
-        line-height: 1.15 !important;
-        display: flex !important;
-        align-items: center !important;
-        justify-content: center !important;
-        text-align: center !important;
-        border: 2px solid #e2e8f0 !important;
-    }
-    
-    /* State 0: Neutral */
-    div.tile-neutral button {
-        background-color: #f1f5f9 !important;
-        color: #334155 !important;
-        border-color: #e2e8f0 !important;
-    }
-    
-    /* State 1: Green (Want) */
-    div.tile-green button {
-        background-color: #10b981 !important;
-        color: #ffffff !important;
-        border-color: #059669 !important;
-        box-shadow: 0 0 12px rgba(16, 185, 129, 0.5) !important;
-    }
-    
-    /* State -1: Red (Veto) */
-    div.tile-red button {
-        background-color: #ef4444 !important;
-        color: #ffffff !important;
-        border-color: #dc2626 !important;
-        box-shadow: 0 0 12px rgba(239, 68, 68, 0.5) !important;
-    }
-    
-    /* Clean inputs without extra divider lines */
     div[data-testid="stRadio"], 
     div[data-testid="stRadio"] > div,
     div[data-testid="stSlider"],
@@ -135,7 +88,7 @@ if not API_KEY:
     st.error("Please add GOOGLE_MAPS_API_KEY in your Streamlit Secrets.")
     st.stop()
 
-# All 18 granular cuisines from your master spreadsheet
+# All 18 granular cuisines
 ALL_CUISINES = [
     "American",
     "Asian",
@@ -171,7 +124,7 @@ if "pool" not in st.session_state:
 if "rejected_ids" not in st.session_state:
     st.session_state.rejected_ids = set()
 
-# Tri-State Tracker: 0 = Neutral, 1 = Green, -1 = Red
+# Tri-State Tracker: {cuisine: 0 (neutral), 1 (green like), -1 (red veto)}
 if "cuisine_states" not in st.session_state:
     st.session_state.cuisine_states = {c: 0 for c in ALL_CUISINES}
 
@@ -474,16 +427,6 @@ def render_header_nav():
             st.rerun()
 
 
-def toggle_cuisine(cuisine_name):
-    curr = st.session_state.cuisine_states[cuisine_name]
-    if curr == 0:
-        st.session_state.cuisine_states[cuisine_name] = 1
-    elif curr == 1:
-        st.session_state.cuisine_states[cuisine_name] = -1
-    else:
-        st.session_state.cuisine_states[cuisine_name] = 0
-
-
 def start_duel_from_pool():
     if not st.session_state.user_coords:
         st.session_state.user_coords = (39.6284, -84.1594)
@@ -503,7 +446,7 @@ def start_duel_from_pool():
     if st.session_state.open_now_only:
         filtered = [p for p in filtered if p.get("open_now", True)]
 
-    # Apply Green (Want) and Red (Veto) from Grid
+    # 1. Apply Green Cuisines (Inclusions) & Red Cuisines (Vetoes)
     green_cuisines = [
         c
         for c, state in st.session_state.cuisine_states.items()
@@ -632,51 +575,137 @@ if st.session_state.screen == "setup":
             st.rerun()
 
 # ==========================================
-# SCREEN 1B: Equidistant Grid (Horizontal == Vertical Gap)
+# SCREEN 1B: Interactive HTML Equidistant Grid (Matching [img_2])
 # ==========================================
 elif st.session_state.screen == "cuisine_grid":
     render_header_nav()
 
     st.markdown(
-        "<div style='text-align: center; margin-bottom: 12px;'><h3>🍽️ What's the Mood?</h3><p style='color: #6b7280; font-size: 0.88rem; margin-top: -6px;'>Tap <b>1x for Green</b> (Want), <b>2x for Red</b> (Veto), <b>3x to Clear</b>.</p></div>",
+        "<div style='text-align: center; margin-bottom: 8px;'><h3>🍽️ What's the Mood?</h3><p style='color: #6b7280; font-size: 0.88rem; margin-top: -6px;'>Tap <b>1x for Green</b> (Want), <b>2x for Red</b> (Veto), <b>3x to Clear</b>.</p></div>",
         unsafe_allow_html=True,
     )
 
-    # Marker to collapse vertical space
-    st.markdown('<div class="grid-row-marker"></div>', unsafe_allow_html=True)
+    # Convert Python states to JSON for HTML Component
+    cuisines_data = []
+    for c in ALL_CUISINES:
+        cuisines_data.append(
+            {"name": c, "state": st.session_state.cuisine_states[c]}
+        )
+    cuisines_json = json.dumps(cuisines_data)
 
-    # 6 Rows of 3 Equidistant Columns
-    for row_idx in range(0, len(ALL_CUISINES), 3):
-        cols = st.columns(3)
-        for col_idx in range(3):
-            c_idx = row_idx + col_idx
-            if c_idx < len(ALL_CUISINES):
-                cuisine = ALL_CUISINES[c_idx]
-                state = st.session_state.cuisine_states[cuisine]
+    # Self-Contained Native HTML/CSS/JS Grid (Immune to Streamlit Dark Mode overrides)
+    html_code = f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        * {{
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }}
+        body {{
+            background: transparent;
+            padding: 4px;
+        }}
+        .grid {{
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            width: 100%;
+        }}
+        .card {{
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            height: 64px;
+            border-radius: 18px;
+            font-weight: 700;
+            font-size: 13.5px;
+            padding: 6px;
+            cursor: pointer;
+            transition: transform 0.1s ease, background-color 0.15s ease, box-shadow 0.15s ease;
+            color: #ffffff;
+            border: 2px solid rgba(255, 255, 255, 0.85);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.2);
+        }}
+        .card:active {{
+            transform: scale(0.94);
+        }}
+        /* Neutral State (diagram bright blue) */
+        .state-0 {{
+            background-color: #0284c7;
+        }}
+        /* Green State (Craving) */
+        .state-1 {{
+            background-color: #10b981;
+            border-color: #ffffff;
+            box-shadow: 0 0 14px rgba(16, 185, 129, 0.7);
+        }}
+        /* Red State (Veto) */
+        .state--1 {{
+            background-color: #ef4444;
+            border-color: #ffffff;
+            box-shadow: 0 0 14px rgba(239, 68, 68, 0.7);
+        }}
+    </style>
+    </head>
+    <body>
+        <div class="grid" id="grid"></div>
+        <input type="hidden" id="state-data" value="">
 
-                if state == 1:
-                    style_class = "tile-green"
-                    label = f"✓ {cuisine}"
-                elif state == -1:
-                    style_class = "tile-red"
-                    label = f"✕ {cuisine}"
-                else:
-                    style_class = "tile-neutral"
-                    label = cuisine
+        <script>
+            let items = {cuisines_json};
 
-                with cols[col_idx]:
-                    st.markdown(
-                        f'<div class="grid-tile-container {style_class}">',
-                        unsafe_allow_html=True,
-                    )
-                    st.button(
-                        label,
-                        key=f"tile_{cuisine}",
-                        on_click=toggle_cuisine,
-                        args=(cuisine,),
-                        use_container_width=True,
-                    )
-                    st.markdown("</div>", unsafe_allow_html=True)
+            function render() {{
+                const container = document.getElementById('grid');
+                container.innerHTML = '';
+                items.forEach((item, index) => {{
+                    const el = document.createElement('div');
+                    el.className = 'card state-' + item.state;
+                    
+                    let prefix = '';
+                    if (item.state === 1) prefix = '✓ ';
+                    if (item.state === -1) prefix = '✕ ';
+                    
+                    el.innerText = prefix + item.name;
+                    el.onclick = () => {{
+                        if (item.state === 0) item.state = 1;
+                        else if (item.state === 1) item.state = -1;
+                        else item.state = 0;
+                        render();
+                        
+                        // Send data back to Streamlit
+                        window.parent.postMessage({{
+                            type: 'streamlit:setComponentValue',
+                            value: JSON.stringify(items)
+                        }}, '*');
+                    }};
+                    container.appendChild(el);
+                }});
+            }}
+            render();
+        </script>
+    </body>
+    </html>
+    """
+
+    # Embed Component with exact height
+    grid_response = components.html(html_code, height=440)
+
+    # Sync back changes if user tapped inside the component
+    if grid_response:
+        try:
+            updated_list = json.loads(grid_response)
+            for entry in updated_list:
+                st.session_state.cuisine_states[entry["name"]] = entry["state"]
+        except Exception:
+            pass
 
     st.write("")
 
