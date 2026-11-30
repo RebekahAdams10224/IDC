@@ -156,8 +156,6 @@ ALL_MEAL_TYPES = [
     "Breakfast",
 ]
 
-PRICE_HIERARCHY = ["$", "$$", "$$$", "$$$$"]
-
 # 3. State Management
 if "screen" not in st.session_state:
     st.session_state.screen = "setup"
@@ -171,8 +169,8 @@ if "only_dine_in" not in st.session_state:
     st.session_state.only_dine_in = False
 if "only_fast_food" not in st.session_state:
     st.session_state.only_fast_food = False
-if "max_price" not in st.session_state:
-    st.session_state.max_price = "$$"
+if "budget" not in st.session_state:
+    st.session_state.budget = ["$", "$$"]
 if "selected_meals" not in st.session_state:
     st.session_state.selected_meals = []
 if "pool" not in st.session_state:
@@ -567,10 +565,9 @@ def start_duel_from_pool():
             or "express" in p["name"].lower()
         ]
 
-    # 2. Apply Budget Slider Filter (Allow prices up to selected cap)
-    max_idx = PRICE_HIERARCHY.index(st.session_state.max_price)
-    allowed_prices = set(PRICE_HIERARCHY[: max_idx + 1])
-    filtered = [p for p in filtered if p.get("price") in allowed_prices]
+    # 2. Apply Budget Multi-Select Filter
+    if st.session_state.budget:
+        filtered = [p for p in filtered if p.get("price") in st.session_state.budget]
 
     # 3. Apply Preferred Meals Filter
     if st.session_state.selected_meals:
@@ -735,11 +732,12 @@ elif st.session_state.screen == "cuisine_grid":
             value=st.session_state.only_fast_food,
         )
 
-    # 2. Minimalist Budget Slider (Clean card icon, no extra sub-labels)
-    st.session_state.max_price = st.select_slider(
-        "💳 Maximum Budget",
-        options=PRICE_HIERARCHY,
-        value=st.session_state.max_price,
+    # 2. Price Multi-Selector
+    st.session_state.budget = st.multiselect(
+        "Price range:",
+        ["$", "$$", "$$$", "$$$$"],
+        default=st.session_state.budget,
+        placeholder="Select price levels (e.g. $, $$)",
     )
 
     # 3. Preferred Meals Selector (Optional)
@@ -1008,11 +1006,29 @@ elif st.session_state.screen == "winner":
 
     nav_url = f"https://www.google.com/maps/dir/?api=1&destination={winner['lat']},{winner['lng']}"
     st.link_button(
-        f"🚗 Navigate to {winner['name']}",
+        f"🚗 Navigate to Closest ({winner['drive_time']} mins)",
         nav_url,
         type="primary",
         use_container_width=True,
     )
+
+    # Multi-Location Options Accordion (If Chain has other nearby spots)
+    if winner.get("alt_locations"):
+        with st.expander(
+            f"📍 {len(winner['alt_locations'])} Other Nearby Location(s)",
+            expanded=False,
+        ):
+            for alt in winner["alt_locations"]:
+                c_a1, c_a2 = st.columns([2.5, 1.2])
+                with c_a1:
+                    st.markdown(
+                        f"**{alt['name']}**<br><span style='font-size:0.8rem; color:#6b7280;'>🚗 {alt['drive_time']} mins • {alt['address']}</span>",
+                        unsafe_allow_html=True,
+                    )
+                with c_a2:
+                    a_url = f"https://www.google.com/maps/dir/?api=1&destination={alt['lat']},{alt['lng']}"
+                    st.link_button("Directions", a_url, use_container_width=True)
+                st.divider()
 
     col_w1, col_w2 = st.columns(2)
     with col_w1:
@@ -1029,24 +1045,6 @@ elif st.session_state.screen == "winner":
             )
         else:
             st.button("🌐 No Menu", disabled=True, use_container_width=True)
-
-    # Multi-Location Drawer
-    if winner.get("alt_locations"):
-        with st.expander(
-            f"📍 Other Nearby Locations for {winner['brand_name']} ({len(winner['alt_locations'])})",
-            expanded=False,
-        ):
-            for alt in winner["alt_locations"]:
-                st.markdown(
-                    f"**{alt['name']}** • 🚗 {alt['drive_time']} mins away"
-                )
-                st.caption(f"{alt['address']}")
-                st.link_button(
-                    f"Navigate to {alt['name']}",
-                    f"https://www.google.com/maps/dir/?api=1&destination={alt['lat']},{alt['lng']}",
-                    use_container_width=True,
-                )
-                st.divider()
 
     st.write("")
 
