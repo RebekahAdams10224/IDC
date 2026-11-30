@@ -33,17 +33,6 @@ st.markdown(
         letter-spacing: -0.5px;
     }
     
-    /* KILL THE BLACK LINE (Hidden streamlit_js_eval iframe container) */
-    iframe[title="streamlit_js_eval.streamlit_js_eval"],
-    div[data-testid="stCustomComponentV1"]:has(iframe[title="streamlit_js_eval.streamlit_js_eval"]) {
-        display: none !important;
-        height: 0px !important;
-        width: 0px !important;
-        margin: 0px !important;
-        padding: 0px !important;
-        border: none !important;
-    }
-
     /* Standard Big Action Buttons (Start, Duel, Navigate) */
     .stButton>button {
         border-radius: 14px;
@@ -57,8 +46,19 @@ st.markdown(
         transform: scale(0.97);
     }
     
-    /* Clean standalone SVG Home Icon */
-    div.home-btn-container button {
+    /* Zero out all hidden component containers completely */
+    iframe[title="streamlit_js_eval.streamlit_js_eval"],
+    div[data-testid="stCustomComponentV1"]:has(iframe[title="streamlit_js_eval.streamlit_js_eval"]) {
+        display: none !important;
+        height: 0px !important;
+        width: 0px !important;
+        margin: 0px !important;
+        padding: 0px !important;
+        border: none !important;
+    }
+
+    /* PURE MINIMALIST HOUSE OUTLINE ICON (img_1 exact match) */
+    div.outline-home-btn button {
         background: transparent !important;
         border: none !important;
         box-shadow: none !important;
@@ -69,14 +69,17 @@ st.markdown(
         display: flex !important;
         align-items: center !important;
         justify-content: flex-start !important;
+        cursor: pointer !important;
     }
-    div.home-btn-container svg {
-        fill: #9ca3af;
-        transition: fill 0.15s ease, transform 0.1s ease;
+    div.outline-home-btn svg {
+        stroke: #9ca3af;
+        stroke-width: 2.2;
+        fill: none;
+        transition: stroke 0.15s ease, transform 0.1s ease;
     }
-    div.home-btn-container button:hover svg,
-    div.home-btn-container button:active svg {
-        fill: #4b5563;
+    div.outline-home-btn button:hover svg,
+    div.outline-home-btn button:active svg {
+        stroke: #f1f5f9;
         transform: scale(1.08);
     }
 
@@ -124,6 +127,9 @@ if not API_KEY:
     st.error("Please add GOOGLE_MAPS_API_KEY in your Streamlit Secrets.")
     st.stop()
 
+# Evaluate Geolocation SILENTLY at module level before UI layout begins
+raw_coords = get_geolocation()
+
 ALL_CUISINES = [
     "American",
     "Asian",
@@ -167,8 +173,8 @@ if "screen" not in st.session_state:
     st.session_state.screen = "setup"
 if "user_coords" not in st.session_state:
     st.session_state.user_coords = None
-if "active_address" not in st.session_state:
-    st.session_state.active_address = "Centerville, OH"
+if "detected_address" not in st.session_state:
+    st.session_state.detected_address = "Centerville, OH"
 if "max_drive" not in st.session_state:
     st.session_state.max_drive = 20
 if "open_now_only" not in st.session_state:
@@ -185,6 +191,20 @@ if "pool" not in st.session_state:
     st.session_state.pool = []
 if "rejected_ids" not in st.session_state:
     st.session_state.rejected_ids = set()
+
+# Process GPS coordinates once received
+if raw_coords:
+    lat = raw_coords["coords"]["latitude"]
+    lng = raw_coords["coords"]["longitude"]
+    st.session_state.user_coords = (lat, lng)
+    if st.session_state.detected_address == "Centerville, OH":
+        try:
+            gmaps = googlemaps.Client(key=API_KEY)
+            res = gmaps.reverse_geocode((lat, lng))
+            if res:
+                st.session_state.detected_address = res[0]["formatted_address"]
+        except Exception:
+            st.session_state.detected_address = f"{lat:.4f}, {lng:.4f}"
 
 # Tri-State Tracker: {cuisine: 0 (neutral), 1 (green like), -1 (red veto)}
 if "cuisine_states" not in st.session_state:
@@ -515,16 +535,18 @@ def compute_routes(api_key, origin_coords, destinations):
     return results
 
 
-def render_standalone_home_button():
-    """Renders the exact vector house silhouette [img_1] with 100% reliable state reset."""
+def render_minimalist_home_icon():
+    """Renders the exact simple house outline icon [img_1] with 100% reliable state reset."""
     c_btn, _ = st.columns([1, 8])
     with c_btn:
         st.markdown(
             """
-        <div class="home-btn-container">
-            <button onclick="window.parent.postMessage({type: 'streamlit:setComponentValue', value: 'home'}, '*'); document.querySelector('button[key=hidden_nav_home_btn]').click();" title="Return to Home">
-                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="28" height="28">
-                    <path d="M 50 14 L 8 49 L 20 49 L 20 86 L 39 86 L 39 63 C 39 57 43 53 49 53 L 51 53 C 57 53 61 57 61 63 L 61 86 L 80 86 L 80 49 L 92 49 Z"/>
+        <div class="outline-home-btn">
+            <button onclick="document.querySelector('button[key=hidden_nav_home_btn]').click();" title="Return to Home">
+                <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="26" height="26">
+                    <!-- Clean outline stroke house matching img_1 -->
+                    <path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5z" stroke-linecap="round" stroke-linejoin="round"/>
+                    <path d="M9 21V12h6v9" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
             </button>
         </div>
@@ -676,60 +698,29 @@ if st.session_state.screen == "setup":
         label_visibility="collapsed",
     )
 
-    if loc_choice == "📍 Current Device Location":
-        coords = get_geolocation()
-        if coords:
-            lat = coords["coords"]["latitude"]
-            lng = coords["coords"]["longitude"]
-            st.session_state.user_coords = (lat, lng)
-            try:
-                gmaps = googlemaps.Client(key=API_KEY)
-                res = gmaps.reverse_geocode((lat, lng))
-                if res:
-                    st.session_state.active_address = res[0]["formatted_address"]
-            except Exception:
-                st.session_state.active_address = f"{lat:.4f}, {lng:.4f}"
-        else:
-            # High-accuracy IP fallback if browser GPS takes a moment
-            if (
-                not st.session_state.user_coords
-                or st.session_state.active_address == "Centerville, OH"
-            ):
-                try:
-                    ip_data = requests.get(
-                        "https://ipapi.co/json/", timeout=2
-                    ).json()
-                    st.session_state.user_coords = (
-                        ip_data["latitude"],
-                        ip_data["longitude"],
-                    )
-                    st.session_state.active_address = f"{ip_data.get('city', 'Centerville')}, {ip_data.get('region_code', 'OH')}"
-                except Exception:
-                    st.session_state.user_coords = (39.6284, -84.1594)
-                    st.session_state.active_address = "Centerville, OH"
+    # EXACT SAME DOM ELEMENT: Pixel-for-pixel identical height and alignment
+    default_text = st.session_state.detected_address
+    entered_address = st.text_input(
+        "Address",
+        value=default_text,
+        key="location_input_box",
+        label_visibility="collapsed",
+    )
 
-        # Enabled input with identical white font and black-line-free styling
-        val = st.text_input(
-            "Address",
-            value=st.session_state.active_address,
-            key="input_live_loc",
-            label_visibility="collapsed",
-        )
-        if val != st.session_state.active_address:
-            st.session_state.active_address = val
+    if loc_choice == "📍 Current Device Location":
+        # Keep state synced with location input
+        if entered_address != st.session_state.detected_address:
+            st.session_state.detected_address = entered_address
     else:
-        typed_addr = st.text_input(
-            "Address", "Centerville, OH", label_visibility="collapsed"
-        )
-        if typed_addr:
+        if entered_address:
             gmaps = googlemaps.Client(key=API_KEY)
-            g = gmaps.geocode(typed_addr)
+            g = gmaps.geocode(entered_address)
             if g:
                 st.session_state.user_coords = (
                     g[0]["geometry"]["location"]["lat"],
                     g[0]["geometry"]["location"]["lng"],
                 )
-                st.session_state.active_address = typed_addr
+                st.session_state.detected_address = entered_address
 
     st.write("")
     st.session_state.max_drive = st.select_slider(
@@ -758,7 +749,7 @@ if st.session_state.screen == "setup":
 # SCREEN 1B: Cuisine & Meal Preferences Grid
 # ==========================================
 elif st.session_state.screen == "cuisine_grid":
-    render_standalone_home_button()
+    render_minimalist_home_icon()
 
     st.markdown(
         "<div style='text-align: center; margin-top: 2px; margin-bottom: 16px;'><h2>🍽️ What's the Mood?</h2></div>",
@@ -909,6 +900,7 @@ elif st.session_state.screen == "cuisine_grid":
 
     components.html(grid_component_html, height=395)
 
+    # Clean spacing separating grid from action buttons
     st.markdown("<div style='margin-top: 12px;'></div>", unsafe_allow_html=True)
 
     c_start, c_skip = st.columns([1.5, 1])
@@ -932,7 +924,7 @@ elif st.session_state.screen == "cuisine_grid":
 # SCREEN 2: Restaurant Showdowns
 # ==========================================
 elif st.session_state.screen == "duel":
-    render_standalone_home_button()
+    render_minimalist_home_icon()
 
     champ = st.session_state.duel_champion
     challenger = st.session_state.duel_challenger
@@ -1022,7 +1014,7 @@ elif st.session_state.screen == "duel":
 # SCREEN 3: The Crowned Winner
 # ==========================================
 elif st.session_state.screen == "winner":
-    render_standalone_home_button()
+    render_minimalist_home_icon()
 
     winner = st.session_state.duel_champion
     st.balloons()
@@ -1049,21 +1041,6 @@ elif st.session_state.screen == "winner":
         unsafe_allow_html=True,
     )
 
-    # Multi-Location Options (If chain has multiple branches nearby)
-    if winner.get("alt_locations"):
-        with st.expander(
-            f"📍 Other Nearby {winner['brand_name']} Locations ({len(winner['alt_locations'])})",
-            expanded=False,
-        ):
-            for alt in winner["alt_locations"]:
-                st.markdown(
-                    f"**{alt['name']}** • 🚗 {alt['drive_time']} mins away"
-                )
-                st.caption(f"{alt['address']}")
-                alt_nav_url = f"https://www.google.com/maps/dir/?api=1&destination={alt['lat']},{alt['lng']}"
-                st.link_button(f"Navigate here", alt_nav_url)
-                st.divider()
-
     nav_url = f"https://www.google.com/maps/dir/?api=1&destination={winner['lat']},{winner['lng']}"
     st.link_button(
         f"🚗 Navigate to {winner['name']}",
@@ -1087,6 +1064,28 @@ elif st.session_state.screen == "winner":
             )
         else:
             st.button("🌐 No Menu", disabled=True, use_container_width=True)
+
+    # Alternate Locations Accordion (if multiple locations exist)
+    if winner.get("alt_locations"):
+        with st.expander(
+            f"📍 {len(winner['alt_locations'])} Other Nearby Locations"
+        ):
+            for alt in winner["alt_locations"]:
+                st.markdown(
+                    f"""
+                <div style="padding: 8px 0; border-bottom: 1px solid #e2e8f0;">
+                    <b>{alt['name']}</b> • 🚗 {alt['drive_time']} mins away<br>
+                    <span style="font-size: 0.82rem; color: #6b7280;">{alt['address']}</span>
+                </div>
+                """,
+                    unsafe_allow_html=True,
+                )
+                alt_nav = f"https://www.google.com/maps/dir/?api=1&destination={alt['lat']},{alt['lng']}"
+                st.link_button(
+                    f"Navigate here ({alt['drive_time']}m)",
+                    alt_nav,
+                    use_container_width=True,
+                )
 
     st.write("")
 
@@ -1116,74 +1115,56 @@ elif st.session_state.screen == "winner":
             st.rerun()
 
 # ==========================================
-# SCREEN 4: Browse All Filtered Restaurants
+# SCREEN 4: Browse All Matching Restaurants
 # ==========================================
 elif st.session_state.screen == "list":
-    render_standalone_home_button()
+    render_minimalist_home_icon()
 
-    all_matches = st.session_state.pool
     st.markdown(
-        f"<h2>🍽️ All Matching Restaurants ({len(all_matches)})</h2>",
+        f"<h3>🍽️ Matching Restaurants ({len(st.session_state.pool)})</h3>",
         unsafe_allow_html=True,
     )
 
-    if not all_matches:
-        st.warning(
-            "No restaurants matched your filters! Try widening your drive time or loosening restrictions."
+    if not st.session_state.pool:
+        st.info(
+            "No open restaurants matched your current filters. Try increasing your drive tolerance or clearing restrictions."
         )
-        if st.button("⬅️ Adjust Filters", use_container_width=True):
-            st.session_state.screen = "cuisine_grid"
-            st.rerun()
     else:
-        # Sort Selector
-        sort_choice = st.selectbox(
-            "Sort by:",
-            [
-                "🚗 Shortest Drive Time",
-                "⭐ Highest Rating",
-                "💬 Most Reviews",
-            ],
-            label_visibility="collapsed",
-        )
-        if sort_choice == "🚗 Shortest Drive Time":
-            all_matches.sort(key=lambda x: (x["drive_time"], -x["rating"]))
-        elif sort_choice == "⭐ Highest Rating":
-            all_matches.sort(key=lambda x: (-x["rating"], x["drive_time"]))
-        else:
-            all_matches.sort(key=lambda x: (-x["reviews"], -x["rating"]))
-
-        for p in all_matches:
+        for pick in st.session_state.pool:
             with st.container():
                 st.markdown(
                     f"""
                 <div class="food-card">
-                    <span class="badge badge-primary">{p['cuisine']}</span>
-                    <span class="badge">{p['meal_type']}</span>
-                    <span class="badge">{p['price']}</span>
-                    <h3 style="margin-top: 6px; margin-bottom: 2px;">{p['name']}</h3>
-                    <p style="color: #6b7280; font-size: 0.85rem; margin-bottom: 6px;">🚗 {p['drive_time']} mins away • ⭐ {p['rating']} ({p['reviews']} reviews)</p>
-                    <p style="font-size: 0.9rem; color: #374151; margin-bottom: 6px;">{p['desc']}</p>
-                    <p style="font-size: 0.8rem; color: #9ca3af; margin-bottom: 8px;">📍 {p['address']}</p>
+                    <span class="badge badge-primary">{pick['cuisine']}</span>
+                    <span class="badge">{pick['meal_type']}</span>
+                    <span class="badge">{pick['price']}</span>
+                    <h3 style="margin-top: 6px; margin-bottom: 2px;">{pick['name']}</h3>
+                    <p style="color: #6b7280; font-size: 0.85rem; margin-bottom: 8px;">🚗 <b>{pick['drive_time']} mins away</b> • ⭐ {pick['rating']} ({pick['reviews']} reviews)</p>
+                    <p style="font-size: 0.88rem; color: #4b5563; margin-bottom: 6px;">{pick['desc']}</p>
+                    <p style="font-size: 0.8rem; color: #9ca3af; margin-bottom: 0;">📍 {pick['address']}</p>
                 </div>
                 """,
                     unsafe_allow_html=True,
                 )
                 col_l1, col_l2 = st.columns(2)
                 with col_l1:
-                    nav_url = f"https://www.google.com/maps/dir/?api=1&destination={p['lat']},{p['lng']}"
+                    nav_u = f"https://www.google.com/maps/dir/?api=1&destination={pick['lat']},{pick['lng']}"
                     st.link_button(
-                        "🚗 Directions", nav_url, use_container_width=True
+                        "🚗 Directions", nav_u, use_container_width=True
                     )
                 with col_l2:
-                    if p.get("website"):
+                    if pick.get("website"):
                         st.link_button(
-                            "🌐 Menu", p["website"], use_container_width=True
+                            "🌐 Menu", pick["website"], use_container_width=True
+                        )
+                    elif pick.get("phone"):
+                        st.link_button(
+                            "📞 Call",
+                            f"tel:{pick['phone']}",
+                            use_container_width=True,
                         )
                     else:
                         st.button(
-                            "🌐 No Menu",
-                            key=f"no_web_{p['place_id']}",
-                            disabled=True,
-                            use_container_width=True,
+                            "No Links", disabled=True, use_container_width=True
                         )
                 st.write("")
