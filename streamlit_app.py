@@ -33,6 +33,8 @@ if "budget" not in st.session_state:
     st.session_state.budget = ["$", "$$"]
 if "selected_cuisines" not in st.session_state:
     st.session_state.selected_cuisines = []
+if "selected_meals" not in st.session_state:
+    st.session_state.selected_meals = []
 if "veto_cuisines" not in st.session_state:
     st.session_state.veto_cuisines = []
 if "results" not in st.session_state:
@@ -40,7 +42,6 @@ if "results" not in st.session_state:
 if "dice_winner" not in st.session_state:
     st.session_state.dice_winner = None
 
-# Exact granular cuisines reflecting your latest spreadsheet data
 ALL_CUISINES = [
     "American",
     "Asian",
@@ -63,6 +64,23 @@ ALL_CUISINES = [
     "Vietnamese",
 ]
 
+ALL_MEAL_TYPES = [
+    "Burgers",
+    "Fried Chicken & Wings",
+    "Pizza & Calzones",
+    "Pasta & Italian Dishes",
+    "Sushi & Poke",
+    "Ramen & Noodles",
+    "Tacos & Burritos",
+    "Gyros & Shawarma",
+    "Sandwiches & Subs",
+    "Bowls & Salads",
+    "BBQ & Ribs",
+    "Steak & Chops",
+    "Seafood & Fish",
+    "Pancakes & Breakfast",
+]
+
 BRAND_CUISINE_MAP = {
     r"\b(better blend|currito|clean eatz|corelife|bibibop|tropical smoothie|smoothie king|pulp juice|playa bowls|frutta bowls)\b": "Health Foods & Bowls",
     r"\b(taste of jerusalem|anatolian grill|al-madina|cedar land|cedarland|taziki'?s|pita pit|naf naf|halal guys|gyro palace|yaffa grill)\b": "Mediterranean",
@@ -76,15 +94,162 @@ BRAND_CUISINE_MAP = {
 }
 
 
+def extract_meal_type(name, desc, types):
+    """Categorizes the specific food/dish craving."""
+    text = f"{name} {desc} {' '.join(types or [])}".lower()
+
+    if any(
+        w in text
+        for w in [
+            "sushi",
+            "sashimi",
+            "poke bowl",
+            "nigiri",
+            "raw fish",
+            "revolving sushi",
+        ]
+    ):
+        return "Sushi & Poke"
+    if any(
+        w in text
+        for w in ["ramen", "noodle", "pho ", "pad thai", "lo mein", "udon"]
+    ):
+        return "Ramen & Noodles"
+    if any(
+        w in text
+        for w in [
+            "pizza",
+            "calzone",
+            "pizzeria",
+            "thin-crust",
+            "piazza",
+            "marion",
+        ]
+    ):
+        return "Pizza & Calzones"
+    if any(
+        w in text
+        for w in [
+            "pasta",
+            "spaghetti",
+            "lasagna",
+            "fettuccine",
+            "ravioli",
+            "piada",
+        ]
+    ):
+        return "Pasta & Italian Dishes"
+    if any(
+        w in text
+        for w in [
+            "burger",
+            "burgers",
+            "steakburger",
+            "cheeseburger",
+            "smashburger",
+        ]
+    ):
+        return "Burgers"
+    if any(
+        w in text
+        for w in [
+            "wing",
+            "wings",
+            "fried chicken",
+            "tenders",
+            "chicken fingers",
+            "chick-fil-a",
+            "cane",
+        ]
+    ):
+        return "Fried Chicken & Wings"
+    if any(
+        w in text
+        for w in [
+            "taco",
+            "tacos",
+            "burrito",
+            "burritos",
+            "enchilada",
+            "quesadilla",
+            "taqueria",
+        ]
+    ):
+        return "Tacos & Burritos"
+    if any(
+        w in text
+        for w in ["gyro", "gyros", "shawarma", "falafel", "kebab", "kabob"]
+    ):
+        return "Gyros & Shawarma"
+    if any(
+        w in text
+        for w in [
+            "sub",
+            "subs",
+            "sandwich",
+            "sandwiches",
+            "deli",
+            "cheesesteak",
+            "hoagie",
+        ]
+    ):
+        return "Sandwiches & Subs"
+    if any(
+        w in text
+        for w in [
+            "bowl",
+            "bowls",
+            "smoothie",
+            "salad",
+            "acai",
+            "grain bowl",
+            "health foods",
+        ]
+    ):
+        return "Bowls & Salads"
+    if any(
+        w in text
+        for w in ["bbq", "barbeque", "ribs", "brisket", "pulled pork", "smoke"]
+    ):
+        return "BBQ & Ribs"
+    if any(w in text for w in ["steak", "steaks", "prime rib", "chophouse"]):
+        return "Steak & Chops"
+    if any(
+        w in text
+        for w in [
+            "seafood",
+            "fish & chips",
+            "shrimp",
+            "crab",
+            "lobster",
+            "cajun",
+        ]
+    ):
+        return "Seafood & Fish"
+    if any(
+        w in text
+        for w in [
+            "pancake",
+            "pancakes",
+            "waffle",
+            "waffles",
+            "omelet",
+            "french toast",
+            "brunch",
+        ]
+    ):
+        return "Pancakes & Breakfast"
+
+    return "General Dining"
+
+
 def extract_cuisine(name, primary_type, types):
     name_lower = name.lower()
 
-    # Brand mapping
     for pattern, cuisine in BRAND_CUISINE_MAP.items():
         if re.search(pattern, name_lower):
             return cuisine
 
-    # Strict name keywords
     if any(
         w in name_lower
         for w in [
@@ -101,11 +266,9 @@ def extract_cuisine(name, primary_type, types):
             "turkish",
             "jerusalem",
             "anatolian",
-            "yaffa",
         ]
     ):
         return "Mediterranean"
-
     if any(
         w in name_lower
         for w in [
@@ -116,11 +279,9 @@ def extract_cuisine(name, primary_type, types):
             "clean eatz",
             "currito",
             "playa bowls",
-            "vitality bowls",
         ]
     ):
         return "Health Foods & Bowls"
-
     if any(w in name_lower for w in ["thai", "pad thai", "bangkok"]):
         return "Thai"
     if any(w in name_lower for w in ["vietnamese", "pho ", "wat da pho"]):
@@ -200,7 +361,6 @@ def extract_cuisine(name, primary_type, types):
     if any(w in name_lower for w in ["seafood", "cajun", "fish"]):
         return "Seafood"
 
-    # Fallback clean tags
     ignored = {
         "restaurant",
         "food",
@@ -291,11 +451,11 @@ def fetch_places(api_key, lat, lng):
     queries = [
         "restaurants",
         "mediterranean greek gyro",
-        "asian restaurant sushi thai chinese",
+        "asian restaurant sushi thai ramen",
         "health food smoothies bowls",
-        "pizza italian",
-        "mexican tacos",
-        "bbq breakfast",
+        "pizza italian pasta",
+        "mexican tacos burritos",
+        "bbq burgers wings",
     ]
     seen = set()
     restaurants = []
@@ -326,6 +486,12 @@ def fetch_places(api_key, lat, lng):
             seen.add(pid)
             loc = p.get("location", {})
             name = p.get("displayName", {}).get("text", "Unknown")
+            ptype = p.get("primaryType", "")
+            types = p.get("types", [])
+            desc = p.get("editorialSummary", {}).get(
+                "text", "Popular local spot."
+            )
+
             restaurants.append(
                 {
                     "name": name,
@@ -334,12 +500,9 @@ def fetch_places(api_key, lat, lng):
                     "rating": p.get("rating", 0.0),
                     "reviews": p.get("userRatingCount", 0),
                     "price": parse_price(p.get("priceLevel")),
-                    "cuisine": extract_cuisine(
-                        name, p.get("primaryType", ""), p.get("types", [])
-                    ),
-                    "desc": p.get("editorialSummary", {}).get(
-                        "text", "Popular local spot."
-                    ),
+                    "cuisine": extract_cuisine(name, ptype, types),
+                    "meal_type": extract_meal_type(name, desc, types),
+                    "desc": desc,
                     "dine_in": p.get("dineIn", True),
                     "address": p.get("formattedAddress", ""),
                 }
@@ -357,7 +520,7 @@ st.progress(progress_values[st.session_state.step])
 # ==========================================
 if st.session_state.step == 1:
     st.subheader("Step 1: Where & How Far?")
-    st.caption("Set your starting point and driving boundary.")
+    st.caption("Set your starting location and maximum drive time.")
 
     loc_mode = st.radio(
         "Choose location method:",
@@ -431,23 +594,31 @@ elif st.session_state.step == 2:
             st.rerun()
 
 # ==========================================
-# STEP 3: Cravings & Vetoes
+# STEP 3: Cravings, Meals & Vetoes
 # ==========================================
 elif st.session_state.step == 3:
     st.subheader("Step 3: What are you craving?")
     st.caption(
-        "Pick what sounds good, or veto things you definitely don't want."
+        "Filter by specific meal archetype, regional cuisine, or veto foods."
+    )
+
+    # 1. Direct Meal / Dish Craving
+    st.session_state.selected_meals = st.multiselect(
+        "Specific Meal Craving (optional):",
+        ALL_MEAL_TYPES,
+        default=st.session_state.selected_meals,
+        placeholder="e.g. Burgers, Tacos, Sushi, Pasta...",
     )
 
     choice_style = st.radio(
-        "Mode:",
-        ["Craving something specific", "Veto Mode (Anything EXCEPT...)"],
+        "Cuisine Mode:",
+        ["Cuisine Preferences", "Veto Mode (Anything EXCEPT...)"],
         horizontal=True,
     )
 
-    if choice_style == "Craving something specific":
+    if choice_style == "Cuisine Preferences":
         st.session_state.selected_cuisines = st.multiselect(
-            "Cuisines (Leave empty to allow anything):",
+            "Cuisines (Leave empty to allow any):",
             ALL_CUISINES,
             default=st.session_state.selected_cuisines,
         )
@@ -479,12 +650,22 @@ elif st.session_state.step == 3:
                     for i, p in enumerate(pool):
                         p["drive_time"] = times.get(i, 999)
 
-                    # Filter
+                    # 1. Drive Time
                     filtered = [
                         p
                         for p in pool
                         if p["drive_time"] <= st.session_state.max_drive
                     ]
+
+                    # 2. Meal Type Filter
+                    if st.session_state.selected_meals:
+                        filtered = [
+                            p
+                            for p in filtered
+                            if p["meal_type"] in st.session_state.selected_meals
+                        ]
+
+                    # 3. Cuisine / Veto Filter
                     if st.session_state.selected_cuisines:
                         filtered = [
                             p
@@ -499,6 +680,8 @@ elif st.session_state.step == 3:
                             if p["cuisine"]
                             not in st.session_state.veto_cuisines
                         ]
+
+                    # 4. Budget & Vibe
                     if st.session_state.budget:
                         filtered = [
                             p
@@ -534,7 +717,7 @@ elif st.session_state.step == 4:
 
     if not results:
         st.warning(
-            "No restaurants matched all your strict filters! Try increasing drive time or budget."
+            "No restaurants matched all your strict filters! Try loosening the meal type, drive time, or budget."
         )
         if st.button("🔄 Try Again"):
             st.session_state.step = 1
@@ -567,14 +750,14 @@ elif st.session_state.step == 4:
                 deduped.append((label, item))
                 seen.add(item["name"])
 
-        # Display Cards
+        # Display Cards with Meal Type
         for label, pick in deduped:
             with st.container(border=True):
                 c1, c2 = st.columns([3, 1])
                 with c1:
                     st.markdown(f"### {pick['name']}")
                     st.caption(
-                        f"**{pick['cuisine']}** • {pick['price']} • {label}"
+                        f"**{pick['cuisine']}** • 🍽️ **{pick['meal_type']}** • {pick['price']} • {label}"
                     )
                     st.write(pick["desc"])
                 with c2:
@@ -612,7 +795,7 @@ elif st.session_state.step == 4:
             st.balloons()
             winner = st.session_state.dice_winner
             st.success(
-                f"🎉 The dice has spoken! You are going to **{winner['name']}** ({winner['cuisine']}, {winner['drive_time']}m drive). No backsies!"
+                f"🎉 The dice has spoken! You are going to **{winner['name']}** ({winner['meal_type']}, {winner['drive_time']}m drive). No backsies!"
             )
             nav_url = f"https://www.google.com/maps/dir/?api=1&destination={winner['lat']},{winner['lng']}"
             st.link_button(
