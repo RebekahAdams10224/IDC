@@ -735,12 +735,24 @@ elif st.session_state.screen == "cuisine_grid":
             value=st.session_state.only_fast_food,
         )
 
-    # 2. Smooth Budget Slider
+    # 2. Budget Slider with Dollar Signs cleanly formatted below track
     st.session_state.max_price = st.select_slider(
-        "💰 Maximum Budget Level",
+        "💰 Maximum Budget",
         options=PRICE_HIERARCHY,
         value=st.session_state.max_price,
-        format_func=lambda x: f"{x} (Up to {['Inexpensive ($)', 'Moderate ($$)', 'Upscale ($$$)', 'Fine Dining ($$$$)'][PRICE_HIERARCHY.index(x)]})",
+    )
+
+    # Price labels directly underneath the slider
+    st.markdown(
+        """
+    <div style="display: flex; justify-content: space-between; font-size: 0.82rem; color: #9ca3af; font-weight: 700; margin-top: -12px; margin-bottom: 12px; padding: 0 4px;">
+        <span>$ (Under $15)</span>
+        <span>$$ ($15–$30)</span>
+        <span>$$$ ($30–$60)</span>
+        <span>$$$$ ($60+)</span>
+    </div>
+    """,
+        unsafe_allow_html=True,
     )
 
     # 3. Preferred Meals Selector (Optional)
@@ -1015,21 +1027,6 @@ elif st.session_state.screen == "winner":
         use_container_width=True,
     )
 
-    # Show other branches if this was a multi-location chain
-    alt_locs = winner.get("alt_locations", [])
-    if alt_locs:
-        with st.expander(f"📍 Other Nearby {winner['brand_name']} Locations"):
-            for alt in alt_locs:
-                st.write(
-                    f"**{alt['name']}** • 🚗 {alt['drive_time']} mins ({alt['address']})"
-                )
-                alt_nav = f"https://www.google.com/maps/dir/?api=1&destination={alt['lat']},{alt['lng']}"
-                st.link_button(
-                    f"🗺️ Navigate to this location",
-                    alt_nav,
-                    use_container_width=True,
-                )
-
     col_w1, col_w2 = st.columns(2)
     with col_w1:
         if winner.get("phone"):
@@ -1045,6 +1042,29 @@ elif st.session_state.screen == "winner":
             )
         else:
             st.button("🌐 No Menu", disabled=True, use_container_width=True)
+
+    # Show Multi-location options if the chain has other nearby locations
+    if winner.get("alt_locations"):
+        with st.expander(
+            f"📍 {len(winner['alt_locations'])} Other Nearby Locations for {winner['brand_name']}",
+            expanded=False,
+        ):
+            for alt in winner["alt_locations"]:
+                st.markdown(
+                    f"""
+                <div style="border-bottom: 1px solid #f1f5f9; padding: 8px 0;">
+                    <b>{alt['name']}</b><br>
+                    <span style="color: #6b7280; font-size: 0.85rem;">🚗 {alt['drive_time']} mins • {alt['address']}</span>
+                </div>
+                """,
+                    unsafe_allow_html=True,
+                )
+                alt_nav_url = f"https://www.google.com/maps/dir/?api=1&destination={alt['lat']},{alt['lng']}"
+                st.link_button(
+                    f"Drive here ({alt['drive_time']}m)",
+                    alt_nav_url,
+                    use_container_width=True,
+                )
 
     st.write("")
 
