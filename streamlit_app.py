@@ -735,24 +735,11 @@ elif st.session_state.screen == "cuisine_grid":
             value=st.session_state.only_fast_food,
         )
 
-    # 2. Budget Slider with Dollar Signs cleanly formatted below track
+    # 2. Minimalist Budget Slider (Clean card icon, no extra sub-labels)
     st.session_state.max_price = st.select_slider(
-        "💰 Maximum Budget",
+        "💳 Maximum Budget",
         options=PRICE_HIERARCHY,
         value=st.session_state.max_price,
-    )
-
-    # Price labels directly underneath the slider
-    st.markdown(
-        """
-    <div style="display: flex; justify-content: space-between; font-size: 0.82rem; color: #9ca3af; font-weight: 700; margin-top: -12px; margin-bottom: 12px; padding: 0 4px;">
-        <span>$ (Under $15)</span>
-        <span>$$ ($15–$30)</span>
-        <span>$$$ ($30–$60)</span>
-        <span>$$$$ ($60+)</span>
-    </div>
-    """,
-        unsafe_allow_html=True,
     )
 
     # 3. Preferred Meals Selector (Optional)
@@ -1043,28 +1030,23 @@ elif st.session_state.screen == "winner":
         else:
             st.button("🌐 No Menu", disabled=True, use_container_width=True)
 
-    # Show Multi-location options if the chain has other nearby locations
+    # Multi-Location Drawer
     if winner.get("alt_locations"):
         with st.expander(
-            f"📍 {len(winner['alt_locations'])} Other Nearby Locations for {winner['brand_name']}",
+            f"📍 Other Nearby Locations for {winner['brand_name']} ({len(winner['alt_locations'])})",
             expanded=False,
         ):
             for alt in winner["alt_locations"]:
                 st.markdown(
-                    f"""
-                <div style="border-bottom: 1px solid #f1f5f9; padding: 8px 0;">
-                    <b>{alt['name']}</b><br>
-                    <span style="color: #6b7280; font-size: 0.85rem;">🚗 {alt['drive_time']} mins • {alt['address']}</span>
-                </div>
-                """,
-                    unsafe_allow_html=True,
+                    f"**{alt['name']}** • 🚗 {alt['drive_time']} mins away"
                 )
-                alt_nav_url = f"https://www.google.com/maps/dir/?api=1&destination={alt['lat']},{alt['lng']}"
+                st.caption(f"{alt['address']}")
                 st.link_button(
-                    f"Drive here ({alt['drive_time']}m)",
-                    alt_nav_url,
+                    f"Navigate to {alt['name']}",
+                    f"https://www.google.com/maps/dir/?api=1&destination={alt['lat']},{alt['lng']}",
                     use_container_width=True,
                 )
+                st.divider()
 
     st.write("")
 
