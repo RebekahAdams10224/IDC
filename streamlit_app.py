@@ -31,11 +31,9 @@ st.markdown(
         letter-spacing: -0.5px;
     }
     
-    /* Standard Big Action Buttons */
+    /* Standard Big Action Buttons (Start, Duel, Navigate) */
     .stButton>button {
         border-radius: 14px;
-        height: 3.2rem;
-        font-size: 1.05rem;
         font-weight: 600;
         box-shadow: 0 3px 10px rgba(0,0,0,0.06);
         transition: all 0.15s ease;
@@ -44,47 +42,56 @@ st.markdown(
         transform: scale(0.97);
     }
     
-    /* Equal-sized, equidistant grid buttons */
-    div[data-testid="column"] button {
-        height: 3.8rem !important;
-        min-height: 3.8rem !important;
-        max-height: 3.8rem !important;
+    /* ELIMINATE STREAMLIT'S VERTICAL ROW GAPS (Key for equidistant grid) */
+    [data-testid="stVerticalBlock"] > div:has(div.grid-row-marker) {
+        gap: 0px !important;
+        margin-bottom: 0px !important;
+        padding-bottom: 0px !important;
+    }
+    
+    /* UNIFORM EQUIDISTANT GRID TILES */
+    div.grid-tile-container button {
+        height: 3.6rem !important;
+        min-height: 3.6rem !important;
+        max-height: 3.6rem !important;
+        margin-top: 5px !important;
+        margin-bottom: 5px !important;
         border-radius: 16px !important;
-        font-size: 0.88rem !important;
+        font-size: 0.86rem !important;
         font-weight: 700 !important;
         padding: 4px 6px !important;
-        line-height: 1.2 !important;
+        line-height: 1.15 !important;
         display: flex !important;
         align-items: center !important;
         justify-content: center !important;
         text-align: center !important;
-        box-shadow: 0 3px 8px rgba(0,0,0,0.05) !important;
-    }
-    
-    /* State: Neutral */
-    .btn-state-neutral button {
-        background-color: #f1f5f9 !important;
-        color: #334155 !important;
         border: 2px solid #e2e8f0 !important;
     }
     
-    /* State: Green (Craving) */
-    .btn-state-green button {
+    /* State 0: Neutral */
+    div.tile-neutral button {
+        background-color: #f1f5f9 !important;
+        color: #334155 !important;
+        border-color: #e2e8f0 !important;
+    }
+    
+    /* State 1: Green (Want) */
+    div.tile-green button {
         background-color: #10b981 !important;
         color: #ffffff !important;
-        border: 2px solid #059669 !important;
-        box-shadow: 0 0 12px rgba(16, 185, 129, 0.45) !important;
+        border-color: #059669 !important;
+        box-shadow: 0 0 12px rgba(16, 185, 129, 0.5) !important;
     }
     
-    /* State: Red (Veto) */
-    .btn-state-red button {
+    /* State -1: Red (Veto) */
+    div.tile-red button {
         background-color: #ef4444 !important;
         color: #ffffff !important;
-        border: 2px solid #dc2626 !important;
-        box-shadow: 0 0 12px rgba(239, 68, 68, 0.45) !important;
+        border-color: #dc2626 !important;
+        box-shadow: 0 0 12px rgba(239, 68, 68, 0.5) !important;
     }
     
-    /* Clean inputs without random lines */
+    /* Clean inputs without extra divider lines */
     div[data-testid="stRadio"], 
     div[data-testid="stRadio"] > div,
     div[data-testid="stSlider"],
@@ -152,7 +159,7 @@ ALL_CUISINES = [
 
 # 3. State Management
 if "screen" not in st.session_state:
-    st.session_state.screen = "setup"  # "setup", "cuisine_grid", "duel", "winner", "list"
+    st.session_state.screen = "setup"
 if "user_coords" not in st.session_state:
     st.session_state.user_coords = None
 if "max_drive" not in st.session_state:
@@ -164,7 +171,7 @@ if "pool" not in st.session_state:
 if "rejected_ids" not in st.session_state:
     st.session_state.rejected_ids = set()
 
-# Tri-State Tracker in Python memory: 0 = Neutral, 1 = Green, -1 = Red
+# Tri-State Tracker: 0 = Neutral, 1 = Green, -1 = Red
 if "cuisine_states" not in st.session_state:
     st.session_state.cuisine_states = {c: 0 for c in ALL_CUISINES}
 
@@ -456,7 +463,6 @@ def compute_routes(api_key, origin_coords, destinations):
 
 
 def render_header_nav():
-    """In-app Home Button without URL changes that preserves session."""
     col1, _ = st.columns([1, 6])
     with col1:
         if st.button("🏠", key="header_home_btn", help="Return to Start"):
@@ -468,15 +474,14 @@ def render_header_nav():
             st.rerun()
 
 
-def toggle_cuisine_state(cuisine):
-    """Pure Python in-memory state toggle (0 -> 1 -> -1 -> 0)."""
-    curr = st.session_state.cuisine_states[cuisine]
+def toggle_cuisine(cuisine_name):
+    curr = st.session_state.cuisine_states[cuisine_name]
     if curr == 0:
-        st.session_state.cuisine_states[cuisine] = 1
+        st.session_state.cuisine_states[cuisine_name] = 1
     elif curr == 1:
-        st.session_state.cuisine_states[cuisine] = -1
+        st.session_state.cuisine_states[cuisine_name] = -1
     else:
-        st.session_state.cuisine_states[cuisine] = 0
+        st.session_state.cuisine_states[cuisine_name] = 0
 
 
 def start_duel_from_pool():
@@ -627,7 +632,7 @@ if st.session_state.screen == "setup":
             st.rerun()
 
 # ==========================================
-# SCREEN 1B: Equidistant Grid (Full 18 Cuisines)
+# SCREEN 1B: Equidistant Grid (Horizontal == Vertical Gap)
 # ==========================================
 elif st.session_state.screen == "cuisine_grid":
     render_header_nav()
@@ -637,33 +642,41 @@ elif st.session_state.screen == "cuisine_grid":
         unsafe_allow_html=True,
     )
 
-    # Clean 3-column equidistant grid (6 rows of 3)
-    cols = st.columns(3)
-    for idx, cuisine in enumerate(ALL_CUISINES):
-        col = cols[idx % 3]
-        state = st.session_state.cuisine_states[cuisine]
+    # Marker to collapse vertical space
+    st.markdown('<div class="grid-row-marker"></div>', unsafe_allow_html=True)
 
-        # Determine state styling
-        if state == 1:
-            wrapper_class = "btn-state-green"
-            display_text = f"✓ {cuisine}"
-        elif state == -1:
-            wrapper_class = "btn-state-red"
-            display_text = f"✕ {cuisine}"
-        else:
-            wrapper_class = "btn-state-neutral"
-            display_text = cuisine
+    # 6 Rows of 3 Equidistant Columns
+    for row_idx in range(0, len(ALL_CUISINES), 3):
+        cols = st.columns(3)
+        for col_idx in range(3):
+            c_idx = row_idx + col_idx
+            if c_idx < len(ALL_CUISINES):
+                cuisine = ALL_CUISINES[c_idx]
+                state = st.session_state.cuisine_states[cuisine]
 
-        with col:
-            st.markdown(f'<div class="{wrapper_class}">', unsafe_allow_html=True)
-            st.button(
-                display_text,
-                key=f"grid_btn_{cuisine}",
-                on_click=toggle_cuisine_state,
-                args=(cuisine,),
-                use_container_width=True,
-            )
-            st.markdown("</div>", unsafe_allow_html=True)
+                if state == 1:
+                    style_class = "tile-green"
+                    label = f"✓ {cuisine}"
+                elif state == -1:
+                    style_class = "tile-red"
+                    label = f"✕ {cuisine}"
+                else:
+                    style_class = "tile-neutral"
+                    label = cuisine
+
+                with cols[col_idx]:
+                    st.markdown(
+                        f'<div class="grid-tile-container {style_class}">',
+                        unsafe_allow_html=True,
+                    )
+                    st.button(
+                        label,
+                        key=f"tile_{cuisine}",
+                        on_click=toggle_cuisine,
+                        args=(cuisine,),
+                        use_container_width=True,
+                    )
+                    st.markdown("</div>", unsafe_allow_html=True)
 
     st.write("")
 
