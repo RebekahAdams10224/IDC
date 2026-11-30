@@ -165,6 +165,19 @@ BRAND_CUISINE_MAP = {
 }
 
 
+def normalize_brand_name(name):
+    """Strips city names, branch numbers, and descriptors to consolidate multi-location chains."""
+    clean = re.sub(
+        r"\s*-\s*(Centerville|Dayton|Kettering|Miamisburg|Springboro|Beavercreek|Cornerstone|Wilmington|Lebanon|Bellbrook|Washington Township|Fairborn).*",
+        "",
+        name,
+        flags=re.IGNORECASE,
+    )
+    clean = re.sub(r"\s*#\d+.*", "", clean)
+    clean = re.sub(r"\s*\(.*?\)", "", clean)
+    return clean.strip()
+
+
 def extract_meal_type(name, desc, types):
     text = f"{name} {desc} {' '.join(types or [])}".lower()
     if any(w in text for w in ["sushi", "poke", "nigiri", "raw fish"]):
@@ -357,7 +370,7 @@ def fetch_places_cached(api_key, lat, lng):
                 continue
             seen.add(pid)
             loc = p.get("location", {})
-            name = p.get("displayName", {}).get("text", "Unknown")
+            raw_name = p.get("displayName", {}).get("text", "Unknown")
             ptype = p.get("primaryType", "")
             types = p.get("types", [])
             desc = p.get("editorialSummary", {}).get(
@@ -372,14 +385,15 @@ def fetch_places_cached(api_key, lat, lng):
             restaurants.append(
                 {
                     "place_id": pid,
-                    "name": name,
+                    "name": raw_name,
+                    "brand_name": normalize_brand_name(raw_name),
                     "lat": loc.get("latitude"),
                     "lng": loc.get("longitude"),
                     "rating": p.get("rating", 0.0),
                     "reviews": p.get("userRatingCount", 0),
                     "price": parse_price(p.get("priceLevel")),
-                    "cuisine": extract_cuisine(name, ptype, types),
-                    "meal_type": extract_meal_type(name, desc, types),
+                    "cuisine": extract_cuisine(raw_name, ptype, types),
+                    "meal_type": extract_meal_type(raw_name, desc, types),
                     "desc": desc,
                     "dine_in": p.get("dineIn", True),
                     "address": p.get("formattedAddress", ""),
@@ -450,6 +464,30 @@ def render_header_nav():
             st.rerun()
 
 
+def consolidate_chains(restaurant_list):
+    """Consolidates multiple branches of the same brand into one primary entry
+
+    while attaching all other branches for the winner screen.
+    """
+    groups = {}
+    for r in restaurant_list:
+        b = r["brand_name"].lower()
+        if b not in groups:
+            groups[b] = []
+        groups[b].append(r)
+
+    consolidated = []
+    for b, locs in groups.items():
+        # Sort locations of this chain by shortest drive time
+        locs.sort(key=lambda x: x["drive_time"])
+        primary = locs[0].copy()
+        # Attach other locations if there are more than 1
+        primary["alt_locations"] = locs[1:]
+        consolidated.append(primary)
+
+    return consolidated
+
+
 def start_duel_from_pool():
     if not st.session_state.user_coords:
         st.session_state.user_coords = (39.6284, -84.1594)
@@ -469,7 +507,7 @@ def start_duel_from_pool():
     if st.session_state.open_now_only:
         filtered = [p for p in filtered if p.get("open_now", True)]
 
-    # 1. STRICT ENFORCEMENT OF GREEN & RED
+    # 1. Enforce Green & Red Cuisines
     green_cuisines = [
         c
         for c, state in st.session_state.cuisine_states.items()
@@ -503,15 +541,18 @@ def start_duel_from_pool():
             )
         ]
 
-    filtered.sort(
+    # Consolidate multiple locations of the same brand
+    unique_brands = consolidate_chains(filtered)
+
+    unique_brands.sort(
         key=lambda x: (-x["rating"], x["drive_time"], -x["reviews"])
     )
 
-    if len(filtered) < 2:
+    if len(unique_brands) < 2:
         return False
     else:
-        st.session_state.pool = filtered
-        t_pool = filtered[:6]
+        st.session_state.pool = unique_brands
+        t_pool = unique_brands[:6]
         random.shuffle(t_pool)
         st.session_state.duel_champion = t_pool[0]
         st.session_state.duel_challenger = t_pool[1]
@@ -593,30 +634,31 @@ if st.session_state.screen == "setup":
             ]
             if st.session_state.open_now_only:
                 filtered = [p for p in filtered if p.get("open_now", True)]
-            filtered.sort(key=lambda x: (-x["rating"], x["drive_time"]))
-            st.session_state.pool = filtered[:3]
+
+            unique_brands = consolidate_chains(filtered)
+            unique_brands.sort(key=lambda x: (-x["rating"], x["drive_time"]))
+            st.session_state.pool = unique_brands[:3]
             st.session_state.screen = "list"
             st.rerun()
 
 # ==========================================
-# SCREEN 1B: Interactive Equidistant Grid (100% Reliable Colors)
+# SCREEN 1B: Interactive Equidistant Grid (Balanced Spacing)
 # ==========================================
 elif st.session_state.screen == "cuisine_grid":
     render_header_nav()
 
     st.markdown(
-        "<div style='text-align: center; margin-top: 4px; margin-bottom: 16px;'><h3>🍽️ What's the Mood?</h3><p style='color: #6b7280; font-size: 0.88rem; margin-top: -6px;'>Tap <b>1x for Green</b> (Craving), <b>2x for Red</b> (Veto), <b>3x to Clear</b>.</p></div>",
+        "<div style='text-align: center; margin-top: 2px; margin-bottom: 12px;'><h3>🍽️ What's the Mood?</h3><p style='color: #6b7280; font-size: 0.88rem; margin-top: -6px;'>Tap <b>1x for Green</b> (Craving), <b>2x for Red</b> (Veto), <b>3x to Clear</b>.</p></div>",
         unsafe_allow_html=True,
     )
 
-    # Initial data payload for JS component
     cuisines_init = [
         {"name": c, "state": st.session_state.cuisine_states[c]}
         for c in ALL_CUISINES
     ]
     cuisines_json_str = json.dumps(cuisines_init)
 
-    # Standalone HTML/CSS/JS Component: Guaranteed Equidistant Grid & Instant Solid Colors
+    # HTML/JS Grid Component
     grid_component_html = f"""
     <!DOCTYPE html>
     <html>
@@ -633,7 +675,7 @@ elif st.session_state.screen == "cuisine_grid":
         }}
         body {{
             background: transparent;
-            padding: 2px;
+            padding: 0px 2px;
         }}
         .grid {{
             display: grid;
@@ -646,8 +688,8 @@ elif st.session_state.screen == "cuisine_grid":
             align-items: center;
             justify-content: center;
             text-align: center;
-            height: 58px;
-            border-radius: 16px;
+            height: 56px;
+            border-radius: 15px;
             font-weight: 700;
             font-size: 13.5px;
             padding: 4px;
@@ -660,7 +702,7 @@ elif st.session_state.screen == "cuisine_grid":
         .tile:active {{
             transform: scale(0.94);
         }}
-        /* Neutral State (Diagram blue) */
+        /* Neutral State */
         .state-0 {{
             background-color: #0284c7;
         }}
@@ -670,7 +712,7 @@ elif st.session_state.screen == "cuisine_grid":
             border-color: #ffffff !important;
             box-shadow: 0 0 12px rgba(16, 185, 129, 0.7) !important;
         }}
-        /* Red State (Veto) - 100% Solid Red Guarantee */
+        /* Red State (Veto) */
         .state-neg1 {{
             background-color: #ef4444 !important;
             border-color: #ffffff !important;
@@ -687,7 +729,6 @@ elif st.session_state.screen == "cuisine_grid":
             function syncWithParent() {{
                 const stateMap = {{}};
                 items.forEach(i => stateMap[i.name] = i.state);
-                // Update parent URL query parameter silently
                 const jsonStr = encodeURIComponent(JSON.stringify(stateMap));
                 window.parent.history.replaceState(null, '', '?grid_data=' + jsonStr);
             }}
@@ -721,15 +762,15 @@ elif st.session_state.screen == "cuisine_grid":
     </html>
     """
 
-    components.html(grid_component_html, height=410)
+    components.html(grid_component_html, height=395)
 
-    # Generous distance below the grid before action buttons
-    st.markdown("<div style='margin-top: 28px;'></div>", unsafe_allow_html=True)
+    # Clean, balanced spacing (12px) separating grid from action buttons
+    st.markdown("<div style='margin-top: 12px;'></div>", unsafe_allow_html=True)
 
     c_start, c_skip = st.columns([1.5, 1])
     with c_start:
         if st.button("⚔️ Duel Selected!", type="primary", use_container_width=True):
-            with st.spinner("Finding matching restaurants..."):
+            with st.spinner("Finding best matching restaurants..."):
                 success = start_duel_from_pool()
                 if not success:
                     st.error(
@@ -746,7 +787,7 @@ elif st.session_state.screen == "cuisine_grid":
                 st.rerun()
 
 # ==========================================
-# SCREEN 2: Restaurant Showdowns
+# SCREEN 2: Restaurant Showdowns (No Duplicates!)
 # ==========================================
 elif st.session_state.screen == "duel":
     render_header_nav()
@@ -765,6 +806,7 @@ elif st.session_state.screen == "duel":
         unsafe_allow_html=True,
     )
 
+    # Contender A
     with st.container():
         st.markdown(
             f"""
@@ -801,6 +843,7 @@ elif st.session_state.screen == "duel":
         unsafe_allow_html=True,
     )
 
+    # Contender B
     with st.container():
         st.markdown(
             f"""
@@ -834,7 +877,7 @@ elif st.session_state.screen == "duel":
                 st.rerun()
 
 # ==========================================
-# SCREEN 3: The Crowned Winner
+# SCREEN 3: The Crowned Winner + Multi-Location Options
 # ==========================================
 elif st.session_state.screen == "winner":
     render_header_nav()
@@ -855,7 +898,7 @@ elif st.session_state.screen == "winner":
         <span class="badge">{winner['meal_type']}</span>
         <h2 style="margin-top: 8px; margin-bottom: 4px; color: #1e3a8a;">{winner['name']}</h2>
         <p style="color: #4b5563; font-size: 0.95rem; margin-bottom: 10px;">
-            🚗 <b>{winner['drive_time']} mins drive</b> • ⭐ <b>{winner['rating']}</b> ({winner['reviews']} reviews) • {winner['price']}
+            🚗 <b>{winner['drive_time']} mins drive (Closest)</b> • ⭐ <b>{winner['rating']}</b> ({winner['reviews']} reviews) • {winner['price']}
         </p>
         <p style="font-size: 0.92rem; color: #374151;">{winner['desc']}</p>
         <p style="font-size: 0.8rem; color: #9ca3af; margin-top: 8px;">📍 {winner['address']}</p>
@@ -887,6 +930,26 @@ elif st.session_state.screen == "winner":
             )
         else:
             st.button("🌐 No Menu", disabled=True, use_container_width=True)
+
+    # MULTI-LOCATION DISPLAY: Shows other branches if they exist!
+    alt_locs = winner.get("alt_locations", [])
+    if alt_locs:
+        with st.expander(
+            f"📍 {len(alt_locs)} Other Nearby {winner['brand_name']} Locations",
+            expanded=False,
+        ):
+            for alt in alt_locs:
+                st.markdown(
+                    f"**{alt['name']}** • 🚗 {alt['drive_time']} mins • ⭐ {alt['rating']}"
+                )
+                st.caption(alt["address"])
+                alt_nav = f"https://www.google.com/maps/dir/?api=1&destination={alt['lat']},{alt['lng']}"
+                st.link_button(
+                    f"🗺️ Navigate to {alt['name']}",
+                    alt_nav,
+                    use_container_width=True,
+                )
+                st.write("")
 
     st.write("")
 
