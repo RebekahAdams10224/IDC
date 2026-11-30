@@ -9,7 +9,10 @@ import streamlit as st
 from streamlit_js_eval import get_geolocation
 
 st.set_page_config(
-    page_title="What's For Dinner?", page_icon="🍽️", layout="centered"
+    page_title="What's For Dinner?",
+    page_icon="🍽️",
+    layout="centered",
+    initial_sidebar_state="collapsed",
 )
 
 # 1. API Key
@@ -20,7 +23,7 @@ if not API_KEY:
     st.error("Please add GOOGLE_MAPS_API_KEY in your Streamlit Secrets.")
     st.stop()
 
-# 2. State Initialization
+# 2. State Management
 if "step" not in st.session_state:
     st.session_state.step = 1
 if "user_coords" not in st.session_state:
@@ -31,6 +34,8 @@ if "vibe" not in st.session_state:
     st.session_state.vibe = "Any Experience"
 if "budget" not in st.session_state:
     st.session_state.budget = ["$", "$$"]
+if "open_now_only" not in st.session_state:
+    st.session_state.open_now_only = True
 if "selected_cuisines" not in st.session_state:
     st.session_state.selected_cuisines = []
 if "selected_meals" not in st.session_state:
@@ -41,7 +46,16 @@ if "results" not in st.session_state:
     st.session_state.results = []
 if "dice_winner" not in st.session_state:
     st.session_state.dice_winner = None
+if "duel_active" not in st.session_state:
+    st.session_state.duel_active = False
+if "duel_queue" not in st.session_state:
+    st.session_state.duel_queue = []
+if "duel_current" not in st.session_state:
+    st.session_state.duel_current = None
+if "duel_challenger" not in st.session_state:
+    st.session_state.duel_challenger = None
 
+# Master Cuisines & Meals
 ALL_CUISINES = [
     "American",
     "Asian",
@@ -95,9 +109,7 @@ BRAND_CUISINE_MAP = {
 
 
 def extract_meal_type(name, desc, types):
-    """Categorizes the specific food/dish craving."""
     text = f"{name} {desc} {' '.join(types or [])}".lower()
-
     if any(
         w in text
         for w in [
@@ -239,13 +251,11 @@ def extract_meal_type(name, desc, types):
         ]
     ):
         return "Pancakes & Breakfast"
-
     return "General Dining"
 
 
 def extract_cuisine(name, primary_type, types):
     name_lower = name.lower()
-
     for pattern, cuisine in BRAND_CUISINE_MAP.items():
         if re.search(pattern, name_lower):
             return cuisine
@@ -266,6 +276,7 @@ def extract_cuisine(name, primary_type, types):
             "turkish",
             "jerusalem",
             "anatolian",
+            "yaffa",
         ]
     ):
         return "Mediterranean"
@@ -303,7 +314,6 @@ def extract_cuisine(name, primary_type, types):
         return "Indian"
     if any(w in name_lower for w in ["asian", "kpot", "noodle", "mongolian"]):
         return "Asian"
-
     if any(
         w in name_lower
         for w in [
@@ -390,6 +400,93 @@ def parse_price(price_level_str):
     return mapping.get(price_level_str, "$$")
 
 
+# 3. Optimized API Call with Caching
+@st.cache_data(ttl=43200, show_spinner=False)  # Cache for 12 hours
+def fetch_places_cached(api_key, lat, lng):
+    url = "https://places.googleapis.com/v1/places:searchText"
+    headers = {
+        "Content-Type": "application/json",
+        "X-Goog-Api-Key": api_key,
+        "X-Goog-FieldMask": (
+            "places.id,places.displayName,places.formattedAddress,places.rating,"
+            "places.userRatingCount,places.primaryType,places.types,places.editorialSummary,"
+            "places.location,places.priceLevel,places.dineIn,places.takeout,places.businessStatus,"
+            "places.nationalPhoneNumber,places.websiteUri,places.currentOpeningHours"
+        ),
+    }
+    queries = [
+        "restaurants",
+        "mediterranean greek gyro",
+        "asian restaurant sushi thai chinese",
+        "health food smoothies bowls",
+        "pizza italian pasta",
+        "mexican tacos burritos",
+        "bbq burgers wings",
+    ]
+    seen = set()
+    restaurants = []
+
+    for q in queries:
+        payload = {
+            "textQuery": f"{q} near Centerville, OH",
+            "locationBias": {
+                "circle": {
+                    "center": {"latitude": lat, "longitude": lng},
+                    "radius": 25000.0,
+                }
+            },
+            "maxResultCount": 20,
+        }
+        resp = requests.post(url, headers=headers, json=payload)
+        if resp.status_code != 200:
+            continue
+        for p in resp.json().get("places", []):
+            pid = p.get("id")
+            if (
+                not pid
+                or pid in seen
+                or p.get("businessStatus")
+                in ["CLOSED_PERMANENTLY", "CLOSED_TEMPORARILY"]
+            ):
+                continue
+            seen.add(pid)
+            loc = p.get("location", {})
+            name = p.get("displayName", {}).get("text", "Unknown")
+            ptype = p.get("primaryType", "")
+            types = p.get("types", [])
+            desc = p.get("editorialSummary", {}).get(
+                "text", "Popular neighborhood spot."
+            )
+
+            # Open now detection
+            open_now = (
+                p.get("currentOpeningHours", {}).get("openNow", True)
+                if p.get("currentOpeningHours")
+                else True
+            )
+
+            restaurants.append(
+                {
+                    "place_id": pid,
+                    "name": name,
+                    "lat": loc.get("latitude"),
+                    "lng": loc.get("longitude"),
+                    "rating": p.get("rating", 0.0),
+                    "reviews": p.get("userRatingCount", 0),
+                    "price": parse_price(p.get("priceLevel")),
+                    "cuisine": extract_cuisine(name, ptype, types),
+                    "meal_type": extract_meal_type(name, desc, types),
+                    "desc": desc,
+                    "dine_in": p.get("dineIn", True),
+                    "address": p.get("formattedAddress", ""),
+                    "phone": p.get("nationalPhoneNumber", ""),
+                    "website": p.get("websiteUri", ""),
+                    "open_now": open_now,
+                }
+            )
+    return restaurants
+
+
 def compute_routes(api_key, origin_coords, destinations):
     url = "https://routes.googleapis.com/distanceMatrix/v2:computeRouteMatrix"
     headers = {
@@ -437,93 +534,63 @@ def compute_routes(api_key, origin_coords, destinations):
     return results
 
 
-def fetch_places(api_key, lat, lng):
-    url = "https://places.googleapis.com/v1/places:searchText"
-    headers = {
-        "Content-Type": "application/json",
-        "X-Goog-Api-Key": api_key,
-        "X-Goog-FieldMask": (
-            "places.id,places.displayName,places.formattedAddress,places.rating,"
-            "places.userRatingCount,places.primaryType,places.types,places.editorialSummary,"
-            "places.location,places.priceLevel,places.dineIn,places.takeout,places.businessStatus"
-        ),
-    }
-    queries = [
-        "restaurants",
-        "mediterranean greek gyro",
-        "asian restaurant sushi thai ramen",
-        "health food smoothies bowls",
-        "pizza italian pasta",
-        "mexican tacos burritos",
-        "bbq burgers wings",
-    ]
-    seen = set()
-    restaurants = []
-
-    for q in queries:
-        payload = {
-            "textQuery": f"{q} near Centerville, OH",
-            "locationBias": {
-                "circle": {
-                    "center": {"latitude": lat, "longitude": lng},
-                    "radius": 25000.0,
-                }
-            },
-            "maxResultCount": 20,
-        }
-        resp = requests.post(url, headers=headers, json=payload)
-        if resp.status_code != 200:
-            continue
-        for p in resp.json().get("places", []):
-            pid = p.get("id")
-            if (
-                not pid
-                or pid in seen
-                or p.get("businessStatus")
-                in ["CLOSED_PERMANENTLY", "CLOSED_TEMPORARILY"]
-            ):
-                continue
-            seen.add(pid)
-            loc = p.get("location", {})
-            name = p.get("displayName", {}).get("text", "Unknown")
-            ptype = p.get("primaryType", "")
-            types = p.get("types", [])
-            desc = p.get("editorialSummary", {}).get(
-                "text", "Popular local spot."
-            )
-
-            restaurants.append(
-                {
-                    "name": name,
-                    "lat": loc.get("latitude"),
-                    "lng": loc.get("longitude"),
-                    "rating": p.get("rating", 0.0),
-                    "reviews": p.get("userRatingCount", 0),
-                    "price": parse_price(p.get("priceLevel")),
-                    "cuisine": extract_cuisine(name, ptype, types),
-                    "meal_type": extract_meal_type(name, desc, types),
-                    "desc": desc,
-                    "dine_in": p.get("dineIn", True),
-                    "address": p.get("formattedAddress", ""),
-                }
-            )
-    return restaurants
+# 4. Optional Master Spreadsheet Integration
+user_ratings = {}
+excel_file = "nearby_restaurants.xlsx"
+if os.path.exists(excel_file):
+    try:
+        master_df = pd.read_excel(excel_file)
+        if "Restaurant Name" in master_df and "My Rating" in master_df:
+            for _, r in master_df.dropna(subset=["My Rating"]).iterrows():
+                user_ratings[r["Restaurant Name"].lower()] = r["My Rating"]
+    except Exception:
+        pass
 
 
-# --- HEADER & PROGRESS ---
+# --- UI HEADER & PROGRESS ---
 st.title("🍽️ What's For Dinner?")
-progress_values = {1: 0.25, 2: 0.50, 3: 0.75, 4: 1.0}
-st.progress(progress_values[st.session_state.step])
+progress_map = {1: 0.25, 2: 0.50, 3: 0.75, 4: 1.0}
+st.progress(progress_map[st.session_state.step])
 
 # ==========================================
-# STEP 1: Location & Drive Tolerance
+# STEP 1: Location, Drive Time & Panic Button
 # ==========================================
 if st.session_state.step == 1:
     st.subheader("Step 1: Where & How Far?")
-    st.caption("Set your starting location and maximum drive time.")
+    st.caption("Let's set your starting point and driving radius.")
+
+    # PANIC BUTTON
+    if st.button(
+        "🚨 I Don't Care! Just Pick Somewhere Great (≤12 mins)",
+        type="primary",
+        use_container_width=True,
+    ):
+        with st.spinner("Locking in coordinates and finding dinner..."):
+            coords = (39.6284, -84.1594)  # Default Centerville coords
+            st.session_state.user_coords = coords
+            st.session_state.max_drive = 12
+            st.session_state.open_now_only = True
+            pool = fetch_places_cached(API_KEY, *coords)
+            dests = [{"lat": p["lat"], "lng": p["lng"]} for p in pool]
+            times = compute_routes(API_KEY, coords, dests)
+            for i, p in enumerate(pool):
+                p["drive_time"] = times.get(i, 999)
+            filtered = [
+                p
+                for p in pool
+                if p["drive_time"] <= 12 and p.get("open_now", True)
+            ]
+            st.session_state.results = filtered
+            st.session_state.dice_winner = (
+                random.choice(filtered[:3]) if filtered else None
+            )
+            st.session_state.step = 4
+            st.rerun()
+
+    st.divider()
 
     loc_mode = st.radio(
-        "Choose location method:",
+        "Location method:",
         ["📍 Current Device Location", "✏️ Enter Address"],
         horizontal=True,
     )
@@ -537,7 +604,7 @@ if st.session_state.step == 1:
             )
             st.success("GPS locked!")
         else:
-            st.info("Allow browser location access or switch to 'Enter Address'.")
+            st.info("Allow browser location access or type address below.")
     else:
         addr = st.text_input("Your Location", "Centerville, OH")
         if addr:
@@ -552,13 +619,17 @@ if st.session_state.step == 1:
     st.session_state.max_drive = st.slider(
         "🚗 Max Drive Time (Minutes)", 5, 40, st.session_state.max_drive, step=5
     )
+    st.session_state.open_now_only = st.checkbox(
+        "🕒 Only show restaurants that are OPEN NOW",
+        value=st.session_state.open_now_only,
+    )
 
-    if st.button("Next ➡️", type="primary", use_container_width=True):
+    if st.button("Next ➡️", type="secondary", use_container_width=True):
         if st.session_state.user_coords:
             st.session_state.step = 2
             st.rerun()
         else:
-            st.error("Please confirm your location coordinates first.")
+            st.error("Please confirm your location first.")
 
 # ==========================================
 # STEP 2: Vibe & Budget Check
@@ -597,14 +668,11 @@ elif st.session_state.step == 2:
 # STEP 3: Cravings, Meals & Vetoes
 # ==========================================
 elif st.session_state.step == 3:
-    st.subheader("Step 3: What are you craving?")
-    st.caption(
-        "Filter by specific meal archetype, regional cuisine, or veto foods."
-    )
+    st.subheader("Step 3: What sounds good?")
+    st.caption("Target a specific dish or cuisine, or veto foods.")
 
-    # 1. Direct Meal / Dish Craving
     st.session_state.selected_meals = st.multiselect(
-        "Specific Meal Craving (optional):",
+        "Specific Craving (optional):",
         ALL_MEAL_TYPES,
         default=st.session_state.selected_meals,
         placeholder="e.g. Burgers, Tacos, Sushi, Pasta...",
@@ -618,7 +686,7 @@ elif st.session_state.step == 3:
 
     if choice_style == "Cuisine Preferences":
         st.session_state.selected_cuisines = st.multiselect(
-            "Cuisines (Leave empty to allow any):",
+            "Cuisines (Leave empty to allow all):",
             ALL_CUISINES,
             default=st.session_state.selected_cuisines,
         )
@@ -640,8 +708,8 @@ elif st.session_state.step == 3:
         if st.button(
             "🚀 Find My Food!", type="primary", use_container_width=True
         ):
-            with st.spinner("Finding best spots and computing drive times..."):
-                pool = fetch_places(API_KEY, *st.session_state.user_coords)
+            with st.spinner("Calculating drive times and finding food..."):
+                pool = fetch_places_cached(API_KEY, *st.session_state.user_coords)
                 if pool:
                     dests = [{"lat": p["lat"], "lng": p["lng"]} for p in pool]
                     times = compute_routes(
@@ -649,23 +717,26 @@ elif st.session_state.step == 3:
                     )
                     for i, p in enumerate(pool):
                         p["drive_time"] = times.get(i, 999)
+                        p["my_rating"] = user_ratings.get(
+                            p["name"].lower(), None
+                        )
 
-                    # 1. Drive Time
+                    # Filters
                     filtered = [
                         p
                         for p in pool
                         if p["drive_time"] <= st.session_state.max_drive
                     ]
-
-                    # 2. Meal Type Filter
+                    if st.session_state.open_now_only:
+                        filtered = [
+                            p for p in filtered if p.get("open_now", True)
+                        ]
                     if st.session_state.selected_meals:
                         filtered = [
                             p
                             for p in filtered
                             if p["meal_type"] in st.session_state.selected_meals
                         ]
-
-                    # 3. Cuisine / Veto Filter
                     if st.session_state.selected_cuisines:
                         filtered = [
                             p
@@ -680,8 +751,6 @@ elif st.session_state.step == 3:
                             if p["cuisine"]
                             not in st.session_state.veto_cuisines
                         ]
-
-                    # 4. Budget & Vibe
                     if st.session_state.budget:
                         filtered = [
                             p
@@ -701,106 +770,222 @@ elif st.session_state.step == 3:
 
                     st.session_state.results = filtered
                     st.session_state.dice_winner = None
+                    st.session_state.duel_active = False
                     st.session_state.step = 4
                     st.rerun()
                 else:
-                    st.error("No restaurants found in this area.")
+                    st.error("No restaurants found.")
 
 # ==========================================
-# STEP 4: Decision Hub (The Results)
+# STEP 4: Decision Hub & Head-to-Head Duel
 # ==========================================
 elif st.session_state.step == 4:
-    st.subheader("🎯 Your Curated Choices")
-    st.caption("Pick from your top recommendations—no second-guessing!")
-
     results = st.session_state.results
 
     if not results:
-        st.warning(
-            "No restaurants matched all your strict filters! Try loosening the meal type, drive time, or budget."
-        )
-        if st.button("🔄 Try Again"):
+        st.warning("No restaurants matched your filters! Try loosening them.")
+        if st.button("🔄 Start Over"):
             st.session_state.step = 1
             st.rerun()
     else:
-        # Archetype Selection
-        best_rated = max(results, key=lambda x: (x["rating"], x["reviews"]))
-        quickest = min(results, key=lambda x: (x["drive_time"], -x["rating"]))
-        remaining = [
-            p
-            for p in results
-            if p["name"] not in [best_rated["name"], quickest["name"]]
-        ]
-        wildcard = (
-            max(remaining, key=lambda x: x["rating"])
-            if remaining
-            else best_rated
-        )
+        # --- HEAD-TO-HEAD DUEL MODE ---
+        if st.session_state.duel_active:
+            st.subheader("⚔️ Head-to-Head Food Duel")
+            st.caption(
+                "Tap your favorite. Loser gets eliminated until one winner remains!"
+            )
 
-        archetypes = [
-            ("⭐ The Gold Standard (Top Rated)", best_rated),
-            ("⚡ The Quick Fix (Fastest Drive)", quickest),
-            ("💎 The Hidden Gem (Wildcard)", wildcard),
-        ]
+            current = st.session_state.duel_current
+            challenger = st.session_state.duel_challenger
 
-        seen = set()
-        deduped = []
-        for label, item in archetypes:
-            if item["name"] not in seen:
-                deduped.append((label, item))
-                seen.add(item["name"])
+            col_a, col_b = st.columns(2)
 
-        # Display Cards with Meal Type
-        for label, pick in deduped:
-            with st.container(border=True):
-                c1, c2 = st.columns([3, 1])
-                with c1:
-                    st.markdown(f"### {pick['name']}")
+            with col_a:
+                with st.container(border=True):
+                    st.markdown(f"### {current['name']}")
                     st.caption(
-                        f"**{pick['cuisine']}** • 🍽️ **{pick['meal_type']}** • {pick['price']} • {label}"
+                        f"**{current['cuisine']}** • {current['meal_type']}"
                     )
-                    st.write(pick["desc"])
-                with c2:
-                    st.metric("Drive", f"{pick['drive_time']}m")
-                    st.markdown(f"⭐ **{pick['rating']}** ({pick['reviews']})")
+                    st.metric("Drive", f"{current['drive_time']}m")
+                    st.markdown(
+                        f"⭐ **{current['rating']}** ({current['reviews']})"
+                    )
+                    if st.button(
+                        f"👉 Choose {current['name']}",
+                        use_container_width=True,
+                        type="primary",
+                    ):
+                        if st.session_state.duel_queue:
+                            st.session_state.duel_challenger = (
+                                st.session_state.duel_queue.pop(0)
+                            )
+                            st.rerun()
+                        else:
+                            st.session_state.dice_winner = current
+                            st.session_state.duel_active = False
+                            st.rerun()
 
-                nav_url = f"https://www.google.com/maps/dir/?api=1&destination={pick['lat']},{pick['lng']}"
-                st.link_button(
-                    f"🗺️ Drive to {pick['name']}",
-                    nav_url,
-                    use_container_width=True,
-                )
+            with col_b:
+                with st.container(border=True):
+                    st.markdown(f"### {challenger['name']}")
+                    st.caption(
+                        f"**{challenger['cuisine']}** • {challenger['meal_type']}"
+                    )
+                    st.metric("Drive", f"{challenger['drive_time']}m")
+                    st.markdown(
+                        f"⭐ **{challenger['rating']}** ({challenger['reviews']})"
+                    )
+                    if st.button(
+                        f"👉 Choose {challenger['name']}",
+                        use_container_width=True,
+                        type="primary",
+                    ):
+                        st.session_state.duel_current = challenger
+                        if st.session_state.duel_queue:
+                            st.session_state.duel_challenger = (
+                                st.session_state.duel_queue.pop(0)
+                            )
+                            st.rerun()
+                        else:
+                            st.session_state.dice_winner = challenger
+                            st.session_state.duel_active = False
+                            st.rerun()
 
-        st.divider()
-
-        # Reliable Roll the Dice
-        col_dice, col_restart = st.columns(2)
-        with col_dice:
-            if st.button(
-                "🎲 Still Arguing? Roll The Dice!", use_container_width=True
-            ):
-                st.session_state.dice_winner = random.choice(
-                    [p[1] for p in deduped]
-                )
-
-        with col_restart:
-            if st.button("🔄 Start Over", use_container_width=True):
-                st.session_state.step = 1
-                st.session_state.results = []
-                st.session_state.dice_winner = None
+            if st.button("Cancel Duel"):
+                st.session_state.duel_active = False
                 st.rerun()
 
-        # Display Dice Winner
-        if st.session_state.dice_winner:
-            st.balloons()
-            winner = st.session_state.dice_winner
-            st.success(
-                f"🎉 The dice has spoken! You are going to **{winner['name']}** ({winner['meal_type']}, {winner['drive_time']}m drive). No backsies!"
+        # --- STANDARD 3-CARD DECISION VIEW ---
+        else:
+            st.subheader("🎯 Your Top 3 Curated Picks")
+            st.caption("No second guessing!")
+
+            best_rated = max(
+                results, key=lambda x: (x["rating"], x["reviews"])
             )
-            nav_url = f"https://www.google.com/maps/dir/?api=1&destination={winner['lat']},{winner['lng']}"
-            st.link_button(
-                f"🚗 Go to {winner['name']} Now",
-                nav_url,
-                use_container_width=True,
-                type="primary",
+            quickest = min(
+                results, key=lambda x: (x["drive_time"], -x["rating"])
             )
+            remaining = [
+                p
+                for p in results
+                if p["name"] not in [best_rated["name"], quickest["name"]]
+            ]
+            wildcard = (
+                max(remaining, key=lambda x: x["rating"])
+                if remaining
+                else best_rated
+            )
+
+            archetypes = [
+                ("⭐ The Gold Standard (Top Rated)", best_rated),
+                ("⚡ The Quick Fix (Fastest Drive)", quickest),
+                ("💎 The Hidden Gem (Wildcard)", wildcard),
+            ]
+
+            seen = set()
+            deduped = []
+            for label, item in archetypes:
+                if item["name"] not in seen:
+                    deduped.append((label, item))
+                    seen.add(item["name"])
+
+            for label, pick in deduped:
+                with st.container(border=True):
+                    c1, c2 = st.columns([3, 1])
+                    with c1:
+                        fav_badge = (
+                            f" | 🏆 My Rating: {pick['my_rating']}★"
+                            if pick.get("my_rating")
+                            else ""
+                        )
+                        st.markdown(f"### {pick['name']}{fav_badge}")
+                        st.caption(
+                            f"**{pick['cuisine']}** • 🍽️ **{pick['meal_type']}** • {pick['price']} • {label}"
+                        )
+                        st.write(pick["desc"])
+                    with c2:
+                        st.metric("Drive", f"{pick['drive_time']}m")
+                        st.markdown(
+                            f"⭐ **{pick['rating']}** ({pick['reviews']})"
+                        )
+
+                    # Action Buttons Row
+                    col_nav, col_call, col_web = st.columns(3)
+                    with col_nav:
+                        nav_url = f"https://www.google.com/maps/dir/?api=1&destination={pick['lat']},{pick['lng']}"
+                        st.link_button(
+                            "🗺️ Navigate", nav_url, use_container_width=True
+                        )
+                    with col_call:
+                        if pick.get("phone"):
+                            st.link_button(
+                                "📞 Call",
+                                f"tel:{pick['phone']}",
+                                use_container_width=True,
+                            )
+                        else:
+                            st.button(
+                                "📞 No Phone",
+                                disabled=True,
+                                use_container_width=True,
+                            )
+                    with col_web:
+                        if pick.get("website"):
+                            st.link_button(
+                                "🌐 Menu",
+                                pick["website"],
+                                use_container_width=True,
+                            )
+                        else:
+                            st.button(
+                                "🌐 No Menu",
+                                disabled=True,
+                                use_container_width=True,
+                            )
+
+            st.divider()
+
+            # Game Controls
+            c_duel, c_dice, c_reset = st.columns(3)
+            with c_duel:
+                if (
+                    st.button("⚔️ 2-Player Duel", use_container_width=True)
+                    and len(results) >= 2
+                ):
+                    shuffled = results.copy()
+                    random.shuffle(shuffled)
+                    st.session_state.duel_current = shuffled[0]
+                    st.session_state.duel_challenger = shuffled[1]
+                    st.session_state.duel_queue = shuffled[2:6]
+                    st.session_state.duel_active = True
+                    st.rerun()
+
+            with c_dice:
+                if st.button("🎲 Roll The Dice", use_container_width=True):
+                    st.session_state.dice_winner = random.choice(
+                        [p[1] for p in deduped]
+                    )
+
+            with c_reset:
+                if st.button("🔄 Start Over", use_container_width=True):
+                    st.session_state.step = 1
+                    st.session_state.results = []
+                    st.session_state.dice_winner = None
+                    st.session_state.duel_active = False
+                    st.rerun()
+
+            # Winner Announcement
+            if st.session_state.dice_winner:
+                st.balloons()
+                w = st.session_state.dice_winner
+                st.success(
+                    f"🎉 **Decision Locked!** You are going to **{w['name']}** ({w['cuisine']}, {w['drive_time']}m drive). No backsies!"
+                )
+                nav_url = f"https://www.google.com/maps/dir/?api=1&destination={w['lat']},{w['lng']}"
+                st.link_button(
+                    f"🚗 Navigate to {w['name']} Now",
+                    nav_url,
+                    use_container_width=True,
+                    type="primary",
+                )
