@@ -42,6 +42,15 @@ st.markdown(
         transform: scale(0.97);
     }
     
+    /* Kill any rogue borders or divider lines between inputs */
+    div[data-testid="stRadio"], 
+    div[data-testid="stRadio"] > div,
+    div[data-testid="stSlider"],
+    hr {
+        border: none !important;
+        box-shadow: none !important;
+    }
+    
     /* Pure SVG House Link (Zero button border, zero background box) */
     .home-icon-link {
         display: inline-block;
@@ -115,6 +124,16 @@ if "max_drive" not in st.session_state:
     st.session_state.max_drive = 15
 if "open_now_only" not in st.session_state:
     st.session_state.open_now_only = True
+if "selected_meals" not in st.session_state:
+    st.session_state.selected_meals = []
+if "selected_cuisines" not in st.session_state:
+    st.session_state.selected_cuisines = []
+if "veto_cuisines" not in st.session_state:
+    st.session_state.veto_cuisines = []
+if "budget" not in st.session_state:
+    st.session_state.budget = ["$", "$$"]
+if "vibe" not in st.session_state:
+    st.session_state.vibe = "Any"
 if "pool" not in st.session_state:
     st.session_state.pool = []
 if "rejected_ids" not in st.session_state:
@@ -527,7 +546,7 @@ def compute_routes(api_key, origin_coords, destinations):
 
 
 def render_pure_home_icon():
-    """Renders the exact vector house silhouette from your image as a clean standalone icon with zero block/box."""
+    """Renders the standalone home vector silhouette [img_1] with zero box/border."""
     st.markdown(
         """
     <a href="?nav=home" target="_self" class="home-icon-link" title="Return Home">
@@ -550,6 +569,7 @@ def setup_restaurant_duel(genre_filter=None):
     for i, p in enumerate(pool):
         p["drive_time"] = times.get(i, 999)
 
+    # Base drive time and rejection filter
     filtered = [
         p
         for p in pool
@@ -559,6 +579,37 @@ def setup_restaurant_duel(genre_filter=None):
     if st.session_state.open_now_only:
         filtered = [p for p in filtered if p.get("open_now", True)]
 
+    # Preferences Tray Filters
+    if st.session_state.selected_meals:
+        filtered = [
+            p
+            for p in filtered
+            if p["meal_type"] in st.session_state.selected_meals
+        ]
+    if st.session_state.selected_cuisines:
+        filtered = [
+            p
+            for p in filtered
+            if p["cuisine"] in st.session_state.selected_cuisines
+        ]
+    if st.session_state.veto_cuisines:
+        filtered = [
+            p
+            for p in filtered
+            if p["cuisine"] not in st.session_state.veto_cuisines
+        ]
+    if st.session_state.budget:
+        filtered = [p for p in filtered if p["price"] in st.session_state.budget]
+    if st.session_state.vibe == "Sit-down / Dine-in":
+        filtered = [p for p in filtered if p["dine_in"]]
+    elif st.session_state.vibe == "Quick / Fast Casual":
+        filtered = [
+            p
+            for p in filtered
+            if not p["dine_in"] or p["price"] == "$" or "Fast" in p["name"]
+        ]
+
+    # Genre Showdown Winner Filter (if applicable)
     if genre_filter:
         key = genre_filter["key"]
         filtered = [
@@ -598,6 +649,7 @@ if st.session_state.screen == "setup":
         unsafe_allow_html=True,
     )
 
+    # 1. Seamless Location Picker (No divider, no status noise)
     loc_choice = st.radio(
         "Location",
         ["📍 Current Device Location", "✏️ Type Address"],
@@ -624,6 +676,7 @@ if st.session_state.screen == "setup":
                     g[0]["geometry"]["location"]["lng"],
                 )
 
+    # 2. Maximum Drive Tolerance Slider (Seamlessly stacked)
     st.session_state.max_drive = st.select_slider(
         "🚗 Maximum Drive Tolerance",
         options=[5, 10, 15, 20, 25, 30],
@@ -631,12 +684,55 @@ if st.session_state.screen == "setup":
         format_func=lambda x: f"{x} mins",
     )
 
+    # 3. Preferences Filter Tray
+    with st.expander("🎯 Filter Preferences (Optional)", expanded=False):
+        st.session_state.selected_meals = st.multiselect(
+            "Craving a specific meal?",
+            ALL_MEAL_TYPES,
+            default=st.session_state.selected_meals,
+            placeholder="e.g. Burgers, Tacos, Sushi...",
+        )
+
+        tab_c1, tab_c2 = st.tabs(["Cuisine Cravings", "VETO Cuisines"])
+        with tab_c1:
+            st.session_state.selected_cuisines = st.multiselect(
+                "Cuisines you want:",
+                ALL_CUISINES,
+                default=st.session_state.selected_cuisines,
+                placeholder="Leave empty for all cuisines",
+            )
+        with tab_c2:
+            st.session_state.veto_cuisines = st.multiselect(
+                "Cuisines to exclude:",
+                ALL_CUISINES,
+                default=st.session_state.veto_cuisines,
+                placeholder="Select cuisines to eliminate",
+            )
+
+        c_vibe, c_price = st.columns(2)
+        with c_vibe:
+            st.session_state.vibe = st.selectbox(
+                "Vibe:",
+                ["Any", "Sit-down / Dine-in", "Quick / Fast Casual"],
+                index=["Any", "Sit-down / Dine-in", "Quick / Fast Casual"].index(
+                    st.session_state.vibe
+                ),
+            )
+        with c_price:
+            st.session_state.budget = st.multiselect(
+                "Price:",
+                ["$", "$$", "$$$", "$$$$"],
+                default=st.session_state.budget,
+            )
+
+    # 4. Open Now Toggle (Directly below preferences)
     st.session_state.open_now_only = st.toggle(
         "🕒 Open Right Now Only", value=st.session_state.open_now_only
     )
 
     st.write("")
 
+    # 5. Launcher Buttons
     if st.button("⚔️ Start Food Duel!", type="primary", use_container_width=True):
         shuffled_genres = GENRE_ARCHETYPES.copy()
         random.shuffle(shuffled_genres)
@@ -656,13 +752,38 @@ if st.session_state.screen == "setup":
             times = compute_routes(API_KEY, st.session_state.user_coords, dests)
             for i, p in enumerate(pool):
                 p["drive_time"] = times.get(i, 999)
+
             filtered = [
                 p
                 for p in pool
                 if p["drive_time"] <= st.session_state.max_drive
+                and p["place_id"] not in st.session_state.rejected_ids
             ]
             if st.session_state.open_now_only:
                 filtered = [p for p in filtered if p.get("open_now", True)]
+            if st.session_state.selected_meals:
+                filtered = [
+                    p
+                    for p in filtered
+                    if p["meal_type"] in st.session_state.selected_meals
+                ]
+            if st.session_state.selected_cuisines:
+                filtered = [
+                    p
+                    for p in filtered
+                    if p["cuisine"] in st.session_state.selected_cuisines
+                ]
+            if st.session_state.veto_cuisines:
+                filtered = [
+                    p
+                    for p in filtered
+                    if p["cuisine"] not in st.session_state.veto_cuisines
+                ]
+            if st.session_state.budget:
+                filtered = [
+                    p for p in filtered if p["price"] in st.session_state.budget
+                ]
+
             filtered.sort(key=lambda x: (-x["rating"], x["drive_time"]))
             st.session_state.pool = filtered[:3]
             st.session_state.screen = "list"
