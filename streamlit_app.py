@@ -172,7 +172,7 @@ ALL_MEAL_TYPES = [
 if "screen" not in st.session_state:
     st.session_state.screen = "setup"
 if "user_coords" not in st.session_state:
-    st.session_state.user_coords = None
+    st.session_state.user_coords = (39.6284, -84.1594)
 if "detected_address" not in st.session_state:
     st.session_state.detected_address = "Centerville, OH"
 if "max_drive" not in st.session_state:
@@ -192,12 +192,12 @@ if "pool" not in st.session_state:
 if "rejected_ids" not in st.session_state:
     st.session_state.rejected_ids = set()
 
-# Process GPS coordinates once received
+# Update live GPS location if detected
 if raw_coords:
     lat = raw_coords["coords"]["latitude"]
     lng = raw_coords["coords"]["longitude"]
-    st.session_state.user_coords = (lat, lng)
-    if st.session_state.detected_address == "Centerville, OH":
+    if abs(st.session_state.user_coords[0] - lat) > 0.005 or abs(st.session_state.user_coords[1] - lng) > 0.005:
+        st.session_state.user_coords = (lat, lng)
         try:
             gmaps = googlemaps.Client(key=API_KEY)
             res = gmaps.reverse_geocode((lat, lng))
@@ -261,9 +261,7 @@ def extract_meal_type(name, desc, types):
     text = f"{name} {desc} {' '.join(types or [])}".lower()
     if any(w in text for w in ["sushi", "poke", "nigiri", "raw fish"]):
         return "Sushi & Poke"
-    if any(
-        w in text for w in ["ramen", "noodle", "pho ", "pad thai", "lo mein"]
-    ):
+    if any(w in text for w in ["ramen", "noodle", "pho ", "pad thai", "lo mein"]):
         return "Noodles & Ramen"
     if any(w in text for w in ["pizza", "calzone", "pizzeria"]):
         return "Pizza & Calzones"
@@ -296,35 +294,9 @@ def extract_cuisine(name, primary_type, types):
         if re.search(pattern, name_lower):
             return cuisine
 
-    if any(
-        w in name_lower
-        for w in [
-            "gyro",
-            "gyros",
-            "shawarma",
-            "mediterranean",
-            "pita",
-            "falafel",
-            "kebab",
-            "greek",
-            "turkish",
-            "jerusalem",
-            "anatolian",
-        ]
-    ):
+    if any(w in name_lower for w in ["gyro", "gyros", "shawarma", "mediterranean", "pita", "falafel", "kebab", "greek", "turkish", "jerusalem", "anatolian"]):
         return "Mediterranean"
-    if any(
-        w in name_lower
-        for w in [
-            "blend",
-            "smoothie",
-            "juice",
-            "salad bowl",
-            "clean eatz",
-            "currito",
-            "playa bowls",
-        ]
-    ):
+    if any(w in name_lower for w in ["blend", "smoothie", "juice", "salad bowl", "clean eatz", "currito", "playa bowls"]):
         return "Health Bowls"
     if any(w in name_lower for w in ["thai", "pad thai"]):
         return "Thai"
@@ -332,49 +304,19 @@ def extract_cuisine(name, primary_type, types):
         return "Japanese"
     if any(w in name_lower for w in ["chinese", "szechuan", "mandarin", "wok"]):
         return "Chinese"
-    if any(
-        w in name_lower
-        for w in [
-            "indian",
-            "curry",
-            "tikka",
-            "tandoori",
-            "masala",
-            "pasha",
-            "amar",
-        ]
-    ):
+    if any(w in name_lower for w in ["indian", "curry", "tikka", "tandoori", "masala", "pasha", "amar"]):
         return "Indian"
     if any(w in name_lower for w in ["asian", "kpot", "noodle"]):
         return "Asian"
-    if any(
-        w in name_lower
-        for w in [
-            "taco",
-            "cantina",
-            "mexican",
-            "burrito",
-            "taqueria",
-            "agave & rye",
-        ]
-    ):
+    if any(w in name_lower for w in ["taco", "cantina", "mexican", "burrito", "taqueria", "agave & rye"]):
         return "Mexican"
-    if any(
-        w in name_lower
-        for w in ["pizza", "pizzeria", "marion's", "cassano's", "donatos"]
-    ):
+    if any(w in name_lower for w in ["pizza", "pizzeria", "marion's", "cassano's", "donatos"]):
         return "Pizza"
     if any(w in name_lower for w in ["italian", "trattoria", "pasta"]):
         return "Italian"
-    if any(
-        w in name_lower
-        for w in ["subway", "jersey mike", "jimmy john", "arby", "deli", "panera"]
-    ):
+    if any(w in name_lower for w in ["subway", "jersey mike", "jimmy john", "arby", "deli", "panera"]):
         return "Sandwiches"
-    if any(
-        w in name_lower
-        for w in ["bbq", "barbeque", "smokehouse", "city barbecue"]
-    ):
+    if any(w in name_lower for w in ["bbq", "barbeque", "smokehouse", "city barbecue"]):
         return "Barbecue"
     if any(w in name_lower for w in ["pancake", "waffle", "brunch", "breakfast"]):
         return "Breakfast"
@@ -398,7 +340,7 @@ def parse_price(price_level_str):
     return mapping.get(price_level_str, "$$")
 
 
-@st.cache_data(ttl=43200, show_spinner=False)
+@st.cache_data(ttl=1800, show_spinner=False)
 def fetch_places_cached(api_key, lat, lng):
     url = "https://places.googleapis.com/v1/places:searchText"
     headers = {
@@ -430,7 +372,7 @@ def fetch_places_cached(api_key, lat, lng):
 
     for q in queries:
         payload = {
-            "textQuery": f"{q} near Centerville, OH",
+            "textQuery": q,
             "locationBias": {
                 "circle": {
                     "center": {"latitude": lat, "longitude": lng},
@@ -544,7 +486,6 @@ def render_minimalist_home_icon():
         <div class="outline-home-btn">
             <button onclick="document.querySelector('button[key=hidden_nav_home_btn]').click();" title="Return to Home">
                 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="26" height="26">
-                    <!-- Clean outline stroke house matching img_1 -->
                     <path d="M3 9.5L12 3l9 6.5V20a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V9.5z" stroke-linecap="round" stroke-linejoin="round"/>
                     <path d="M9 21V12h6v9" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
@@ -581,12 +522,10 @@ def consolidate_chains(restaurant_list):
 
 
 def get_filtered_pool():
-    if not st.session_state.user_coords:
-        st.session_state.user_coords = (39.6284, -84.1594)
-
-    pool = fetch_places_cached(API_KEY, *st.session_state.user_coords)
+    lat, lng = st.session_state.user_coords
+    pool = fetch_places_cached(API_KEY, round(lat, 3), round(lng, 3))
     dests = [{"lat": p["lat"], "lng": p["lng"]} for p in pool]
-    times = compute_routes(API_KEY, st.session_state.user_coords, dests)
+    times = compute_routes(API_KEY, (lat, lng), dests)
     for i, p in enumerate(pool):
         p["drive_time"] = times.get(i, 999)
 
@@ -698,21 +637,18 @@ if st.session_state.screen == "setup":
         label_visibility="collapsed",
     )
 
-    # EXACT SAME DOM ELEMENT: Pixel-for-pixel identical height and alignment
-    default_text = st.session_state.detected_address
+    # Clean, single input with direct change detection
     entered_address = st.text_input(
         "Address",
-        value=default_text,
+        value=st.session_state.detected_address,
         key="location_input_box",
         label_visibility="collapsed",
     )
 
-    if loc_choice == "📍 Current Device Location":
-        # Keep state synced with location input
-        if entered_address != st.session_state.detected_address:
-            st.session_state.detected_address = entered_address
-    else:
-        if entered_address:
+    # Immediately Geocode if typed or modified
+    if entered_address != st.session_state.detected_address:
+        st.session_state.detected_address = entered_address
+        try:
             gmaps = googlemaps.Client(key=API_KEY)
             g = gmaps.geocode(entered_address)
             if g:
@@ -720,7 +656,8 @@ if st.session_state.screen == "setup":
                     g[0]["geometry"]["location"]["lat"],
                     g[0]["geometry"]["location"]["lng"],
                 )
-                st.session_state.detected_address = entered_address
+        except Exception:
+            pass
 
     st.write("")
     st.session_state.max_drive = st.select_slider(
@@ -1011,7 +948,7 @@ elif st.session_state.screen == "duel":
                 st.rerun()
 
 # ==========================================
-# SCREEN 3: The Crowned Winner
+# SCREEN 3: The Crowned Winner + Multi-Location Options
 # ==========================================
 elif st.session_state.screen == "winner":
     render_minimalist_home_icon()
@@ -1049,6 +986,25 @@ elif st.session_state.screen == "winner":
         use_container_width=True,
     )
 
+    # Multi-Location Options Accordion (If more than one branch exists)
+    if winner.get("alt_locations"):
+        with st.expander(
+            f"📍 Other Nearby Locations of {winner['brand_name']} ({len(winner['alt_locations'])})",
+            expanded=False,
+        ):
+            for alt in winner["alt_locations"]:
+                alt_nav = f"https://www.google.com/maps/dir/?api=1&destination={alt['lat']},{alt['lng']}"
+                st.markdown(
+                    f"**{alt['name']}** • 🚗 {alt['drive_time']} mins • ⭐ {alt['rating']}<br><span style='font-size: 0.8rem; color: #6b7280;'>{alt['address']}</span>",
+                    unsafe_allow_html=True,
+                )
+                st.link_button(
+                    f"Drive here ({alt['drive_time']}m)",
+                    alt_nav,
+                    use_container_width=True,
+                )
+                st.write("")
+
     col_w1, col_w2 = st.columns(2)
     with col_w1:
         if winner.get("phone"):
@@ -1064,28 +1020,6 @@ elif st.session_state.screen == "winner":
             )
         else:
             st.button("🌐 No Menu", disabled=True, use_container_width=True)
-
-    # Alternate Locations Accordion (if multiple locations exist)
-    if winner.get("alt_locations"):
-        with st.expander(
-            f"📍 {len(winner['alt_locations'])} Other Nearby Locations"
-        ):
-            for alt in winner["alt_locations"]:
-                st.markdown(
-                    f"""
-                <div style="padding: 8px 0; border-bottom: 1px solid #e2e8f0;">
-                    <b>{alt['name']}</b> • 🚗 {alt['drive_time']} mins away<br>
-                    <span style="font-size: 0.82rem; color: #6b7280;">{alt['address']}</span>
-                </div>
-                """,
-                    unsafe_allow_html=True,
-                )
-                alt_nav = f"https://www.google.com/maps/dir/?api=1&destination={alt['lat']},{alt['lng']}"
-                st.link_button(
-                    f"Navigate here ({alt['drive_time']}m)",
-                    alt_nav,
-                    use_container_width=True,
-                )
 
     st.write("")
 
@@ -1115,22 +1049,27 @@ elif st.session_state.screen == "winner":
             st.rerun()
 
 # ==========================================
-# SCREEN 4: Browse All Matching Restaurants
+# SCREEN 4: Full Browse List (All Restaurants, Zero Caps)
 # ==========================================
 elif st.session_state.screen == "list":
     render_minimalist_home_icon()
 
+    pool_list = st.session_state.pool
     st.markdown(
-        f"<h3>🍽️ Matching Restaurants ({len(st.session_state.pool)})</h3>",
+        f"<h3>🍽️ Available Restaurants ({len(pool_list)})</h3>",
         unsafe_allow_html=True,
     )
+    st.caption("All contenders meeting your distance, price, and cuisine criteria.")
 
-    if not st.session_state.pool:
-        st.info(
-            "No open restaurants matched your current filters. Try increasing your drive tolerance or clearing restrictions."
+    if not pool_list:
+        st.warning(
+            "No restaurants found matching your exact filters within your drive time. Try expanding your drive radius!"
         )
+        if st.button("⬅️ Adjust Filters", use_container_width=True):
+            st.session_state.screen = "setup"
+            st.rerun()
     else:
-        for pick in st.session_state.pool:
+        for pick in pool_list:
             with st.container():
                 st.markdown(
                     f"""
@@ -1139,32 +1078,17 @@ elif st.session_state.screen == "list":
                     <span class="badge">{pick['meal_type']}</span>
                     <span class="badge">{pick['price']}</span>
                     <h3 style="margin-top: 6px; margin-bottom: 2px;">{pick['name']}</h3>
-                    <p style="color: #6b7280; font-size: 0.85rem; margin-bottom: 8px;">🚗 <b>{pick['drive_time']} mins away</b> • ⭐ {pick['rating']} ({pick['reviews']} reviews)</p>
-                    <p style="font-size: 0.88rem; color: #4b5563; margin-bottom: 6px;">{pick['desc']}</p>
-                    <p style="font-size: 0.8rem; color: #9ca3af; margin-bottom: 0;">📍 {pick['address']}</p>
+                    <p style="color: #6b7280; font-size: 0.85rem; margin-bottom: 6px;">🚗 {pick['drive_time']} mins away • ⭐ {pick['rating']} ({pick['reviews']})</p>
+                    <p style="font-size: 0.9rem; color: #374151; margin-bottom: 6px;">{pick['desc']}</p>
+                    <p style="font-size: 0.78rem; color: #9ca3af; margin-bottom: 8px;">📍 {pick['address']}</p>
                 </div>
                 """,
                     unsafe_allow_html=True,
                 )
-                col_l1, col_l2 = st.columns(2)
-                with col_l1:
-                    nav_u = f"https://www.google.com/maps/dir/?api=1&destination={pick['lat']},{pick['lng']}"
-                    st.link_button(
-                        "🚗 Directions", nav_u, use_container_width=True
-                    )
-                with col_l2:
-                    if pick.get("website"):
-                        st.link_button(
-                            "🌐 Menu", pick["website"], use_container_width=True
-                        )
-                    elif pick.get("phone"):
-                        st.link_button(
-                            "📞 Call",
-                            f"tel:{pick['phone']}",
-                            use_container_width=True,
-                        )
-                    else:
-                        st.button(
-                            "No Links", disabled=True, use_container_width=True
-                        )
+                nav_url = f"https://www.google.com/maps/dir/?api=1&destination={pick['lat']},{pick['lng']}"
+                st.link_button(
+                    f"🚗 Navigate to {pick['name']}",
+                    nav_url,
+                    use_container_width=True,
+                )
                 st.write("")
