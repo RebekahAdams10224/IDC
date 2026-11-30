@@ -42,7 +42,7 @@ st.markdown(
         transform: scale(0.97);
     }
     
-    /* Kill any rogue borders or divider lines between inputs */
+    /* Remove unwanted lines / borders between inputs */
     div[data-testid="stRadio"], 
     div[data-testid="stRadio"] > div,
     div[data-testid="stSlider"],
@@ -66,6 +66,35 @@ st.markdown(
     .home-icon-link:hover svg, .home-icon-link:active svg {
         fill: #4b5563;
         transform: scale(1.08);
+    }
+
+    /* 3-State Cuisine Tiles */
+    .cuisine-grid-btn button {
+        height: 3.1rem !important;
+        font-size: 0.88rem !important;
+        font-weight: 600 !important;
+        border-radius: 12px !important;
+        padding: 4px 6px !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+    }
+    .btn-neutral button {
+        background-color: #f3f4f6 !important;
+        color: #374151 !important;
+        border: 1px solid #e5e7eb !important;
+    }
+    .btn-green button {
+        background-color: #10b981 !important;
+        color: #ffffff !important;
+        border: 1px solid #059669 !important;
+        box-shadow: 0 3px 10px rgba(16, 185, 129, 0.3) !important;
+    }
+    .btn-red button {
+        background-color: #ef4444 !important;
+        color: #ffffff !important;
+        border: 1px solid #dc2626 !important;
+        box-shadow: 0 3px 10px rgba(239, 68, 68, 0.3) !important;
     }
 
     .food-card {
@@ -108,7 +137,6 @@ query_params = st.query_params
 if query_params.get("nav") == "home":
     st.query_params.clear()
     st.session_state.screen = "setup"
-    st.session_state.genre_winner = None
     st.session_state.duel_champion = None
     st.session_state.duel_challenger = None
     st.session_state.duel_queue = []
@@ -117,7 +145,7 @@ if query_params.get("nav") == "home":
 
 # 3. State Management
 if "screen" not in st.session_state:
-    st.session_state.screen = "setup"
+    st.session_state.screen = "setup"  # "setup", "cuisine_grid", "duel", "winner", "list"
 if "user_coords" not in st.session_state:
     st.session_state.user_coords = None
 if "max_drive" not in st.session_state:
@@ -126,10 +154,6 @@ if "open_now_only" not in st.session_state:
     st.session_state.open_now_only = True
 if "selected_meals" not in st.session_state:
     st.session_state.selected_meals = []
-if "selected_cuisines" not in st.session_state:
-    st.session_state.selected_cuisines = []
-if "veto_cuisines" not in st.session_state:
-    st.session_state.veto_cuisines = []
 if "budget" not in st.session_state:
     st.session_state.budget = ["$", "$$"]
 if "vibe" not in st.session_state:
@@ -139,73 +163,7 @@ if "pool" not in st.session_state:
 if "rejected_ids" not in st.session_state:
     st.session_state.rejected_ids = set()
 
-# Genre Duel State
-if "genre_champ" not in st.session_state:
-    st.session_state.genre_champ = None
-if "genre_challenger" not in st.session_state:
-    st.session_state.genre_challenger = None
-if "genre_queue" not in st.session_state:
-    st.session_state.genre_queue = []
-if "genre_round" not in st.session_state:
-    st.session_state.genre_round = 1
-if "genre_winner" not in st.session_state:
-    st.session_state.genre_winner = None
-
-# Restaurant Duel State
-if "duel_champion" not in st.session_state:
-    st.session_state.duel_champion = None
-if "duel_challenger" not in st.session_state:
-    st.session_state.duel_challenger = None
-if "duel_queue" not in st.session_state:
-    st.session_state.duel_queue = []
-if "round_num" not in st.session_state:
-    st.session_state.round_num = 1
-if "total_rounds" not in st.session_state:
-    st.session_state.total_rounds = 4
-
-GENRE_ARCHETYPES = [
-    {
-        "name": "🌮 Tacos & Mexican",
-        "key": "Mexican",
-        "desc": "Tacos, burritos, chips, salsa & margaritas",
-    },
-    {
-        "name": "🍕 Pizza & Italian",
-        "key": "Pizza",
-        "desc": "Crispy pies, pasta, calzones & garlic bread",
-    },
-    {
-        "name": "🍔 Burgers & Pub Fare",
-        "key": "American",
-        "desc": "Juicy smashburgers, fries, beer & sports bar eats",
-    },
-    {
-        "name": "🍜 Asian & Noodles",
-        "key": "Asian",
-        "desc": "Sushi, ramen, pad thai, dumplings & stir-fry",
-    },
-    {
-        "name": "🥙 Gyros & Mediterranean",
-        "key": "Mediterranean",
-        "desc": "Warm pita, shawarma, hummus, falafel & fresh salads",
-    },
-    {
-        "name": "🍗 Wings & Fried Chicken",
-        "key": "Wings",
-        "desc": "Crispy tenders, hot wings, sauces & comfort sides",
-    },
-    {
-        "name": "🥗 Bowls & Healthy Eats",
-        "key": "Health Foods & Bowls",
-        "desc": "Fresh grain bowls, smoothies, wraps & clean fuel",
-    },
-    {
-        "name": "🍖 BBQ & Smoked Meats",
-        "key": "Barbecue",
-        "desc": "Smoked brisket, ribs, pulled pork & cornbread",
-    },
-]
-
+# Tri-State Cuisine Tracker: {cuisine: 0 (neutral), 1 (green like), -1 (red veto)}
 ALL_CUISINES = [
     "American",
     "Asian",
@@ -227,6 +185,21 @@ ALL_CUISINES = [
     "Thai",
     "Vietnamese",
 ]
+
+if "cuisine_states" not in st.session_state:
+    st.session_state.cuisine_states = {c: 0 for c in ALL_CUISINES}
+
+# Restaurant Duel State
+if "duel_champion" not in st.session_state:
+    st.session_state.duel_champion = None
+if "duel_challenger" not in st.session_state:
+    st.session_state.duel_challenger = None
+if "duel_queue" not in st.session_state:
+    st.session_state.duel_queue = []
+if "round_num" not in st.session_state:
+    st.session_state.round_num = 1
+if "total_rounds" not in st.session_state:
+    st.session_state.total_rounds = 4
 
 ALL_MEAL_TYPES = [
     "Burgers",
@@ -546,7 +519,6 @@ def compute_routes(api_key, origin_coords, destinations):
 
 
 def render_pure_home_icon():
-    """Renders the standalone home vector silhouette [img_1] with zero box/border."""
     st.markdown(
         """
     <a href="?nav=home" target="_self" class="home-icon-link" title="Return Home">
@@ -559,7 +531,7 @@ def render_pure_home_icon():
     )
 
 
-def setup_restaurant_duel(genre_filter=None):
+def start_duel_from_pool():
     if not st.session_state.user_coords:
         st.session_state.user_coords = (39.6284, -84.1594)
 
@@ -579,24 +551,29 @@ def setup_restaurant_duel(genre_filter=None):
     if st.session_state.open_now_only:
         filtered = [p for p in filtered if p.get("open_now", True)]
 
-    # Preferences Tray Filters
+    # 1. Apply Green Cuisines (Inclusions) & Red Cuisines (Exclusions)
+    green_cuisines = [
+        c
+        for c, state in st.session_state.cuisine_states.items()
+        if state == 1
+    ]
+    red_cuisines = [
+        c
+        for c, state in st.session_state.cuisine_states.items()
+        if state == -1
+    ]
+
+    if green_cuisines:
+        filtered = [p for p in filtered if p["cuisine"] in green_cuisines]
+    if red_cuisines:
+        filtered = [p for p in filtered if p["cuisine"] not in red_cuisines]
+
+    # 2. Apply Preferences Filter
     if st.session_state.selected_meals:
         filtered = [
             p
             for p in filtered
             if p["meal_type"] in st.session_state.selected_meals
-        ]
-    if st.session_state.selected_cuisines:
-        filtered = [
-            p
-            for p in filtered
-            if p["cuisine"] in st.session_state.selected_cuisines
-        ]
-    if st.session_state.veto_cuisines:
-        filtered = [
-            p
-            for p in filtered
-            if p["cuisine"] not in st.session_state.veto_cuisines
         ]
     if st.session_state.budget:
         filtered = [p for p in filtered if p["price"] in st.session_state.budget]
@@ -607,17 +584,6 @@ def setup_restaurant_duel(genre_filter=None):
             p
             for p in filtered
             if not p["dine_in"] or p["price"] == "$" or "Fast" in p["name"]
-        ]
-
-    # Genre Showdown Winner Filter (if applicable)
-    if genre_filter:
-        key = genre_filter["key"]
-        filtered = [
-            p
-            for p in filtered
-            if p["cuisine"] == key
-            or key.lower() in p["meal_type"].lower()
-            or key.lower() in p["name"].lower()
         ]
 
     filtered.sort(
@@ -649,7 +615,6 @@ if st.session_state.screen == "setup":
         unsafe_allow_html=True,
     )
 
-    # 1. Seamless Location Picker (No divider, no status noise)
     loc_choice = st.radio(
         "Location",
         ["📍 Current Device Location", "✏️ Type Address"],
@@ -676,7 +641,6 @@ if st.session_state.screen == "setup":
                     g[0]["geometry"]["location"]["lng"],
                 )
 
-    # 2. Maximum Drive Tolerance Slider (Seamlessly stacked)
     st.session_state.max_drive = st.select_slider(
         "🚗 Maximum Drive Tolerance",
         options=[5, 10, 15, 20, 25, 30],
@@ -684,7 +648,6 @@ if st.session_state.screen == "setup":
         format_func=lambda x: f"{x} mins",
     )
 
-    # 3. Preferences Filter Tray
     with st.expander("🎯 Filter Preferences (Optional)", expanded=False):
         st.session_state.selected_meals = st.multiselect(
             "Craving a specific meal?",
@@ -692,23 +655,6 @@ if st.session_state.screen == "setup":
             default=st.session_state.selected_meals,
             placeholder="e.g. Burgers, Tacos, Sushi...",
         )
-
-        tab_c1, tab_c2 = st.tabs(["Cuisine Cravings", "VETO Cuisines"])
-        with tab_c1:
-            st.session_state.selected_cuisines = st.multiselect(
-                "Cuisines you want:",
-                ALL_CUISINES,
-                default=st.session_state.selected_cuisines,
-                placeholder="Leave empty for all cuisines",
-            )
-        with tab_c2:
-            st.session_state.veto_cuisines = st.multiselect(
-                "Cuisines to exclude:",
-                ALL_CUISINES,
-                default=st.session_state.veto_cuisines,
-                placeholder="Select cuisines to eliminate",
-            )
-
         c_vibe, c_price = st.columns(2)
         with c_vibe:
             st.session_state.vibe = st.selectbox(
@@ -725,22 +671,14 @@ if st.session_state.screen == "setup":
                 default=st.session_state.budget,
             )
 
-    # 4. Open Now Toggle (Directly below preferences)
     st.session_state.open_now_only = st.toggle(
         "🕒 Open Right Now Only", value=st.session_state.open_now_only
     )
 
     st.write("")
 
-    # 5. Launcher Buttons
     if st.button("⚔️ Start Food Duel!", type="primary", use_container_width=True):
-        shuffled_genres = GENRE_ARCHETYPES.copy()
-        random.shuffle(shuffled_genres)
-        st.session_state.genre_champ = shuffled_genres[0]
-        st.session_state.genre_challenger = shuffled_genres[1]
-        st.session_state.genre_queue = shuffled_genres[2:5]
-        st.session_state.genre_round = 1
-        st.session_state.screen = "genre_duel"
+        st.session_state.screen = "cuisine_grid"
         st.rerun()
 
     if st.button("👀 Skip Duel & Show Top 3", use_container_width=True):
@@ -761,133 +699,80 @@ if st.session_state.screen == "setup":
             ]
             if st.session_state.open_now_only:
                 filtered = [p for p in filtered if p.get("open_now", True)]
-            if st.session_state.selected_meals:
-                filtered = [
-                    p
-                    for p in filtered
-                    if p["meal_type"] in st.session_state.selected_meals
-                ]
-            if st.session_state.selected_cuisines:
-                filtered = [
-                    p
-                    for p in filtered
-                    if p["cuisine"] in st.session_state.selected_cuisines
-                ]
-            if st.session_state.veto_cuisines:
-                filtered = [
-                    p
-                    for p in filtered
-                    if p["cuisine"] not in st.session_state.veto_cuisines
-                ]
-            if st.session_state.budget:
-                filtered = [
-                    p for p in filtered if p["price"] in st.session_state.budget
-                ]
-
             filtered.sort(key=lambda x: (-x["rating"], x["drive_time"]))
             st.session_state.pool = filtered[:3]
             st.session_state.screen = "list"
             st.rerun()
 
 # ==========================================
-# SCREEN 1B: PHASE 1 - The Craving / Genre Duel
+# SCREEN 1B: Interactive Cuisine Grid (3-State: Neutral -> Green -> Red)
 # ==========================================
-elif st.session_state.screen == "genre_duel":
+elif st.session_state.screen == "cuisine_grid":
     render_pure_home_icon()
 
-    g_champ = st.session_state.genre_champ
-    g_challenger = st.session_state.genre_challenger
-
-    st.progress(
-        st.session_state.genre_round / 4.0,
-        text=f"Craving Showdown {st.session_state.genre_round} of 4",
-    )
-
     st.markdown(
-        "<div style='text-align: center; font-size: 1.15rem; font-weight: 700; margin-bottom: 12px;'>What vibe are you in the mood for?</div>",
+        "<div style='text-align: center; margin-bottom: 8px;'><h3>🍽️ What's the Mood?</h3><p style='color: #6b7280; font-size: 0.88rem; margin-top: -6px;'>Tap <b>1x for Green</b> (Want), <b>2x for Red</b> (Veto), <b>3x to Clear</b>.</p></div>",
         unsafe_allow_html=True,
     )
 
-    with st.container():
-        st.markdown(
-            f"""
-        <div class="food-card">
-            <h3 style="margin-top: 0; margin-bottom: 4px;">{g_champ['name']}</h3>
-            <p style="font-size: 0.9rem; color: #4b5563; margin-bottom: 0;">{g_champ['desc']}</p>
-        </div>
-        """,
-            unsafe_allow_html=True,
-        )
-        if st.button(
-            f"👉 Pick {g_champ['name']}",
-            key="btn_g1",
-            type="primary",
-            use_container_width=True,
-        ):
-            if st.session_state.genre_queue:
-                st.session_state.genre_challenger = (
-                    st.session_state.genre_queue.pop(0)
-                )
-                st.session_state.genre_round += 1
-                st.rerun()
-            else:
-                st.session_state.genre_winner = g_champ
-                with st.spinner(
-                    f"Loading top {g_champ['name']} contenders..."
-                ):
-                    success = setup_restaurant_duel(g_champ)
-                    if not success:
-                        setup_restaurant_duel(None)
-                    st.rerun()
+    # 3-column mobile touch grid
+    cols = st.columns(3)
+    for idx, cuisine in enumerate(ALL_CUISINES):
+        col = cols[idx % 3]
+        state = st.session_state.cuisine_states[cuisine]
 
-    st.markdown(
-        "<div style='text-align: center; font-weight: 800; font-size: 1.1rem; color: #9ca3af; margin: 6px 0;'>— VS —</div>",
-        unsafe_allow_html=True,
-    )
+        # Determine styling class & icon
+        if state == 1:
+            css_class = "btn-green"
+            display_label = f"✓ {cuisine}"
+        elif state == -1:
+            css_class = "btn-red"
+            display_label = f"✕ {cuisine}"
+        else:
+            css_class = "btn-neutral"
+            display_label = cuisine
 
-    with st.container():
-        st.markdown(
-            f"""
-        <div class="food-card">
-            <h3 style="margin-top: 0; margin-bottom: 4px;">{g_challenger['name']}</h3>
-            <p style="font-size: 0.9rem; color: #4b5563; margin-bottom: 0;">{g_challenger['desc']}</p>
-        </div>
-        """,
-            unsafe_allow_html=True,
-        )
-        if st.button(
-            f"👉 Pick {g_challenger['name']}",
-            key="btn_g2",
-            type="primary",
-            use_container_width=True,
-        ):
-            st.session_state.genre_champ = g_challenger
-            if st.session_state.genre_queue:
-                st.session_state.genre_challenger = (
-                    st.session_state.genre_queue.pop(0)
-                )
-                st.session_state.genre_round += 1
+        with col:
+            st.markdown(
+                f'<div class="cuisine-grid-btn {css_class}">',
+                unsafe_allow_html=True,
+            )
+            # Cycle through: 0 -> 1 -> -1 -> 0
+            if st.button(display_label, key=f"c_btn_{cuisine}"):
+                if state == 0:
+                    st.session_state.cuisine_states[cuisine] = 1
+                elif state == 1:
+                    st.session_state.cuisine_states[cuisine] = -1
+                else:
+                    st.session_state.cuisine_states[cuisine] = 0
                 st.rerun()
-            else:
-                st.session_state.genre_winner = g_challenger
-                with st.spinner(
-                    f"Loading top {g_challenger['name']} contenders..."
-                ):
-                    success = setup_restaurant_duel(g_challenger)
-                    if not success:
-                        setup_restaurant_duel(None)
-                    st.rerun()
+            st.markdown("</div>", unsafe_allow_html=True)
 
     st.write("")
-    if st.button(
-        "⚡ I'm open to anything (Duel all restaurants)", use_container_width=True
-    ):
-        with st.spinner("Loading contenders..."):
-            setup_restaurant_duel(None)
-            st.rerun()
+
+    # Action Buttons
+    c_start, c_skip = st.columns([1.5, 1])
+    with c_start:
+        if st.button("⚔️ Duel Selected!", type="primary", use_container_width=True):
+            with st.spinner("Finding best contenders..."):
+                success = start_duel_from_pool()
+                if not success:
+                    st.error(
+                        "No open restaurants matched your green/red filters within your drive time! Try tapping fewer restrictions."
+                    )
+                else:
+                    st.rerun()
+
+    with c_skip:
+        if st.button("Skip Grid ➡️", use_container_width=True):
+            # Reset all to neutral and proceed
+            st.session_state.cuisine_states = {c: 0 for c in ALL_CUISINES}
+            with st.spinner("Loading all contenders..."):
+                start_duel_from_pool()
+                st.rerun()
 
 # ==========================================
-# SCREEN 2: PHASE 2 - Restaurant Showdowns
+# SCREEN 2: Restaurant Showdowns
 # ==========================================
 elif st.session_state.screen == "duel":
     render_pure_home_icon()
