@@ -708,11 +708,6 @@ if st.session_state.screen == "setup":
 elif st.session_state.screen == "cuisine_grid":
     render_pure_home_icon()
 
-    st.markdown(
-        "<div style='text-align: center; margin-top: 2px; margin-bottom: 12px;'><h3>🍽️ What's the Mood?</h3><p style='color: #6b7280; font-size: 0.88rem; margin-top: -6px;'>Tap <b>1x for Green</b> (Craving), <b>2x for Red</b> (Veto), <b>3x to Clear</b>.</p></div>",
-        unsafe_allow_html=True,
-    )
-
     # 1. Clean Checkboxes for Service Type (Side by Side)
     col_chk1, col_chk2 = st.columns(2)
     with col_chk1:
@@ -732,6 +727,12 @@ elif st.session_state.screen == "cuisine_grid":
         ALL_MEAL_TYPES,
         default=st.session_state.selected_meals,
         placeholder="e.g. Burgers, Tacos, Sushi, Pasta...",
+    )
+
+    # 3. Grid Instructions: Positioned IMMEDIATELY above the grid
+    st.markdown(
+        "<div style='text-align: center; margin-top: 14px; margin-bottom: 8px;'><p style='color: #6b7280; font-size: 0.88rem;'>Tap <b>1x for Green</b> (Craving), <b>2x for Red</b> (Veto), <b>3x to Clear</b>.</p></div>",
+        unsafe_allow_html=True,
     )
 
     cuisines_init = [
@@ -992,22 +993,20 @@ elif st.session_state.screen == "winner":
         use_container_width=True,
     )
 
-    # Show Alternate Locations if Chain has multiple nearby spots
-    if winner.get("alt_locations"):
-        with st.expander(
-            f"📍 Other Nearby Locations for {winner['brand_name']} ({len(winner['alt_locations'])})",
-            expanded=False,
-        ):
-            for alt in winner["alt_locations"]:
-                c1, c2 = st.columns([3, 1])
-                with c1:
-                    st.markdown(f"**{alt['name']}**")
-                    st.caption(f"{alt['address']} • 🚗 {alt['drive_time']}m")
-                with c2:
-                    alt_nav = f"https://www.google.com/maps/dir/?api=1&destination={alt['lat']},{alt['lng']}"
-                    st.link_button(
-                        "Directions", alt_nav, use_container_width=True
-                    )
+    # Show other branches if this was a multi-location chain
+    alt_locs = winner.get("alt_locations", [])
+    if alt_locs:
+        with st.expander(f"📍 Other Nearby {winner['brand_name']} Locations"):
+            for alt in alt_locs:
+                st.write(
+                    f"**{alt['name']}** • 🚗 {alt['drive_time']} mins ({alt['address']})"
+                )
+                alt_nav = f"https://www.google.com/maps/dir/?api=1&destination={alt['lat']},{alt['lng']}"
+                st.link_button(
+                    f"🗺️ Navigate to this location",
+                    alt_nav,
+                    use_container_width=True,
+                )
 
     col_w1, col_w2 = st.columns(2)
     with col_w1:
