@@ -16,6 +16,7 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
+# Base Mobile CSS
 st.markdown(
     """
 <style>
@@ -30,6 +31,8 @@ st.markdown(
         font-weight: 700;
         letter-spacing: -0.5px;
     }
+    
+    /* Standard Big Action Buttons */
     .stButton>button {
         border-radius: 14px;
         height: 3.2rem;
@@ -42,7 +45,7 @@ st.markdown(
         transform: scale(0.97);
     }
     
-    /* Remove unwanted lines / borders between inputs */
+    /* Clean inputs */
     div[data-testid="stRadio"], 
     div[data-testid="stRadio"] > div,
     div[data-testid="stSlider"],
@@ -51,7 +54,7 @@ st.markdown(
         box-shadow: none !important;
     }
     
-    /* Pure SVG House Link (Zero button border, zero background box) */
+    /* Pure SVG House Link */
     .home-icon-link {
         display: inline-block;
         text-decoration: none;
@@ -66,35 +69,6 @@ st.markdown(
     .home-icon-link:hover svg, .home-icon-link:active svg {
         fill: #4b5563;
         transform: scale(1.08);
-    }
-
-    /* 3-State Cuisine Tiles */
-    .cuisine-grid-btn button {
-        height: 3.1rem !important;
-        font-size: 0.88rem !important;
-        font-weight: 600 !important;
-        border-radius: 12px !important;
-        padding: 4px 6px !important;
-        white-space: nowrap !important;
-        overflow: hidden !important;
-        text-overflow: ellipsis !important;
-    }
-    .btn-neutral button {
-        background-color: #f3f4f6 !important;
-        color: #374151 !important;
-        border: 1px solid #e5e7eb !important;
-    }
-    .btn-green button {
-        background-color: #10b981 !important;
-        color: #ffffff !important;
-        border: 1px solid #059669 !important;
-        box-shadow: 0 3px 10px rgba(16, 185, 129, 0.3) !important;
-    }
-    .btn-red button {
-        background-color: #ef4444 !important;
-        color: #ffffff !important;
-        border: 1px solid #dc2626 !important;
-        box-shadow: 0 3px 10px rgba(239, 68, 68, 0.3) !important;
     }
 
     .food-card {
@@ -163,7 +137,7 @@ if "pool" not in st.session_state:
 if "rejected_ids" not in st.session_state:
     st.session_state.rejected_ids = set()
 
-# Tri-State Cuisine Tracker: {cuisine: 0 (neutral), 1 (green like), -1 (red veto)}
+# Balanced 18 Cuisines for a perfect 3x6 mobile grid
 ALL_CUISINES = [
     "American",
     "Asian",
@@ -172,20 +146,20 @@ ALL_CUISINES = [
     "Brewery",
     "Cafe",
     "Chinese",
-    "Health Foods & Bowls",
+    "Health Bowls",
     "Indian",
     "Italian",
     "Japanese",
     "Mediterranean",
     "Mexican",
     "Pizza",
-    "Sandwiches & Deli",
+    "Sandwiches",
     "Seafood",
     "Steak",
     "Thai",
-    "Vietnamese",
 ]
 
+# Cuisine State: 0 = Neutral, 1 = Green (Like), -1 = Red (Veto)
 if "cuisine_states" not in st.session_state:
     st.session_state.cuisine_states = {c: 0 for c in ALL_CUISINES}
 
@@ -219,12 +193,12 @@ ALL_MEAL_TYPES = [
 ]
 
 BRAND_CUISINE_MAP = {
-    r"\b(better blend|currito|clean eatz|corelife|bibibop|tropical smoothie|smoothie king|pulp juice|playa bowls)\b": "Health Foods & Bowls",
+    r"\b(better blend|currito|clean eatz|corelife|bibibop|tropical smoothie|smoothie king|pulp juice|playa bowls)\b": "Health Bowls",
     r"\b(taste of jerusalem|anatolian grill|al-madina|cedar land|cedarland|taziki'?s|pita pit|naf naf|halal guys|gyro palace)\b": "Mediterranean",
     r"\b(taco bell|chipotle|qdoba|del taco|moe's|agave & rye|victor'?s taco|el toro|chiapas|sueño|taqueria)\b": "Mexican",
     r"\b(mcdonald'?s|burger king|wendy'?s|culver'?s|five guys|sonic|white castle|smashburger)\b": "American",
     r"\b(chick-fil-a|kfc|popeyes|raising cane'?s|church'?s|wingstop|roosters)\b": "American",
-    r"\b(arby'?s|subway|jersey mike'?s|jimmy john'?s|firehouse subs|penn station|mcalister'?s)\b": "Sandwiches & Deli",
+    r"\b(arby'?s|subway|jersey mike'?s|jimmy john'?s|firehouse subs|penn station|mcalister'?s)\b": "Sandwiches",
     r"\b(domino'?s|pizza hut|papa john'?s|little caesars|marion'?s|cassano'?s|marco'?s|donatos|old scratch)\b": "Pizza",
     r"\b(first watch|legacy pancake|original pancake|waffle house)\b": "Breakfast",
     r"\b(city barbecue|city bbq)\b": "Barbecue",
@@ -301,7 +275,7 @@ def extract_cuisine(name, primary_type, types):
             "playa bowls",
         ]
     ):
-        return "Health Foods & Bowls"
+        return "Health Bowls"
     if any(w in name_lower for w in ["thai", "pad thai"]):
         return "Thai"
     if any(w in name_lower for w in ["vietnamese", "pho ", "wat da pho"]):
@@ -343,7 +317,7 @@ def extract_cuisine(name, primary_type, types):
         w in name_lower
         for w in ["subway", "jersey mike", "jimmy john", "arby", "deli", "panera"]
     ):
-        return "Sandwiches & Deli"
+        return "Sandwiches"
     if any(
         w in name_lower
         for w in ["bbq", "barbeque", "smokehouse", "city barbecue"]
@@ -541,7 +515,6 @@ def start_duel_from_pool():
     for i, p in enumerate(pool):
         p["drive_time"] = times.get(i, 999)
 
-    # Base drive time and rejection filter
     filtered = [
         p
         for p in pool
@@ -551,7 +524,7 @@ def start_duel_from_pool():
     if st.session_state.open_now_only:
         filtered = [p for p in filtered if p.get("open_now", True)]
 
-    # 1. Apply Green Cuisines (Inclusions) & Red Cuisines (Exclusions)
+    # 1. Apply Green (Want) and Red (Veto) Cuisines
     green_cuisines = [
         c
         for c, state in st.session_state.cuisine_states.items()
@@ -564,11 +537,27 @@ def start_duel_from_pool():
     ]
 
     if green_cuisines:
-        filtered = [p for p in filtered if p["cuisine"] in green_cuisines]
+        filtered = [
+            p
+            for p in filtered
+            if any(
+                g.lower() in p["cuisine"].lower()
+                or g.lower() in p["meal_type"].lower()
+                for g in green_cuisines
+            )
+        ]
     if red_cuisines:
-        filtered = [p for p in filtered if p["cuisine"] not in red_cuisines]
+        filtered = [
+            p
+            for p in filtered
+            if not any(
+                r.lower() in p["cuisine"].lower()
+                or r.lower() in p["meal_type"].lower()
+                for r in red_cuisines
+            )
+        ]
 
-    # 2. Apply Preferences Filter
+    # 2. Preferences
     if st.session_state.selected_meals:
         filtered = [
             p
@@ -705,40 +694,83 @@ if st.session_state.screen == "setup":
             st.rerun()
 
 # ==========================================
-# SCREEN 1B: Interactive Cuisine Grid (3-State: Neutral -> Green -> Red)
+# SCREEN 1B: Interactive Cuisine Grid
 # ==========================================
 elif st.session_state.screen == "cuisine_grid":
     render_pure_home_icon()
 
     st.markdown(
-        "<div style='text-align: center; margin-bottom: 8px;'><h3>🍽️ What's the Mood?</h3><p style='color: #6b7280; font-size: 0.88rem; margin-top: -6px;'>Tap <b>1x for Green</b> (Want), <b>2x for Red</b> (Veto), <b>3x to Clear</b>.</p></div>",
+        "<div style='text-align: center; margin-bottom: 12px;'><h3>🍽️ What's the Mood?</h3><p style='color: #6b7280; font-size: 0.88rem; margin-top: -6px;'>Tap <b>1x for Green</b> (Want), <b>2x for Red</b> (Veto), <b>3x to Clear</b>.</p></div>",
         unsafe_allow_html=True,
     )
 
-    # 3-column mobile touch grid
+    # DYNAMIC CSS INJECTION FOR BUTTON KEYS
+    # This guarantees exact background color, text color, and uniform tile sizes
+    css_rules = []
+    for c in ALL_CUISINES:
+        safe_key = c.replace(" ", "_")
+        state = st.session_state.cuisine_states[c]
+
+        if state == 1:
+            bg_color = "#10b981"  # Emerald Green
+            border_color = "#059669"
+            text_color = "#ffffff"
+            shadow = "0 3px 8px rgba(16, 185, 129, 0.35)"
+        elif state == -1:
+            bg_color = "#ef4444"  # Crimson Red
+            border_color = "#dc2626"
+            text_color = "#ffffff"
+            shadow = "0 3px 8px rgba(239, 68, 68, 0.35)"
+        else:
+            bg_color = "#f3f4f6"  # Neutral Light Grey
+            border_color = "#e5e7eb"
+            text_color = "#374151"
+            shadow = "none"
+
+        css_rules.append(
+            f"""
+        button[key="c_btn_{safe_key}"] {{
+            background-color: {bg_color} !important;
+            border: 1px solid {border_color} !important;
+            color: {text_color} !important;
+            height: 3.6rem !important;
+            min-height: 3.6rem !important;
+            max-height: 3.6rem !important;
+            border-radius: 12px !important;
+            font-size: 0.86rem !important;
+            font-weight: 600 !important;
+            box-shadow: {shadow} !important;
+            padding: 2px 4px !important;
+            display: flex !important;
+            align-items: center !important;
+            justify-content: center !important;
+            text-align: center !important;
+            line-height: 1.15 !important;
+        }}
+        """
+        )
+
+    st.markdown(
+        f"<style>{''.join(css_rules)}</style>", unsafe_allow_html=True
+    )
+
+    # 3-Column Clean Tile Grid
     cols = st.columns(3)
     for idx, cuisine in enumerate(ALL_CUISINES):
         col = cols[idx % 3]
         state = st.session_state.cuisine_states[cuisine]
+        safe_key = cuisine.replace(" ", "_")
 
-        # Determine styling class & icon
+        # Label text
         if state == 1:
-            css_class = "btn-green"
-            display_label = f"✓ {cuisine}"
+            label = f"✓ {cuisine}"
         elif state == -1:
-            css_class = "btn-red"
-            display_label = f"✕ {cuisine}"
+            label = f"✕ {cuisine}"
         else:
-            css_class = "btn-neutral"
-            display_label = cuisine
+            label = cuisine
 
         with col:
-            st.markdown(
-                f'<div class="cuisine-grid-btn {css_class}">',
-                unsafe_allow_html=True,
-            )
-            # Cycle through: 0 -> 1 -> -1 -> 0
-            if st.button(display_label, key=f"c_btn_{cuisine}"):
+            if st.button(label, key=f"c_btn_{safe_key}"):
                 if state == 0:
                     st.session_state.cuisine_states[cuisine] = 1
                 elif state == 1:
@@ -746,7 +778,6 @@ elif st.session_state.screen == "cuisine_grid":
                 else:
                     st.session_state.cuisine_states[cuisine] = 0
                 st.rerun()
-            st.markdown("</div>", unsafe_allow_html=True)
 
     st.write("")
 
@@ -765,7 +796,6 @@ elif st.session_state.screen == "cuisine_grid":
 
     with c_skip:
         if st.button("Skip Grid ➡️", use_container_width=True):
-            # Reset all to neutral and proceed
             st.session_state.cuisine_states = {c: 0 for c in ALL_CUISINES}
             with st.spinner("Loading all contenders..."):
                 start_duel_from_pool()
