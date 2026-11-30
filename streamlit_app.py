@@ -156,6 +156,8 @@ ALL_MEAL_TYPES = [
     "Breakfast",
 ]
 
+PRICE_HIERARCHY = ["$", "$$", "$$$", "$$$$"]
+
 # 3. State Management
 if "screen" not in st.session_state:
     st.session_state.screen = "setup"
@@ -169,8 +171,8 @@ if "only_dine_in" not in st.session_state:
     st.session_state.only_dine_in = False
 if "only_fast_food" not in st.session_state:
     st.session_state.only_fast_food = False
-if "budget" not in st.session_state:
-    st.session_state.budget = ["$", "$$"]
+if "max_price" not in st.session_state:
+    st.session_state.max_price = "$$"
 if "selected_meals" not in st.session_state:
     st.session_state.selected_meals = []
 if "pool" not in st.session_state:
@@ -565,9 +567,10 @@ def start_duel_from_pool():
             or "express" in p["name"].lower()
         ]
 
-    # 2. Apply Budget Filter
-    if st.session_state.budget:
-        filtered = [p for p in filtered if p.get("price") in st.session_state.budget]
+    # 2. Apply Budget Slider Filter (Allow prices up to selected cap)
+    max_idx = PRICE_HIERARCHY.index(st.session_state.max_price)
+    allowed_prices = set(PRICE_HIERARCHY[: max_idx + 1])
+    filtered = [p for p in filtered if p.get("price") in allowed_prices]
 
     # 3. Apply Preferred Meals Filter
     if st.session_state.selected_meals:
@@ -723,21 +726,21 @@ elif st.session_state.screen == "cuisine_grid":
     col_chk1, col_chk2 = st.columns(2)
     with col_chk1:
         st.session_state.only_dine_in = st.checkbox(
-            "🍽️ Sit-down / Dine-in only",
+            "🍽️ Sit-down only",
             value=st.session_state.only_dine_in,
         )
     with col_chk2:
         st.session_state.only_fast_food = st.checkbox(
-            "⚡ Fast Food / Quick only",
+            "⚡ Quick bite only",
             value=st.session_state.only_fast_food,
         )
 
-    # 2. Price Range Selector
-    st.session_state.budget = st.multiselect(
-        "Price range:",
-        ["$", "$$", "$$$", "$$$$"],
-        default=st.session_state.budget,
-        placeholder="Select acceptable price ranges (e.g. $, $$)",
+    # 2. Smooth Budget Slider
+    st.session_state.max_price = st.select_slider(
+        "💰 Maximum Budget Level",
+        options=PRICE_HIERARCHY,
+        value=st.session_state.max_price,
+        format_func=lambda x: f"{x} (Up to {['Inexpensive ($)', 'Moderate ($$)', 'Upscale ($$$)', 'Fine Dining ($$$$)'][PRICE_HIERARCHY.index(x)]})",
     )
 
     # 3. Preferred Meals Selector (Optional)
@@ -872,7 +875,7 @@ elif st.session_state.screen == "cuisine_grid":
             success = start_duel_from_pool()
             if not success:
                 st.error(
-                    "Not enough open restaurants matched your selections within your drive time! Try increasing drive time or widening price ranges."
+                    "Not enough open restaurants matched your selections within your drive time! Try increasing drive time or budget."
                 )
             else:
                 st.rerun()
