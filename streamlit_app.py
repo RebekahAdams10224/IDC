@@ -46,12 +46,12 @@ st.markdown(
         transform: scale(0.97);
     }
     
-    /* Minimalist standalone SVG Home Icon */
+    /* Minimalist standalone SVG Home Icon (Exact image silhouette) */
     .home-icon-link {
         display: inline-block;
         text-decoration: none;
         outline: none;
-        margin-bottom: 6px;
+        margin-bottom: 4px;
         cursor: pointer;
     }
     .home-icon-link svg {
@@ -161,6 +161,8 @@ if "screen" not in st.session_state:
     st.session_state.screen = "setup"
 if "user_coords" not in st.session_state:
     st.session_state.user_coords = None
+if "detected_address" not in st.session_state:
+    st.session_state.detected_address = "Centerville, OH"
 if "max_drive" not in st.session_state:
     st.session_state.max_drive = 15
 if "open_now_only" not in st.session_state:
@@ -649,10 +651,33 @@ if st.session_state.screen == "setup":
     if loc_choice == "📍 Current Device Location":
         coords = get_geolocation()
         if coords:
-            st.session_state.user_coords = (
-                coords["coords"]["latitude"],
-                coords["coords"]["longitude"],
-            )
+            lat = coords["coords"]["latitude"]
+            lng = coords["coords"]["longitude"]
+            st.session_state.user_coords = (lat, lng)
+            # Reverse-geocode to display human-readable town/street
+            try:
+                gmaps = googlemaps.Client(key=API_KEY)
+                res = gmaps.reverse_geocode((lat, lng))
+                if res:
+                    st.session_state.detected_address = res[0][
+                        "formatted_address"
+                    ]
+            except Exception:
+                st.session_state.detected_address = f"{lat:.3f}, {lng:.3f}"
+        else:
+            if not st.session_state.user_coords:
+                st.session_state.user_coords = (39.6284, -84.1594)
+                st.session_state.detected_address = "Centerville, OH"
+
+        # ALWAYS DISPLAY THE ACTIVE DETECTED LOCATION
+        st.markdown(
+            f"""
+        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 7px 12px; margin-top: 4px; font-size: 0.88rem; color: #334155; display: flex; align-items: center;">
+            <span style="margin-right: 6px;">📍</span> <b>Current Location:</b>&nbsp;{st.session_state.detected_address}
+        </div>
+        """,
+            unsafe_allow_html=True,
+        )
     else:
         typed_addr = st.text_input(
             "Address", "Centerville, OH", label_visibility="collapsed"
@@ -665,6 +690,7 @@ if st.session_state.screen == "setup":
                     g[0]["geometry"]["location"]["lat"],
                     g[0]["geometry"]["location"]["lng"],
                 )
+                st.session_state.detected_address = typed_addr
 
     st.write("")
     st.session_state.max_drive = st.select_slider(
@@ -1006,29 +1032,11 @@ elif st.session_state.screen == "winner":
 
     nav_url = f"https://www.google.com/maps/dir/?api=1&destination={winner['lat']},{winner['lng']}"
     st.link_button(
-        f"🚗 Navigate to Closest ({winner['drive_time']} mins)",
+        f"🚗 Navigate to {winner['name']}",
         nav_url,
         type="primary",
         use_container_width=True,
     )
-
-    # Multi-Location Options Accordion (If Chain has other nearby spots)
-    if winner.get("alt_locations"):
-        with st.expander(
-            f"📍 {len(winner['alt_locations'])} Other Nearby Location(s)",
-            expanded=False,
-        ):
-            for alt in winner["alt_locations"]:
-                c_a1, c_a2 = st.columns([2.5, 1.2])
-                with c_a1:
-                    st.markdown(
-                        f"**{alt['name']}**<br><span style='font-size:0.8rem; color:#6b7280;'>🚗 {alt['drive_time']} mins • {alt['address']}</span>",
-                        unsafe_allow_html=True,
-                    )
-                with c_a2:
-                    a_url = f"https://www.google.com/maps/dir/?api=1&destination={alt['lat']},{alt['lng']}"
-                    st.link_button("Directions", a_url, use_container_width=True)
-                st.divider()
 
     col_w1, col_w2 = st.columns(2)
     with col_w1:
@@ -1045,6 +1053,24 @@ elif st.session_state.screen == "winner":
             )
         else:
             st.button("🌐 No Menu", disabled=True, use_container_width=True)
+
+    # Multi-Location Options for Chain Winners
+    if winner.get("alt_locations"):
+        with st.expander(
+            f"📍 Other Nearby {winner['brand_name']} Locations", expanded=False
+        ):
+            for alt in winner["alt_locations"]:
+                st.markdown(
+                    f"**{alt['name']}** • 🚗 {alt['drive_time']} mins away"
+                )
+                st.caption(alt["address"])
+                alt_nav = f"https://www.google.com/maps/dir/?api=1&destination={alt['lat']},{alt['lng']}"
+                st.link_button(
+                    f"Directions to this location",
+                    alt_nav,
+                    use_container_width=True,
+                )
+                st.divider()
 
     st.write("")
 
@@ -1070,7 +1096,7 @@ elif st.session_state.screen == "winner":
             st.rerun()
         else:
             st.info("No more alternatives found. Starting over!")
-            st.session_state.screen = "setup"
+            st.query_params["nav"] = "home"
             st.rerun()
 
 # ==========================================
@@ -1097,12 +1123,7 @@ elif st.session_state.screen == "list":
             )
             nav_url = f"https://www.google.com/maps/dir/?api=1&destination={pick['lat']},{pick['lng']}"
             st.link_button(
-                f"🚗 Drive to {pick['name']}",
+                f"🚗 Directions to {pick['name']}",
                 nav_url,
                 use_container_width=True,
             )
-
-    st.write("")
-    if st.button("⬅️ Back to Start", use_container_width=True):
-        st.session_state.screen = "setup"
-        st.rerun()
