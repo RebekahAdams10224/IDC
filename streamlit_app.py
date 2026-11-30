@@ -46,12 +46,12 @@ st.markdown(
         transform: scale(0.97);
     }
     
-    /* Minimalist standalone SVG Home Icon (Exact image silhouette) */
+    /* Minimalist standalone SVG Home Icon */
     .home-icon-link {
         display: inline-block;
         text-decoration: none;
         outline: none;
-        margin-bottom: 4px;
+        margin-bottom: 6px;
         cursor: pointer;
     }
     .home-icon-link svg {
@@ -654,7 +654,6 @@ if st.session_state.screen == "setup":
             lat = coords["coords"]["latitude"]
             lng = coords["coords"]["longitude"]
             st.session_state.user_coords = (lat, lng)
-            # Reverse-geocode to display human-readable town/street
             try:
                 gmaps = googlemaps.Client(key=API_KEY)
                 res = gmaps.reverse_geocode((lat, lng))
@@ -669,14 +668,12 @@ if st.session_state.screen == "setup":
                 st.session_state.user_coords = (39.6284, -84.1594)
                 st.session_state.detected_address = "Centerville, OH"
 
-        # ALWAYS DISPLAY THE ACTIVE DETECTED LOCATION
-        st.markdown(
-            f"""
-        <div style="background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 12px; padding: 7px 12px; margin-top: 4px; font-size: 0.88rem; color: #334155; display: flex; align-items: center;">
-            <span style="margin-right: 6px;">📍</span> <b>Current Location:</b>&nbsp;{st.session_state.detected_address}
-        </div>
-        """,
-            unsafe_allow_html=True,
+        # Displays inside a matching disabled text input box
+        st.text_input(
+            "Address",
+            value=st.session_state.detected_address,
+            disabled=True,
+            label_visibility="collapsed",
         )
     else:
         typed_addr = st.text_input(
@@ -1054,23 +1051,21 @@ elif st.session_state.screen == "winner":
         else:
             st.button("🌐 No Menu", disabled=True, use_container_width=True)
 
-    # Multi-Location Options for Chain Winners
+    # Multi-Location Options Accordion (If chain has multiple nearby branches)
     if winner.get("alt_locations"):
         with st.expander(
             f"📍 Other Nearby {winner['brand_name']} Locations", expanded=False
         ):
             for alt in winner["alt_locations"]:
+                alt_nav = f"https://www.google.com/maps/dir/?api=1&destination={alt['lat']},{alt['lng']}"
                 st.markdown(
                     f"**{alt['name']}** • 🚗 {alt['drive_time']} mins away"
                 )
-                st.caption(alt["address"])
-                alt_nav = f"https://www.google.com/maps/dir/?api=1&destination={alt['lat']},{alt['lng']}"
+                st.caption(f"📍 {alt['address']}")
                 st.link_button(
-                    f"Directions to this location",
-                    alt_nav,
-                    use_container_width=True,
+                    f"Navigate to {alt['name']}", alt_nav, use_container_width=True
                 )
-                st.divider()
+                st.write("---")
 
     st.write("")
 
@@ -1096,7 +1091,7 @@ elif st.session_state.screen == "winner":
             st.rerun()
         else:
             st.info("No more alternatives found. Starting over!")
-            st.query_params["nav"] = "home"
+            st.session_state.screen = "setup"
             st.rerun()
 
 # ==========================================
@@ -1114,16 +1109,18 @@ elif st.session_state.screen == "list":
                 <span class="badge badge-primary">{pick['cuisine']}</span>
                 <span class="badge">{pick['meal_type']}</span>
                 <span class="badge">{pick['price']}</span>
-                <h3 style="margin-top: 4px; margin-bottom: 2px;">{pick['name']}</h3>
-                <p style="color: #6b7280; font-size: 0.85rem; margin-bottom: 6px;">🚗 {pick['drive_time']} mins • ⭐ {pick['rating']}</p>
-                <p style="font-size: 0.88rem; color: #374151; margin-bottom: 8px;">{pick['desc']}</p>
+                <h3 style="margin-top: 6px; margin-bottom: 2px;">{pick['name']}</h3>
+                <p style="color: #6b7280; font-size: 0.85rem; margin-bottom: 8px;">🚗 {pick['drive_time']} mins away • ⭐ {pick['rating']} ({pick['reviews']})</p>
+                <p style="font-size: 0.9rem; color: #374151; margin-bottom: 0;">{pick['desc']}</p>
             </div>
             """,
                 unsafe_allow_html=True,
             )
             nav_url = f"https://www.google.com/maps/dir/?api=1&destination={pick['lat']},{pick['lng']}"
             st.link_button(
-                f"🚗 Directions to {pick['name']}",
+                f"🚗 Navigate to {pick['name']}",
                 nav_url,
+                type="primary",
                 use_container_width=True,
             )
+            st.write("")
