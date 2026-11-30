@@ -97,6 +97,8 @@ if "vibe" not in st.session_state:
     st.session_state.vibe = "Any"
 if "pool" not in st.session_state:
     st.session_state.pool = []
+if "rejected_ids" not in st.session_state:
+    st.session_state.rejected_ids = set()
 if "duel_champion" not in st.session_state:
     st.session_state.duel_champion = None
 if "duel_challenger" not in st.session_state:
@@ -448,7 +450,7 @@ def compute_routes(api_key, origin_coords, destinations):
 
 
 # ==========================================
-# SCREEN 1: Setup & Filter Options
+# SCREEN 1: Setup & Starting Gate
 # ==========================================
 if st.session_state.screen == "setup":
     st.markdown(
@@ -456,7 +458,6 @@ if st.session_state.screen == "setup":
         unsafe_allow_html=True,
     )
 
-    # 1. Main Controls
     with st.container():
         loc_choice = st.radio(
             "Location",
@@ -496,11 +497,7 @@ if st.session_state.screen == "setup":
             format_func=lambda x: f"{x} mins",
         )
 
-        st.session_state.open_now_only = st.toggle(
-            "🕒 Open Right Now Only", value=st.session_state.open_now_only
-        )
-
-    # 2. OPTIONAL FILTER TRAY (Collapsible & Clean)
+    # 1. OPTIONAL PREFERENCES EXPANDER
     with st.expander("🎯 Filter Preferences (Optional)", expanded=False):
         st.session_state.selected_meals = st.multiselect(
             "Craving a specific meal?",
@@ -541,9 +538,14 @@ if st.session_state.screen == "setup":
                 default=st.session_state.budget,
             )
 
+    # 2. OPEN NOW TOGGLE (Placed below the preferences tray)
+    st.session_state.open_now_only = st.toggle(
+        "🕒 Open Right Now Only", value=st.session_state.open_now_only
+    )
+
     st.write("")
 
-    # Primary Action Buttons
+    # Action Buttons
     col_duel, col_list = st.columns([1.5, 1])
 
     with col_duel:
@@ -551,7 +553,7 @@ if st.session_state.screen == "setup":
             if not st.session_state.user_coords:
                 st.session_state.user_coords = (39.6284, -84.1594)
 
-            with st.spinner("Finding matching contenders..."):
+            with st.spinner("Finding contenders..."):
                 pool = fetch_places_cached(
                     API_KEY, *st.session_state.user_coords
                 )
@@ -562,11 +564,12 @@ if st.session_state.screen == "setup":
                 for i, p in enumerate(pool):
                     p["drive_time"] = times.get(i, 999)
 
-                # Apply All Active Filters
+                # Filter contenders
                 filtered = [
                     p
                     for p in pool
                     if p["drive_time"] <= st.session_state.max_drive
+                    and p["place_id"] not in st.session_state.rejected_ids
                 ]
                 if st.session_state.open_now_only:
                     filtered = [p for p in filtered if p.get("open_now", True)]
@@ -615,9 +618,10 @@ if st.session_state.screen == "setup":
 
                 if len(filtered) < 2:
                     st.error(
-                        "Not enough matching restaurants found! Try loosening your filters or increasing drive time."
+                        "Not enough matching restaurants found! Try loosening filters or increasing drive time."
                     )
                 else:
+                    st.session_state.pool = filtered
                     tournament_pool = filtered[:6]
                     random.shuffle(tournament_pool)
                     st.session_state.duel_champion = tournament_pool[0]
@@ -649,6 +653,7 @@ if st.session_state.screen == "setup":
                     p
                     for p in pool
                     if p["drive_time"] <= st.session_state.max_drive
+                    and p["place_id"] not in st.session_state.rejected_ids
                 ]
                 if st.session_state.open_now_only:
                     filtered = [p for p in filtered if p.get("open_now", True)]
@@ -783,7 +788,7 @@ elif st.session_state.screen == "winner":
     st.balloons()
 
     st.markdown(
-        "<div style='text-align: center;'><h1>👑 We Have a Winner!</h1><p style='color: #6b7280;'>Decision locked. No second-guessing allowed!</p></div>",
+        "<div style='text-align: center;'><h1>👑 We Have a Winner!</h1><p style='color: #6b7280;'>Decision locked in.</p></div>",
         unsafe_allow_html=True,
     )
 
@@ -804,6 +809,7 @@ elif st.session_state.screen == "winner":
         unsafe_allow_html=True,
     )
 
+    # Primary Navigate Button
     nav_url = f"https://www.google.com/maps/dir/?api=1&destination={winner['lat']},{winner['lng']}"
     st.link_button(
         f"🚗 Navigate to {winner['name']}",
@@ -812,13 +818,12 @@ elif st.session_state.screen == "winner":
         use_container_width=True,
     )
 
+    # Quick Contact
     col_w1, col_w2 = st.columns(2)
     with col_w1:
         if winner.get("phone"):
             st.link_button(
-                "📞 Call Restaurant",
-                f"tel:{winner['phone']}",
-                use_container_width=True,
+                "📞 Call", f"tel:{winner['phone']}", use_container_width=True
             )
         else:
             st.button("📞 No Phone", disabled=True, use_container_width=True)
@@ -831,7 +836,36 @@ elif st.session_state.screen == "winner":
             st.button("🌐 No Menu", disabled=True, use_container_width=True)
 
     st.write("")
-    if st.button("🔄 Play Again", use_container_width=True):
+
+    # RELIEF VALVE: REJECT & TRY AGAIN
+    if st.button(
+        "🙅‍♂️ Not feeling this? Reject & Try Runner-Up", use_container_width=True
+    ):
+        st.session_state.rejected_ids.add(winner["place_id"])
+        # Pull next options from the pool excluding rejected
+        remaining_pool = [
+            p
+            for p in st.session_state.pool
+            if p["place_id"] not in st.session_state.rejected_ids
+        ]
+        if len(remaining_pool) >= 2:
+            st.session_state.duel_champion = remaining_pool[0]
+            st.session_state.duel_challenger = remaining_pool[1]
+            st.session_state.duel_queue = remaining_pool[2:5]
+            st.session_state.round_num = 1
+            st.session_state.total_rounds = len(st.session_state.duel_queue) + 1
+            st.session_state.screen = "duel"
+            st.rerun()
+        elif remaining_pool:
+            st.session_state.duel_champion = remaining_pool[0]
+            st.rerun()
+        else:
+            st.info("No more alternatives found. Let's adjust filters!")
+            st.session_state.screen = "setup"
+            st.rerun()
+
+    if st.button("🔄 Start New Tournament", use_container_width=True):
+        st.session_state.rejected_ids.clear()
         st.session_state.screen = "setup"
         st.rerun()
 
