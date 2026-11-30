@@ -42,29 +42,21 @@ st.markdown(
         transform: scale(0.97);
     }
     
-    /* Exact SVG Home Icon Button in Top Left */
-    .svg-home-container {
-        display: flex;
-        align-items: center;
-        margin-bottom: 6px;
-    }
-    .svg-home-container button {
-        background: transparent !important;
-        border: none !important;
-        box-shadow: none !important;
-        padding: 0 !important;
-        height: 32px !important;
-        width: 32px !important;
+    /* Pure SVG House Link (Zero button border, zero background box) */
+    .home-icon-link {
+        display: inline-block;
+        text-decoration: none;
+        outline: none;
+        margin-bottom: 8px;
         cursor: pointer;
     }
-    .svg-home-container svg {
+    .home-icon-link svg {
         fill: #9ca3af;
         transition: fill 0.15s ease, transform 0.1s ease;
     }
-    .svg-home-container button:hover svg,
-    .svg-home-container button:active svg {
+    .home-icon-link:hover svg, .home-icon-link:active svg {
         fill: #4b5563;
-        transform: scale(1.05);
+        transform: scale(1.08);
     }
 
     .food-card {
@@ -101,6 +93,18 @@ API_KEY = st.secrets.get("GOOGLE_MAPS_API_KEY") or os.environ.get(
 if not API_KEY:
     st.error("Please add GOOGLE_MAPS_API_KEY in your Streamlit Secrets.")
     st.stop()
+
+# Handle Instant Home Navigation via query param
+query_params = st.query_params
+if query_params.get("nav") == "home":
+    st.query_params.clear()
+    st.session_state.screen = "setup"
+    st.session_state.genre_winner = None
+    st.session_state.duel_champion = None
+    st.session_state.duel_challenger = None
+    st.session_state.duel_queue = []
+    st.session_state.rejected_ids = set()
+    st.rerun()
 
 # 3. State Management
 if "screen" not in st.session_state:
@@ -522,37 +526,18 @@ def compute_routes(api_key, origin_coords, destinations):
     return results
 
 
-def return_to_home():
-    st.session_state.screen = "setup"
-    st.session_state.genre_winner = None
-    st.session_state.duel_champion = None
-    st.session_state.duel_challenger = None
-    st.session_state.duel_queue = []
-    st.session_state.rejected_ids.clear()
-    st.rerun()
-
-
-def render_svg_home_icon():
-    """Renders the exact home vector silhouette from your image as a clean grey icon in the top left."""
-    # SVG path recreating the exact home silhouette: pointed gable roof with overhang and rounded doorway
-    home_svg = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="26" height="26">
-        <path d="M12 2.5L1 12.2h3.5v9.3h5.8v-5.4c0-.7.6-1.3 1.3-1.3h1.8c.7 0 1.3.6 1.3 1.3v5.4h5.8v-9.3H23L12 2.5z"/>
-    </svg>"""
-
-    col_home, _ = st.columns([1, 8])
-    with col_home:
-        st.markdown(
-            f'<div class="svg-home-container">{home_svg}</div>',
-            unsafe_allow_html=True,
-        )
-        # Invisible overlay button matching the icon footprint
-        if st.button(
-            " ",
-            key="home_svg_action_btn",
-            help="Return Home",
-            use_container_width=True,
-        ):
-            return_to_home()
+def render_pure_home_icon():
+    """Renders the exact vector house silhouette from your image as a clean standalone icon with zero block/box."""
+    st.markdown(
+        """
+    <a href="?nav=home" target="_self" class="home-icon-link" title="Return Home">
+        <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100" width="28" height="28">
+            <path d="M 50 14 L 8 49 L 20 49 L 20 86 L 39 86 L 39 63 C 39 57 43 53 49 53 L 51 53 C 57 53 61 57 61 63 L 61 86 L 80 86 L 80 49 L 92 49 Z"/>
+        </svg>
+    </a>
+    """,
+        unsafe_allow_html=True,
+    )
 
 
 def setup_restaurant_duel(genre_filter=None):
@@ -687,7 +672,7 @@ if st.session_state.screen == "setup":
 # SCREEN 1B: PHASE 1 - The Craving / Genre Duel
 # ==========================================
 elif st.session_state.screen == "genre_duel":
-    render_svg_home_icon()
+    render_pure_home_icon()
 
     g_champ = st.session_state.genre_champ
     g_challenger = st.session_state.genre_challenger
@@ -784,7 +769,7 @@ elif st.session_state.screen == "genre_duel":
 # SCREEN 2: PHASE 2 - Restaurant Showdowns
 # ==========================================
 elif st.session_state.screen == "duel":
-    render_svg_home_icon()
+    render_pure_home_icon()
 
     champ = st.session_state.duel_champion
     challenger = st.session_state.duel_challenger
@@ -872,7 +857,7 @@ elif st.session_state.screen == "duel":
 # SCREEN 3: The Crowned Winner
 # ==========================================
 elif st.session_state.screen == "winner":
-    render_svg_home_icon()
+    render_pure_home_icon()
 
     winner = st.session_state.duel_champion
     st.balloons()
@@ -947,13 +932,14 @@ elif st.session_state.screen == "winner":
             st.rerun()
         else:
             st.info("No more alternatives found. Starting over!")
-            return_to_home()
+            st.query_params["nav"] = "home"
+            st.rerun()
 
 # ==========================================
 # SCREEN 4: Top 3 Cards
 # ==========================================
 elif st.session_state.screen == "list":
-    render_svg_home_icon()
+    render_pure_home_icon()
 
     st.subheader("🎯 Top 3 Curated Picks")
     for pick in st.session_state.pool:
