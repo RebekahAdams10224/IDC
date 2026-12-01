@@ -92,27 +92,29 @@ GLOBAL_CSS = """
         transform: scale(0.97);
     }
 
-    /* VIBRANT RED RE-ROLL BUTTON (Direct Content Matcher) */
-    button:has(p:contains("Re-Roll")),
-    div[data-testid="stButton"] button:has(p:contains("Re-Roll")) {
+    /* GUARANTEED VIBRANT RED BUTTON FOR COLUMN 1 (RE-ROLL DICE) */
+    div[data-testid="stHorizontalBlock"] > div:first-child button[data-testid="stBaseButton-primary"],
+    div[data-testid="stHorizontalBlock"] > div:first-child button {
         background-color: #ef4444 !important;
         background: #ef4444 !important;
-        border: none !important;
+        border-color: #ef4444 !important;
+        color: #ffffff !important;
         box-shadow: 0 4px 14px rgba(239, 68, 68, 0.4) !important;
     }
-    
-    button:has(p:contains("Re-Roll")) *,
-    div[data-testid="stButton"] button:has(p:contains("Re-Roll")) * {
-        color: #ffffff !important;
-        font-weight: 700 !important;
-    }
 
-    button:has(p:contains("Re-Roll")):hover,
-    div[data-testid="stButton"] button:has(p:contains("Re-Roll")):hover {
+    div[data-testid="stHorizontalBlock"] > div:first-child button[data-testid="stBaseButton-primary"]:hover,
+    div[data-testid="stHorizontalBlock"] > div:first-child button:hover {
         background-color: #dc2626 !important;
         background: #dc2626 !important;
-        transform: scale(1.02) !important;
+        border-color: #dc2626 !important;
+        color: #ffffff !important;
         box-shadow: 0 6px 18px rgba(220, 38, 38, 0.5) !important;
+        transform: scale(1.02) !important;
+    }
+
+    div[data-testid="stHorizontalBlock"] > div:first-child button p {
+        color: #ffffff !important;
+        font-weight: 700 !important;
     }
 
     /* SVG Home Silhouette Hover */
