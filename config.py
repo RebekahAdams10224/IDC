@@ -65,7 +65,7 @@ BRAND_CUISINE_MAP = {
 # 4. Global CSS Styling
 GLOBAL_CSS = """
 <style>
-    /* Generous top padding so content sits below Streamlit's header */
+    /* Generous top padding so content sits comfortably below Streamlit's header */
     .block-container {
         padding-top: 3.5rem !important;
         padding-bottom: 2rem !important;
@@ -92,29 +92,31 @@ GLOBAL_CSS = """
         transform: scale(0.97);
     }
 
-    /* GUARANTEED VIBRANT RED BUTTON FOR COLUMN 1 (RE-ROLL DICE) */
+    /* HARMONIZED RED RE-ROLL BUTTON (Matches Duel Instead typography & theme red) */
     div[data-testid="stHorizontalBlock"] > div:first-child button[data-testid="stBaseButton-primary"],
     div[data-testid="stHorizontalBlock"] > div:first-child button {
-        background-color: #ef4444 !important;
-        background: #ef4444 !important;
-        border-color: #ef4444 !important;
+        background-color: #ff4b4b !important;
+        background: #ff4b4b !important;
+        border-color: #ff4b4b !important;
+        border: none !important;
         color: #ffffff !important;
-        box-shadow: 0 4px 14px rgba(239, 68, 68, 0.4) !important;
+        box-shadow: 0 3px 10px rgba(0,0,0,0.06) !important;
+        transition: all 0.12s ease !important;
     }
 
     div[data-testid="stHorizontalBlock"] > div:first-child button[data-testid="stBaseButton-primary"]:hover,
     div[data-testid="stHorizontalBlock"] > div:first-child button:hover {
-        background-color: #dc2626 !important;
-        background: #dc2626 !important;
-        border-color: #dc2626 !important;
+        background-color: #e03a3a !important;
+        background: #e03a3a !important;
+        border-color: #e03a3a !important;
         color: #ffffff !important;
-        box-shadow: 0 6px 18px rgba(220, 38, 38, 0.5) !important;
-        transform: scale(1.02) !important;
+        box-shadow: 0 4px 14px rgba(255, 75, 75, 0.35) !important;
     }
 
     div[data-testid="stHorizontalBlock"] > div:first-child button p {
         color: #ffffff !important;
-        font-weight: 700 !important;
+        font-weight: 600 !important;
+        font-size: 1.05rem !important;
     }
 
     /* SVG Home Silhouette Hover */
