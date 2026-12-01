@@ -60,44 +60,70 @@ def on_address_text_change():
 # SCREEN 1: Setup & Starting Gate
 # ==========================================
 if st.session_state.screen == "setup":
-    st.markdown("<div style='text-align: center; margin-bottom: 20px;'><h1>🍽️ Food Duel</h1><p style='color: #6b7280; margin-top: -8px;'>Cure food indecision in under 60 seconds.</p></div>", unsafe_allow_html=True)
+  st.markdown(
+      "<div style='text-align: center; margin-bottom: 20px;'><h1>🍽️ Food"
+      " Duel</h1><p style='color: #6b7280; margin-top: -8px;'>Cure food"
+      " indecision in under 60 seconds.</p></div>",
+      unsafe_allow_html=True,
+  )
 
-    st.radio(
-        "Location Mode",
-        ["📍 Current Device Location", "✏️ Type Address"],
-        index=0 if st.session_state.location_mode == "📍 Current Device Location" else 1,
-        key="loc_selector_radio",
-        on_change=on_location_mode_change,
-        horizontal=True,
-        label_visibility="collapsed"
-    )
+  # Location Mode Radio
+  loc_mode = st.radio(
+      "Location Mode",
+      ["📍 Current Device Location", "✏️ Type Address"],
+      index=(
+          0
+          if st.session_state.location_mode == "📍 Current Device Location"
+          else 1
+      ),
+      key="loc_selector_radio",
+      horizontal=True,
+      label_visibility="collapsed",
+  )
 
-    st.text_input(
-        "Address",
-        key="single_location_input",
-        on_change=on_address_text_change,
-        label_visibility="collapsed"
-    )
+  # Auto-update location mode without extra callback cycles
+  if loc_mode != st.session_state.location_mode:
+    st.session_state.location_mode = loc_mode
+    if loc_mode == "📍 Current Device Location":
+      st.session_state.single_location_input = (
+          st.session_state.device_gps_address
+      )
+    else:
+      st.session_state.single_location_input = st.session_state.typed_address
+    st.rerun()
 
-    st.write("")
-    st.session_state.max_drive = st.select_slider(
-        "🚗 Maximum Drive Tolerance",
-        options=[5, 10, 15, 20, 25, 30],
-        value=st.session_state.max_drive,
-        format_func=lambda x: f"{x} mins"
-    )
+  # Address Input
+  addr_val = st.text_input(
+      "Address",
+      value=st.session_state.single_location_input,
+      label_visibility="collapsed",
+  )
+  if loc_mode == "✏️ Type Address":
+    st.session_state.typed_address = addr_val
+  st.session_state.single_location_input = addr_val
 
-    st.session_state.open_now_only = st.toggle("🕒 Open Right Now Only", value=st.session_state.open_now_only)
+  st.write("")
+  st.session_state.max_drive = st.select_slider(
+      "🚗 Maximum Drive Tolerance",
+      options=[5, 10, 15, 20, 25, 30],
+      value=st.session_state.max_drive,
+      format_func=lambda x: f"{x} mins",
+  )
 
-    st.markdown("<div style='margin-top: 24px;'></div>", unsafe_allow_html=True)
+  st.session_state.open_now_only = st.toggle(
+      "🕒 Open Right Now Only", value=st.session_state.open_now_only
+  )
 
-    if st.button("⚔️ Start Food Duel!", type="primary", use_container_width=True):
-        st.session_state.screen = "cuisine_grid"
-        st.rerun()
+  st.markdown("<div style='margin-top: 24px;'></div>", unsafe_allow_html=True)
 
-    if st.button("👀 Browse All Local Restaurants", use_container_width=True):
-        st.session_state.screen = "list"
-        st.rerun()
+  # Instant single-click primary action
+  if st.button("⚔️ Start Food Duel!", type="primary", use_container_width=True):
+    st.session_state.screen = "cuisine_grid"
+    st.rerun()
+
+  if st.button("👀 Browse All Local Restaurants", use_container_width=True):
+    st.session_state.screen = "list"
+    st.rerun()
 
 # ==========================================
 # SCREEN 1B: Cuisine & Meal Preferences Grid
