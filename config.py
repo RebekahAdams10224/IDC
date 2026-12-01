@@ -3,12 +3,10 @@
 import os
 import streamlit as st
 
-# API Key Loader
 API_KEY = st.secrets.get("GOOGLE_MAPS_API_KEY") or os.environ.get(
     "GOOGLE_MAPS_API_KEY"
 )
 
-# Supported Cuisines & Dish Types
 ALL_CUISINES = [
     "American",
     "Asian",
@@ -49,7 +47,6 @@ ALL_MEAL_TYPES = [
 
 PRICE_HIERARCHY = ["$", "$$", "$$$", "$$$$"]
 
-# Brand Regex Classifiers
 BRAND_CUISINE_MAP = {
     r"\b(better blend|currito|clean eatz|corelife|bibibop|tropical smoothie|smoothie king|pulp juice|playa bowls)\b": "Health Bowls",
     r"\b(taste of jerusalem|anatolian grill|al-madina|cedar land|cedarland|taziki'?s|pita pit|naf naf|halal guys|gyro palace)\b": "Mediterranean",
@@ -62,7 +59,6 @@ BRAND_CUISINE_MAP = {
     r"\b(city barbecue|city bbq)\b": "Barbecue",
 }
 
-# Mobile-First App CSS
 GLOBAL_CSS = """
 <style>
     .block-container {
