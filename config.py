@@ -90,6 +90,8 @@ GLOBAL_CSS = """
         font-weight: 700;
         letter-spacing: -0.5px;
     }
+    
+    /* Standard Big Action Buttons (Start, Duel, Navigate) */
     .stButton>button {
         border-radius: 14px;
         height: 3.2rem;
@@ -101,31 +103,36 @@ GLOBAL_CSS = """
     .stButton>button:active {
         transform: scale(0.97);
     }
-    
-    /* Matches ANY button key containing 'home_btn' */
-    button[key="list_page_home_btn"],
-    button[key*="home_btn"] {
-        background: transparent !important;
+
+    /* SPECIFIC UNBREAKABLE TOP HOME BUTTON */
+    div[data-testid="stVerticalBlock"] > div:has(button[key="list_top_home_btn"]) button,
+    button[key="list_top_home_btn"],
+    button[key="header_home_btn"] {
+        height: auto !important;
+        min-height: 36px !important;
+        width: auto !important;
+        padding: 4px 12px !important;
+        margin-bottom: 8px !important;
         background-color: transparent !important;
-        border: none !important;
-        box-shadow: none !important;
-        padding: 0px 4px !important;
-        height: 36px !important;
-        font-size: 1.15rem !important;
-        font-weight: 700 !important;
+        background: transparent !important;
+        border: 1px solid #374151 !important;
+        border-radius: 10px !important;
+        font-size: 0.95rem !important;
+        font-weight: 600 !important;
         color: #9ca3af !important;
         display: inline-flex !important;
         align-items: center !important;
-        justify-content: flex-start !important;
+        justify-content: center !important;
         cursor: pointer !important;
-        transition: color 0.15s ease, transform 0.1s ease !important;
+        box-shadow: none !important;
     }
-    button[key="list_page_home_btn"]:hover,
-    button[key*="home_btn"]:hover {
-        color: #f8fafc !important;
-        background: transparent !important;
-        transform: scale(1.05) !important;
+    button[key="list_top_home_btn"]:hover,
+    button[key="header_home_btn"]:hover {
+        color: #ffffff !important;
+        border-color: #6b7280 !important;
+        background: rgba(255, 255, 255, 0.05) !important;
     }
+
     div[data-testid="stRadio"], 
     div[data-testid="stSlider"],
     hr {
