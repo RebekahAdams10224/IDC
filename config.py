@@ -1,4 +1,6 @@
-"""Application constants, style definitions, and categories."""
+"""
+Application constants, style definitions, and categories.
+"""
 
 import os
 import streamlit as st
@@ -48,14 +50,30 @@ ALL_MEAL_TYPES = [
 PRICE_HIERARCHY = ["$", "$$", "$$$", "$$$$"]
 
 BRAND_CUISINE_MAP = {
-    r"\b(better blend|currito|clean eatz|corelife|bibibop|tropical smoothie|smoothie king|pulp juice|playa bowls)\b": "Health Bowls",
-    r"\b(taste of jerusalem|anatolian grill|al-madina|cedar land|cedarland|taziki'?s|pita pit|naf naf|halal guys|gyro palace)\b": "Mediterranean",
-    r"\b(taco bell|chipotle|qdoba|del taco|moe's|agave & rye|victor'?s taco|el toro|chiapas|sueño|taqueria)\b": "Mexican",
-    r"\b(mcdonald'?s|burger king|wendy'?s|culver'?s|five guys|sonic|white castle|smashburger)\b": "American",
-    r"\b(chick-fil-a|kfc|popeyes|raising cane'?s|church'?s|wingstop|roosters)\b": "American",
-    r"\b(arby'?s|subway|jersey mike'?s|jimmy john'?s|firehouse subs|penn station|mcalister'?s)\b": "Sandwiches",
-    r"\b(domino'?s|pizza hut|papa john'?s|little caesars|marion'?s|cassano'?s|marco'?s|donatos|old scratch)\b": "Pizza",
-    r"\b(first watch|legacy pancake|original pancake|waffle house)\b": "Breakfast",
+    r"\b(better blend|currito|clean eatz|corelife|bibibop|tropical smoothie|smoothie king|pulp juice|playa bowls)\b": (
+        "Health Bowls"
+    ),
+    r"\b(taste of jerusalem|anatolian grill|al-madina|cedar land|cedarland|taziki'?s|pita pit|naf naf|halal guys|gyro palace)\b": (
+        "Mediterranean"
+    ),
+    r"\b(taco bell|chipotle|qdoba|del taco|moe's|agave & rye|victor'?s taco|el toro|chiapas|sueño|taqueria)\b": (
+        "Mexican"
+    ),
+    r"\b(mcdonald'?s|burger king|wendy'?s|culver'?s|five guys|sonic|white castle|smashburger)\b": (
+        "American"
+    ),
+    r"\b(chick-fil-a|kfc|popeyes|raising cane'?s|church'?s|wingstop|roosters)\b": (
+        "American"
+    ),
+    r"\b(arby'?s|subway|jersey mike'?s|jimmy john'?s|firehouse subs|penn station|mcalister'?s)\b": (
+        "Sandwiches"
+    ),
+    r"\b(domino'?s|pizza hut|papa john'?s|little caesars|marion'?s|cassano'?s|marco'?s|donatos|old scratch)\b": (
+        "Pizza"
+    ),
+    r"\b(first watch|legacy pancake|original pancake|waffle house)\b": (
+        "Breakfast"
+    ),
     r"\b(city barbecue|city bbq)\b": "Barbecue",
 }
 
@@ -83,7 +101,9 @@ GLOBAL_CSS = """
     .stButton>button:active {
         transform: scale(0.97);
     }
-    button[key="header_home_btn"] {
+    
+    /* Matches ANY button key containing 'home_btn' */
+    button[key*="home_btn"] {
         background: transparent !important;
         background-color: transparent !important;
         border: none !important;
@@ -100,11 +120,12 @@ GLOBAL_CSS = """
         cursor: pointer !important;
         transition: color 0.15s ease, transform 0.1s ease !important;
     }
-    button[key="header_home_btn"]:hover {
+    button[key*="home_btn"]:hover {
         color: #f8fafc !important;
         background: transparent !important;
         transform: scale(1.06) !important;
     }
+
     div[data-testid="stRadio"], 
     div[data-testid="stSlider"],
     hr {
