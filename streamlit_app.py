@@ -338,8 +338,10 @@ elif st.session_state.screen == "list":
   render_header_nav(key="nav_home_list")
 
   st.markdown(
-      "<div style='text-align: center; margin-bottom: 12px;'><h2"
-      " style='margin-top: 0px;'>📍 Local Restaurants</h2></div>",
+      "<div style='text-align: center; margin-bottom: 16px;'><h2"
+      " style='margin-top: 0px;'>📍 Local Restaurants</h2><p style='color:"
+      " #6b7280; font-size: 0.88rem; margin-top: -6px;'>Explore all spots near"
+      f" {st.session_state.single_location_input}</p></div>",
       unsafe_allow_html=True,
   )
 
@@ -349,64 +351,108 @@ elif st.session_state.screen == "list":
   for p in all_raw:
     p["drive_time"] = estimate_drive_mins(lat, lng, p["lat"], p["lng"])
 
-  col_s1, col_s2 = st.columns([1.5, 1])
-  with col_s1:
-    search_kw = st.text_input(
-        "🔍 Search Name/Dish",
-        placeholder="e.g. tacos, pizza...",
-        label_visibility="collapsed",
-    )
-  with col_s2:
-    sort_by = st.selectbox(
-        "Sort",
-        ["🚗 Closest", "⭐ Rating", "🔥 Reviews"],
-        label_visibility="collapsed",
-    )
+  # 1. Search Box with Clear Label
+  search_kw = st.text_input(
+      "🔍 Search by Name, Dish, or Keyword",
+      placeholder="e.g. tacos, burgers, pizza, sushi...",
+  )
 
-  c_f1, c_f2 = st.columns(2)
-  with c_f1:
+  # 2. Main Filters with Distinct Labels
+  col_cuis, col_price = st.columns(2)
+  with col_cuis:
     chosen_cuisine = st.selectbox(
-        "Cuisine", ["All Cuisines"] + ALL_CUISINES, label_visibility="collapsed"
-    )
-  with c_f2:
-    chosen_price = st.selectbox(
-        "Price",
-        ["All Prices", "$", "$$", "$$$", "$$$$"],
-        label_visibility="collapsed",
+        "🍽️ Cuisine Style", ["All Cuisines"] + ALL_CUISINES
     )
 
-  filtered = all_raw
+  with col_price:
+    price_options = {
+        "All Price Levels": None,
+        "$ (Budget / Under $15)": "$",
+        "$$ (Casual / $15–$30)": "$$",
+        "$$$ (Upscale / $30–$60)": "$$$",
+        "$$$$ (Fine Dining / $60+)": "$$$$",
+    }
+    chosen_price_label = st.selectbox("💲 Price Range", list(price_options.keys()))
+    chosen_price = price_options[chosen_price_label]
+
+  # 3. Sort & Drive Time Labels
+  col_sort, col_drive = st.columns(2)
+  with col_sort:
+    sort_by = st.selectbox(
+        "⚡ Sort Results By",
+        [
+            "🚗 Closest Drive Time",
+            "⭐ Highest Customer Rating",
+            "🔥 Most Reviews",
+        ],
+    )
+
+  with col_drive:
+    dir_max_drive = st.select_slider(
+        "🚗 Maximum Drive Distance",
+        options=[5, 10, 15, 20, 25, 30, 35],
+        value=st.session_state.max_drive,
+        format_func=lambda x: f"{x} mins",
+    )
+
+  # 4. Service Option Checkboxes with Explicit Labels
+  col_t1, col_t2 = st.columns(2)
+  with col_t1:
+    only_open = st.checkbox("🕒 Open Right Now", value=False)
+  with col_t2:
+    only_dine = st.checkbox("🍴 Sit-Down Dining Only", value=False)
+
+  # 5. Apply All Active Filters
+  filtered = [p for p in all_raw if p["drive_time"] <= dir_max_drive]
+
+  if only_open:
+    filtered = [p for p in filtered if p.get("open_now", True)]
+
+  if only_dine:
+    filtered = [p for p in filtered if p.get("dine_in", True)]
+
   if search_kw:
-    kw = search_kw.lower()
+    kw = search_kw.lower().strip()
     filtered = [
         p
         for p in filtered
         if kw in p["name"].lower()
         or kw in p["cuisine"].lower()
         or kw in p["meal_type"].lower()
+        or kw in p["desc"].lower()
     ]
+
   if chosen_cuisine != "All Cuisines":
     filtered = [
         p for p in filtered if chosen_cuisine.lower() in p["cuisine"].lower()
     ]
-  if chosen_price != "All Prices":
+
+  if chosen_price:
     filtered = [p for p in filtered if p.get("price") == chosen_price]
 
   unique_list = consolidate_chains(filtered)
 
-  if sort_by == "🚗 Closest":
-    unique_list.sort(key=lambda x: x["drive_time"])
-  elif sort_by == "⭐ Rating":
+  # 6. Apply Sorting
+  if "Closest" in sort_by:
+    unique_list.sort(key=lambda x: (x["drive_time"], -x["rating"]))
+  elif "Highest" in sort_by:
     unique_list.sort(key=lambda x: (-x["rating"], x["drive_time"]))
   else:
     unique_list.sort(key=lambda x: (-x["reviews"], -x["rating"]))
 
+  # 7. Summary Count
   st.markdown(
-      f"<p style='color: #6b7280; font-size: 0.88rem; margin-top: 4px;"
+      f"<p style='color: #6b7280; font-size: 0.88rem; margin-top: 14px;"
       f" margin-bottom: 12px;'>Showing <b>{len(unique_list)}</b> restaurants"
-      " near your location</p>",
+      f" within {dir_max_drive} mins of your location</p>",
       unsafe_allow_html=True,
   )
+
+  if not unique_list:
+    st.info(
+        "No restaurants matched these specific filters. Try expanding your"
+        " drive distance or clearing the cuisine filter."
+    )
 
   for r in unique_list:
     render_directory_card(r)
