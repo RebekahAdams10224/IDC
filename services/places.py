@@ -7,9 +7,7 @@ import streamlit as st
 
 
 def normalize_brand_name(name):
-  clean = re.sub(
-      r"\s*-\s*[A-Z][a-zA-Z\s]+.*", "", name
-  )  # Strip city/neighborhood appendages dynamically
+  clean = re.sub(r"\s*-\s*[A-Z][a-zA-Z\s]+.*", "", name)
   clean = re.sub(r"\s*#\d+.*", "", clean)
   clean = re.sub(r"\s*\(.*?\)", "", clean)
   return clean.strip()
@@ -158,8 +156,36 @@ def parse_price(price_level_str):
       "PRICE_LEVEL_EXPENSIVE": "$$$",
       "PRICE_LEVEL_VERY_EXPENSIVE": "$$$$",
   }
-  # Default unrated places to "$$" so local diners & mom-and-pops aren't excluded from $ or $$ filters
   return mapping.get(price_level_str, "$$")
+
+
+def generate_smart_description(name, cuisine, meal_type, rating, reviews, price, dine_in):
+  """Synthesizes a rich, personalized description when Google omits editorial summaries."""
+  # 1. Atmosphere / Format
+  if price in ["$$$", "$$$$"]:
+    atmosphere = "Upscale dining experience"
+  elif dine_in:
+    atmosphere = "Casual sit-down eatery"
+  else:
+    atmosphere = "Fast-casual spot"
+
+  # 2. Food focus
+  if meal_type != "Comfort Food" and meal_type.lower() not in cuisine.lower():
+    food_highlight = f"known for {cuisine.lower()} specialties and {meal_type.lower()}"
+  else:
+    food_highlight = f"specializing in freshly prepared {cuisine.lower()} cuisine"
+
+  # 3. Community standing
+  if rating >= 4.5 and reviews >= 100:
+    reputation = f"A community favorite with a stellar {rating}★ rating."
+  elif reviews >= 300:
+    reputation = f"Highly popular destination with over {reviews} local reviews."
+  elif rating >= 4.0:
+    reputation = f"Great spot holding a {rating}★ rating."
+  else:
+    reputation = "Popular neighborhood dining option."
+
+  return f"{atmosphere} {food_highlight}. {reputation}"
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
@@ -192,7 +218,6 @@ def fetch_places_cached(api_key, lat, lng):
 
   for q in queries:
     payload = {
-        # Dynamically searches the coordinates wherever you are in the US!
         "textQuery": q,
         "locationBias": {
             "circle": {
@@ -221,9 +246,24 @@ def fetch_places_cached(api_key, lat, lng):
         raw_name = p.get("displayName", {}).get("text", "Unknown")
         ptype = p.get("primaryType", "")
         types = p.get("types", [])
-        desc = p.get("editorialSummary", {}).get(
-            "text", "Local neighborhood favorite."
-        )
+        
+        rating = p.get("rating", 0.0)
+        reviews = p.get("userRatingCount", 0)
+        price = parse_price(p.get("priceLevel"))
+        dine_in = p.get("dineIn", True)
+        
+        cuisine = extract_cuisine(raw_name, ptype, types)
+        meal_type = extract_meal_type(raw_name, "", types)
+
+        # Use editorialSummary if Google provides it; otherwise generate a smart description
+        google_summary = p.get("editorialSummary", {}).get("text", "").strip()
+        if google_summary:
+          desc = google_summary
+        else:
+          desc = generate_smart_description(
+              raw_name, cuisine, meal_type, rating, reviews, price, dine_in
+          )
+
         open_now = (
             p.get("currentOpeningHours", {}).get("openNow", True)
             if p.get("currentOpeningHours")
@@ -236,13 +276,13 @@ def fetch_places_cached(api_key, lat, lng):
             "brand_name": normalize_brand_name(raw_name),
             "lat": loc.get("latitude"),
             "lng": loc.get("longitude"),
-            "rating": p.get("rating", 0.0),
-            "reviews": p.get("userRatingCount", 0),
-            "price": parse_price(p.get("priceLevel")),
-            "cuisine": extract_cuisine(raw_name, ptype, types),
-            "meal_type": extract_meal_type(raw_name, desc, types),
+            "rating": rating,
+            "reviews": reviews,
+            "price": price,
+            "cuisine": cuisine,
+            "meal_type": meal_type,
             "desc": desc,
-            "dine_in": p.get("dineIn", True),
+            "dine_in": dine_in,
             "address": p.get("formattedAddress", ""),
             "phone": p.get("nationalPhoneNumber", ""),
             "website": p.get("websiteUri", ""),
