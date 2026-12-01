@@ -1,97 +1,123 @@
-"""Interactive 1-Tap Tri-State Cuisine Grid Component.
+"""Interactive 1-tap Tri-State Cuisine Matrix."""
 
-Restores the exact equidistant, colored layout from img_3.
-"""
-
+import json
 from config import ALL_CUISINES
 import streamlit as st
+import streamlit.components.v1 as components
 
 
 def render_cuisine_grid():
-  if "cuisine_states" not in st.session_state:
-    st.session_state.cuisine_states = {c: 0 for c in ALL_CUISINES}
-
-  # Build specific CSS for each tile by its exact button key
-  styles = [
-      """
-        /* 1. Base Equal-Sized Sleek Slate-Blue Tiles (img_3) */
-        div[data-testid="stHorizontalBlock"] button {
-            background-color: #1e293b !important;
-            background: #1e293b !important;
-            border: 1px solid #334155 !important;
-            border-radius: 12px !important;
-            height: 3rem !important;
-            min-height: 3rem !important;
-            color: #f1f5f9 !important;
-            font-size: 0.95rem !important;
-            font-weight: 500 !important;
-            box-shadow: 0 2px 5px rgba(0,0,0,0.2) !important;
-            transition: all 0.15s ease !important;
-            width: 100% !important;
-            margin: 0 !important;
-        }
-        div[data-testid="stHorizontalBlock"] button:hover {
-            background-color: #334155 !important;
-            border-color: #475569 !important;
-            color: #ffffff !important;
-        }
-        div[data-testid="stHorizontalBlock"] button p {
-            color: #f1f5f9 !important;
-            font-weight: 500 !important;
-        }
-    """
+  cuisines_init = [
+      {"name": c, "state": st.session_state.cuisine_states[c]}
+      for c in ALL_CUISINES
   ]
+  cuisines_json_str = json.dumps(cuisines_init)
 
-  for i, c in enumerate(ALL_CUISINES):
-    val = st.session_state.cuisine_states.get(c, 0)
-    key_name = f"c_btn_{i}"
+  grid_component_html = f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <style>
+        * {{
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+            user-select: none;
+            touch-action: manipulation;
+            -webkit-tap-highlight-color: transparent;
+        }}
+        body {{
+            background: transparent;
+            padding: 0px 2px;
+        }}
+        .grid {{
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 8px;
+            width: 100%;
+        }}
+        .tile {{
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+            height: 56px;
+            border-radius: 15px;
+            font-weight: 700;
+            font-size: 13.5px;
+            padding: 4px;
+            cursor: pointer;
+            color: #ffffff;
+            border: 2px solid rgba(255, 255, 255, 0.85);
+            box-shadow: 0 4px 10px rgba(0,0,0,0.15);
+            transition: transform 0.05s ease;
+        }}
+        .tile:active {{
+            transform: scale(0.93);
+        }}
+        .state-0 {{
+            background-color: #0284c7 !important;
+        }}
+        .state-1 {{
+            background-color: #10b981 !important;
+            border-color: #ffffff !important;
+            box-shadow: 0 0 12px rgba(16, 185, 129, 0.7) !important;
+        }}
+        .state-neg1 {{
+            background-color: #ef4444 !important;
+            border-color: #ffffff !important;
+            box-shadow: 0 0 12px rgba(239, 68, 68, 0.7) !important;
+        }}
+    </style>
+    </head>
+    <body>
+        <div class="grid" id="cuisine-grid"></div>
 
-    if val == 1:
-      # 2. VIBRANT GREEN (CRAVING)
-      styles.append(f"""
-                div[data-testid="stHorizontalBlock"] button[key="{key_name}"],
-                div[data-testid="stHorizontalBlock"] div:has(button[key="{key_name}"]) button {{
-                    background-color: #16a34a !important;
-                    background: #16a34a !important;
-                    border: 1.5px solid #22c55e !important;
-                    color: #ffffff !important;
-                    box-shadow: 0 4px 14px rgba(22, 163, 74, 0.4) !important;
-                }}
-                div[data-testid="stHorizontalBlock"] div:has(button[key="{key_name}"]) button p {{
-                    color: #ffffff !important;
-                    font-weight: 700 !important;
-                }}
-            """)
-    elif val == -1:
-      # 3. VIBRANT RED (VETO)
-      styles.append(f"""
-                div[data-testid="stHorizontalBlock"] button[key="{key_name}"],
-                div[data-testid="stHorizontalBlock"] div:has(button[key="{key_name}"]) button {{
-                    background-color: #dc2626 !important;
-                    background: #dc2626 !important;
-                    border: 1.5px solid #ef4444 !important;
-                    color: #ffffff !important;
-                    box-shadow: 0 4px 14px rgba(220, 38, 38, 0.4) !important;
-                }}
-                div[data-testid="stHorizontalBlock"] div:has(button[key="{key_name}"]) button p {{
-                    color: #ffffff !important;
-                    font-weight: 700 !important;
-                }}
-            """)
+        <script>
+            let items = {cuisines_json_str};
 
-  st.markdown(f"<style>{''.join(styles)}</style>", unsafe_allow_html=True)
+            function syncWithParent() {{
+                const stateMap = {{}};
+                items.forEach(i => stateMap[i.name] = i.state);
+                const jsonStr = encodeURIComponent(JSON.stringify(stateMap));
+                window.parent.history.replaceState(null, '', '?grid_data=' + jsonStr);
+            }}
 
-  # Render in clean 3-column rows (no markdown divs around buttons)
-  cols = st.columns(3)
-  for i, cuisine in enumerate(ALL_CUISINES):
-    col = cols[i % 3]
-    with col:
-      if st.button(cuisine, key=f"c_btn_{i}", use_container_width=True):
-        val = st.session_state.cuisine_states.get(cuisine, 0)
-        if val == 0:
-          st.session_state.cuisine_states[cuisine] = 1
-        elif val == 1:
-          st.session_state.cuisine_states[cuisine] = -1
-        else:
-          st.session_state.cuisine_states[cuisine] = 0
-        st.rerun()
+            function render() {{
+                const container = document.getElementById('cuisine-grid');
+                container.innerHTML = '';
+                items.forEach((item, idx) => {{
+                    const el = document.createElement('div');
+                    const cssClass = item.state === 1 ? 'state-1' : (item.state === -1 ? 'state-neg1' : 'state-0');
+                    el.className = 'tile ' + cssClass;
+                    
+                    let prefix = '';
+                    if (item.state === 1) prefix = '✓ ';
+                    if (item.state === -1) prefix = '✕ ';
+                    el.innerText = prefix + item.name;
+
+                    el.onpointerdown = (e) => {{
+                        e.preventDefault();
+                        if (item.state === 0) item.state = 1;
+                        else if (item.state === 1) item.state = -1;
+                        else item.state = 0;
+                        
+                        const nextClass = item.state === 1 ? 'state-1' : (item.state === -1 ? 'state-neg1' : 'state-0');
+                        el.className = 'tile ' + nextClass;
+                        let p = '';
+                        if (item.state === 1) p = '✓ ';
+                        if (item.state === -1) p = '✕ ';
+                        el.innerText = p + item.name;
+                        syncWithParent();
+                    }};
+                    container.appendChild(el);
+                }});
+            }}
+            render();
+        </script>
+    </body>
+    </html>
+    """
+  components.html(grid_component_html, height=395)
