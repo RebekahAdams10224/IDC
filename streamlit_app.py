@@ -45,53 +45,129 @@ init_session_state()
 # SCREEN 1: Setup & Starting Gate
 # ==========================================
 if st.session_state.screen == "setup":
-    st.markdown("<div style='text-align: center; margin-bottom: 20px;'><h1>🍽️ Food Duel</h1><p style='color: #6b7280; margin-top: -8px;'>Cure food indecision in under 60 seconds.</p></div>", unsafe_allow_html=True)
+  st.markdown(
+      "<div style='text-align: center; margin-bottom: 20px;'><h1>🍽️ Food"
+      " Duel</h1><p style='color: #6b7280; margin-top: -8px;'>Cure food"
+      " indecision in under 60 seconds.</p></div>",
+      unsafe_allow_html=True,
+  )
 
-    loc_mode = st.radio(
-        "Location Mode",
-        ["📍 Current Device Location", "✏️ Type Address"],
-        index=0 if st.session_state.location_mode == "📍 Current Device Location" else 1,
-        key="loc_selector_radio",
-        horizontal=True,
-        label_visibility="collapsed"
+  loc_mode = st.radio(
+      "Location Mode",
+      ["📍 Current Device Location", "✏️ Type Address"],
+      index=(
+          0
+          if st.session_state.location_mode == "📍 Current Device Location"
+          else 1
+      ),
+      key="loc_selector_radio",
+      horizontal=True,
+      label_visibility="collapsed",
+  )
+  st.session_state.location_mode = loc_mode
+
+  # High-Accuracy HTML5 Hardware GPS Locator
+  if loc_mode == "📍 Current Device Location":
+    gps_lat = st.query_params.get("gps_lat")
+    gps_lng = st.query_params.get("gps_lng")
+
+    if gps_lat and gps_lng:
+      try:
+        lat_f = float(gps_lat)
+        lng_f = float(gps_lng)
+        if (
+            "device_coords" not in st.session_state
+            or st.session_state.device_coords != (lat_f, lng_f)
+        ):
+          st.session_state.device_coords = (lat_f, lng_f)
+          real_addr = reverse_geocode_coords(API_KEY, lat_f, lng_f)
+          st.session_state.device_gps_address = real_addr
+          st.session_state.single_location_input = real_addr
+          fetch_places_cached.clear()  # PURGE STALE CACHE
+      except Exception:
+        pass
+
+    if "device_coords" not in st.session_state:
+      st.components.v1.html(
+          """
+            <script>
+            if (navigator.geolocation) {
+                navigator.geolocation.getCurrentPosition(
+                    (position) => {
+                        const lat = position.coords.latitude;
+                        const lng = position.coords.longitude;
+                        const currentUrl = new URL(window.parent.location.href);
+                        currentUrl.searchParams.set("gps_lat", lat);
+                        currentUrl.searchParams.set("gps_lng", lng);
+                        window.parent.location.href = currentUrl.toString();
+                    },
+                    (error) => {
+                        console.log("GPS error: " + error.message);
+                    },
+                    { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
+                );
+            }
+            </script>
+            """,
+          height=0,
+          width=0,
+      )
+
+  # Text Input with direct key binding
+  if loc_mode == "📍 Current Device Location":
+    current_val = st.session_state.get(
+        "single_location_input"
+    ) or "Locating your device..."
+    st.text_input(
+        "Address", value=current_val, disabled=True, label_visibility="collapsed"
     )
-
-    if loc_mode != st.session_state.location_mode:
-        st.session_state.location_mode = loc_mode
-        if loc_mode == "📍 Current Device Location":
-            st.session_state.single_location_input = st.session_state.device_gps_address
-        else:
-            st.session_state.single_location_input = st.session_state.typed_address
-        st.rerun()
-
-    addr_val = st.text_input(
+  else:
+    typed_val = st.text_input(
         "Address",
-        value=st.session_state.single_location_input,
-        label_visibility="collapsed"
+        value=st.session_state.get("typed_address", ""),
+        placeholder="Enter city, state or address (e.g. Austin, TX or Chicago,"
+        " IL)",
+        key="manual_address_box",
+        label_visibility="collapsed",
     )
-    if loc_mode == "✏️ Type Address":
-        st.session_state.typed_address = addr_val
-    st.session_state.single_location_input = addr_val
+    if typed_val != st.session_state.get("typed_address", ""):
+      st.session_state.typed_address = typed_val
+      st.session_state.single_location_input = typed_val
+      fetch_places_cached.clear()  # PURGE STALE CACHE ON ADDRESS CHANGE
 
-    st.write("")
-    st.session_state.max_drive = st.select_slider(
-        "🚗 Maximum Drive Tolerance",
-        options=[5, 10, 15, 20, 25, 30],
-        value=st.session_state.max_drive,
-        format_func=lambda x: f"{x} mins"
-    )
+  st.write("")
+  st.session_state.max_drive = st.select_slider(
+      "🚗 Maximum Drive Tolerance",
+      options=[5, 10, 15, 20, 25, 30],
+      value=st.session_state.max_drive,
+      format_func=lambda x: f"{x} mins",
+  )
 
-    st.session_state.open_now_only = st.toggle("🕒 Open Right Now Only", value=st.session_state.open_now_only)
+  st.session_state.open_now_only = st.toggle(
+      "🕒 Open Right Now Only", value=st.session_state.open_now_only
+  )
 
-    st.write("")
+  st.write("")
 
-    if st.button("⚔️ Start Food Duel!", type="primary", use_container_width=True):
-        st.session_state.screen = "cuisine_grid"
-        st.rerun()
+  if st.button("⚔️ Start Food Duel!", type="primary", use_container_width=True):
+    loc_final = st.session_state.get("single_location_input", "").strip()
+    if not loc_final or loc_final == "Locating your device...":
+      st.error(
+          "Please enter a city, state, or address, or allow device location."
+      )
+    else:
+      st.session_state.screen = "cuisine_grid"
+      st.rerun()
 
-    if st.button("👀 Browse All Local Restaurants", use_container_width=True):
-        st.session_state.screen = "list"
-        st.rerun()
+  if st.button("👀 Browse All Local Restaurants", use_container_width=True):
+    loc_final = st.session_state.get("single_location_input", "").strip()
+    if not loc_final or loc_final == "Locating your device...":
+      st.error(
+          "Please enter a city, state, or address, or allow device location."
+      )
+    else:
+      st.session_state.screen = "list"
+      st.rerun()
 
 # ==========================================
 # SCREEN 1B: Cuisine & Meal Preferences Grid
