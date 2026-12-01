@@ -53,29 +53,37 @@ def get_filtered_pool_for_duel():
     if st.session_state.budget:
         filtered = [p for p in filtered if p.get("price") in st.session_state.budget]
 
-    # 5. Dish Filter (optional specific dish craving)
+    # 5. Dish Filter
     if st.session_state.selected_meals:
         filtered = [
             p for p in filtered
             if p["meal_type"] in st.session_state.selected_meals
         ]
 
-    # 6. Tri-State Cuisine Moods (STRICTLY matches p["cuisine"] field only)
-    green_cuisines = [c.lower() for c, state in st.session_state.cuisine_states.items() if state == 1]
-    red_cuisines = [c.lower() for c, state in st.session_state.cuisine_states.items() if state == -1]
+    # 6. Tri-State Cuisine Moods (STRICTLY p["cuisine"])
+    green_cuisines = [
+        c.strip().lower() 
+        for c, state in st.session_state.cuisine_states.items() 
+        if state == 1
+    ]
+    red_cuisines = [
+        c.strip().lower() 
+        for c, state in st.session_state.cuisine_states.items() 
+        if state == -1
+    ]
 
-    # MUST match at least one green craving (checks ONLY p["cuisine"])
+    # If any Green Craving is active, the restaurant's cuisine MUST match one of them
     if green_cuisines:
         filtered = [
             p for p in filtered
-            if p.get("cuisine", "").lower() in green_cuisines
+            if p.get("cuisine", "").strip().lower() in green_cuisines
         ]
 
-    # CANNOT match any red veto (checks ONLY p["cuisine"])
+    # If any Red Veto is active, the restaurant's cuisine CANNOT match
     if red_cuisines:
         filtered = [
             p for p in filtered
-            if p.get("cuisine", "").lower() not in red_cuisines
+            if p.get("cuisine", "").strip().lower() not in red_cuisines
         ]
 
     unique_brands = consolidate_chains(filtered)
@@ -86,6 +94,7 @@ def get_filtered_pool_for_duel():
 def start_duel_from_pool():
     unique_brands = get_filtered_pool_for_duel()
 
+    # Never substitute other cuisines! Only duel if at least 2 matching spots exist
     if len(unique_brands) < 2:
         return False
 
