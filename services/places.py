@@ -8,11 +8,8 @@ import streamlit as st
 
 def normalize_brand_name(name):
   clean = re.sub(
-      r"\s*-\s*(Centerville|Dayton|Kettering|Miamisburg|Springboro|Beavercreek|Cornerstone|Wilmington|Lebanon|Bellbrook|Washington Township|Fairborn).*",
-      "",
-      name,
-      flags=re.IGNORECASE,
-  )
+      r"\s*-\s*[A-Z][a-zA-Z\s]+.*", "", name
+  )  # Strip city/neighborhood appendages dynamically
   clean = re.sub(r"\s*#\d+.*", "", clean)
   clean = re.sub(r"\s*\(.*?\)", "", clean)
   return clean.strip()
@@ -161,6 +158,7 @@ def parse_price(price_level_str):
       "PRICE_LEVEL_EXPENSIVE": "$$$",
       "PRICE_LEVEL_VERY_EXPENSIVE": "$$$$",
   }
+  # Default unrated places to "$$" so local diners & mom-and-pops aren't excluded from $ or $$ filters
   return mapping.get(price_level_str, "$$")
 
 
@@ -178,75 +176,79 @@ def fetch_places_cached(api_key, lat, lng):
       ),
   }
   queries = [
-      "top dinner restaurants",
-      "popular lunch restaurants",
-      "casual dining spots",
-      "mediterranean greek gyro falafel",
-      "indian restaurant curry tikka",
-      "asian restaurant sushi thai ramen chinese",
-      "pizza italian pasta",
-      "mexican tacos burritos",
-      "bbq burgers wings smokehouse",
-      "breakfast brunch cafe diner",
-      "steakhouse seafood",
-      "healthy bowls smoothies salads",
+      "restaurants",
+      "popular dinner restaurants",
+      "lunch casual dining",
+      "pizza and italian food",
+      "mexican food tacos",
+      "burgers and wings",
+      "asian restaurant sushi chinese",
+      "cafe breakfast brunch",
+      "bbq smokehouse",
+      "seafood steakhouse",
   ]
   seen = set()
   restaurants = []
 
   for q in queries:
     payload = {
-        "textQuery": f"{q} near Centerville, OH",
+        # Dynamically searches the coordinates wherever you are in the US!
+        "textQuery": q,
         "locationBias": {
             "circle": {
                 "center": {"latitude": lat, "longitude": lng},
-                "radius": 32000.0,
+                "radius": 35000.0,
             }
         },
         "maxResultCount": 20,
     }
-    resp = requests.post(url, headers=headers, json=payload)
-    if resp.status_code != 200:
-      continue
-    for p in resp.json().get("places", []):
-      pid = p.get("id")
-      if (
-          not pid
-          or pid in seen
-          or p.get("businessStatus")
-          in ["CLOSED_PERMANENTLY", "CLOSED_TEMPORARILY"]
-      ):
+    try:
+      resp = requests.post(url, headers=headers, json=payload, timeout=5)
+      if resp.status_code != 200:
         continue
-      seen.add(pid)
-      loc = p.get("location", {})
-      raw_name = p.get("displayName", {}).get("text", "Unknown")
-      ptype = p.get("primaryType", "")
-      types = p.get("types", [])
-      desc = p.get("editorialSummary", {}).get(
-          "text", "Local neighborhood favorite."
-      )
-      open_now = (
-          p.get("currentOpeningHours", {}).get("openNow", True)
-          if p.get("currentOpeningHours")
-          else True
-      )
+      data = resp.json()
+      for p in data.get("places", []):
+        pid = p.get("id")
+        if (
+            not pid
+            or pid in seen
+            or p.get("businessStatus")
+            in ["CLOSED_PERMANENTLY", "CLOSED_TEMPORARILY"]
+        ):
+          continue
+        seen.add(pid)
+        loc = p.get("location", {})
+        raw_name = p.get("displayName", {}).get("text", "Unknown")
+        ptype = p.get("primaryType", "")
+        types = p.get("types", [])
+        desc = p.get("editorialSummary", {}).get(
+            "text", "Local neighborhood favorite."
+        )
+        open_now = (
+            p.get("currentOpeningHours", {}).get("openNow", True)
+            if p.get("currentOpeningHours")
+            else True
+        )
 
-      restaurants.append({
-          "place_id": pid,
-          "name": raw_name,
-          "brand_name": normalize_brand_name(raw_name),
-          "lat": loc.get("latitude"),
-          "lng": loc.get("longitude"),
-          "rating": p.get("rating", 0.0),
-          "reviews": p.get("userRatingCount", 0),
-          "price": parse_price(p.get("priceLevel")),
-          "cuisine": extract_cuisine(raw_name, ptype, types),
-          "meal_type": extract_meal_type(raw_name, desc, types),
-          "desc": desc,
-          "dine_in": p.get("dineIn", True),
-          "address": p.get("formattedAddress", ""),
-          "phone": p.get("nationalPhoneNumber", ""),
-          "website": p.get("websiteUri", ""),
-          "open_now": open_now,
-      })
+        restaurants.append({
+            "place_id": pid,
+            "name": raw_name,
+            "brand_name": normalize_brand_name(raw_name),
+            "lat": loc.get("latitude"),
+            "lng": loc.get("longitude"),
+            "rating": p.get("rating", 0.0),
+            "reviews": p.get("userRatingCount", 0),
+            "price": parse_price(p.get("priceLevel")),
+            "cuisine": extract_cuisine(raw_name, ptype, types),
+            "meal_type": extract_meal_type(raw_name, desc, types),
+            "desc": desc,
+            "dine_in": p.get("dineIn", True),
+            "address": p.get("formattedAddress", ""),
+            "phone": p.get("nationalPhoneNumber", ""),
+            "website": p.get("websiteUri", ""),
+            "open_now": open_now,
+        })
+    except Exception:
+      continue
+
   return restaurants
