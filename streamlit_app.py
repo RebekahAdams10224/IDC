@@ -230,80 +230,110 @@ elif st.session_state.screen == "duel":
 # SCREEN 3: Winner Podium
 # ==========================================
 elif st.session_state.screen == "winner":
-    render_header_nav(key="nav_home_winner")
-    w = st.session_state.duel_champion
+  render_header_nav(key="nav_home_winner")
+  w = st.session_state.duel_champion
 
-    if st.session_state.get("is_dice_roll", False):
-        st.markdown(
-            "<div style='text-align: center;'><h2>🎲 The Dice Has Spoken!</h2><p style='color: #6b7280; font-size: 0.9rem; margin-top: -6px;'>Here is your randomly selected spot</p></div>",
-            unsafe_allow_html=True
-        )
-    else:
-        st.markdown(
-            "<div style='text-align: center;'><h2>🎉 You Have a Winner!</h2><p style='color: #6b7280; font-size: 0.9rem; margin-top: -6px;'>Tournament Champion</p></div>",
-            unsafe_allow_html=True
-        )
+  if st.session_state.get("is_dice_roll", False):
+    st.markdown(
+        "<div style='text-align: center;'><h2>🎲 The Dice Has Spoken!</h2><p"
+        " style='color: #6b7280; font-size: 0.9rem; margin-top: -6px;'>Here is"
+        " your randomly selected spot</p></div>",
+        unsafe_allow_html=True,
+    )
+  else:
+    st.markdown(
+        "<div style='text-align: center;'><h2>🎉 You Have a Winner!</h2><p"
+        " style='color: #6b7280; font-size: 0.9rem; margin-top: -6px;'>Tournament"
+        " Champion</p></div>",
+        unsafe_allow_html=True,
+    )
 
-    st.markdown(f"""
-    <div class="food-card" style="border: 2px solid #2563eb; box-shadow: 0 10px 25px rgba(37,99,235,0.15); margin-top: 10px;">
-        <span class="badge badge-primary">{w['cuisine']}</span>
-        <span class="badge">{w['meal_type']}</span>
-        <span class="badge">{w['price']}</span>
-        <h2 style="margin-top: 8px; margin-bottom: 2px; color: #1e3a8a;">{w['name']}</h2>
-        <p style="color: #4b5563; font-size: 0.95rem; font-weight: 600; margin-bottom: 8px;">🚗 {w['drive_time']} mins away • ⭐ {w['rating']} ({w['reviews']} reviews)</p>
-        <p style="font-size: 0.92rem; color: #374151; margin-bottom: 12px;">{w['desc']}</p>
-        <div style="font-size: 0.85rem; color: #6b7280; border-top: 1px solid #f1f5f9; padding-top: 10px;">
-            <p style="margin-bottom: 3px;">📍 {w['address']}</p>
-            {f"<p style='margin-bottom: 0px;'>📞 {w['phone']}</p>" if w['phone'] else ""}
-        </div>
-    </div>
-    """, unsafe_allow_html=True)
+  # Clean string concatenation prevents Python indentation markdown code-block bug
+  phone_html = (
+      f"<p style='margin-bottom: 0px;'>📞 {w['phone']}</p>"
+      if w.get("phone")
+      else ""
+  )
+  winner_card_html = (
+      f"<div class='food-card' style='border: 2px solid #2563eb; box-shadow:"
+      " 0 10px 25px rgba(37,99,235,0.15); margin-top: 10px;'>"
+      f"<span class='badge badge-primary'>{w.get('cuisine', '')}</span>"
+      f"<span class='badge'>{w.get('meal_type', '')}</span>"
+      f"<span class='badge'>{w.get('price', '$$')}</span>"
+      f"<h2 style='margin-top: 8px; margin-bottom: 2px; color:"
+      f" #1e3a8a;'>{w.get('name', '')}</h2>"
+      f"<p style='color: #4b5563; font-size: 0.95rem; font-weight: 600;"
+      f" margin-bottom: 8px;'>🚗 {w.get('drive_time', 10)} mins away • ⭐"
+      f" {w.get('rating', 4.3)} ({w.get('reviews', 100)} reviews)</p>"
+      f"<p style='font-size: 0.92rem; color: #374151; margin-bottom:"
+      f" 12px;'>{w.get('desc', '')}</p>"
+      f"<div style='font-size: 0.85rem; color: #6b7280; border-top: 1px solid"
+      " #f1f5f9; padding-top: 10px;'>"
+      f"<p style='margin-bottom: 3px;'>📍 {w.get('address', '')}</p>"
+      f"{phone_html}"
+      f"</div>"
+      f"</div>"
+  )
+  st.markdown(winner_card_html, unsafe_allow_html=True)
 
-    nav_url = f"https://www.google.com/maps/dir/?api=1&destination={w['lat']},{w['lng']}"
-    st.markdown(f"""
-    <a href="{nav_url}" target="_blank" style="text-decoration: none;">
-        <button style="width: 100%; border-radius: 14px; height: 3.2rem; font-size: 1.05rem; font-weight: 600; background-color: #2563eb; color: white; border: none; cursor: pointer; box-shadow: 0 4px 12px rgba(37,99,235,0.25); margin-bottom: 12px;">
-            🗺️ Start Navigation in Google Maps
-        </button>
-    </a>
-    """, unsafe_allow_html=True)
+  nav_url = f"https://www.google.com/maps/dir/?api=1&destination={w['lat']},{w['lng']}"
+  nav_button_html = (
+      f"<a href='{nav_url}' target='_blank' style='text-decoration: none;'>"
+      "<button style='width: 100%; border-radius: 14px; height: 3.2rem;"
+      " font-size: 1.05rem; font-weight: 600; background-color: #2563eb; color:"
+      " white; border: none; cursor: pointer; box-shadow: 0 4px 12px"
+      " rgba(37,99,235,0.25); margin-bottom: 12px;'>"
+      "🗺️ Start Navigation in Google Maps"
+      "</button>"
+      "</a>"
+  )
+  st.markdown(nav_button_html, unsafe_allow_html=True)
 
-    if st.session_state.get("is_dice_roll", False):
-        c1, c2 = st.columns(2)
-        with c1:
-            st.markdown('<div class="btn-reroll-wrap">', unsafe_allow_html=True)
-            if st.button("🎲 Re-Roll Dice", key="dice_reroll_action", use_container_width=True):
-                matched = get_filtered_pool_for_duel()
-                if matched:
-                    other_options = [p for p in matched if p["place_id"] != w["place_id"]]
-                    st.session_state.duel_champion = random.choice(other_options if other_options else matched)
-                    st.rerun()
-            st.markdown('</div>', unsafe_allow_html=True)
+  if st.session_state.get("is_dice_roll", False):
+    c1, c2 = st.columns(2)
+    with c1:
+      st.markdown('<div class="btn-reroll-wrap">', unsafe_allow_html=True)
+      if st.button(
+          "🎲 Re-Roll Dice", key="dice_reroll_action", use_container_width=True
+      ):
+        pool = st.session_state.get(
+            "filtered_dice_pool"
+        ) or get_filtered_pool_for_duel()
+        if pool:
+          other_options = [p for p in pool if p["place_id"] != w["place_id"]]
+          st.session_state.duel_champion = random.choice(
+              other_options if other_options else pool
+          )
+          st.rerun()
+      st.markdown("</div>", unsafe_allow_html=True)
 
-        with c2:
-            st.markdown('<div class="btn-duel-wrap">', unsafe_allow_html=True)
-            if st.button("⚔️ Duel Instead", key="dice_duel_action", use_container_width=True):
-                st.session_state.is_dice_roll = False
-                success = start_duel_from_pool()
-                if success:
-                    st.rerun()
-            st.markdown('</div>', unsafe_allow_html=True)
+    with c2:
+      st.markdown('<div class="btn-duel-wrap">', unsafe_allow_html=True)
+      if st.button(
+          "⚔️ Duel Instead", key="dice_duel_action", use_container_width=True
+      ):
+        st.session_state.is_dice_roll = False
+        success = start_duel_from_pool()
+        if success:
+          st.rerun()
+      st.markdown("</div>", unsafe_allow_html=True)
 
-        if st.button("👀 Browse All Local Spots", use_container_width=True):
-            st.session_state.screen = "list"
-            st.rerun()
+    if st.button("👀 Browse All Local Spots", use_container_width=True):
+      st.session_state.screen = "list"
+      st.rerun()
 
-    else:
-        c1, c2 = st.columns(2)
-        with c1:
-            if st.button("⚔️ Play Again", use_container_width=True):
-                st.session_state.screen = "cuisine_grid"
-                start_duel_from_pool()
-                st.rerun()
-        with c2:
-            if st.button("👀 Browse All", use_container_width=True):
-                st.session_state.screen = "list"
-                st.rerun()
+  else:
+    c1, c2 = st.columns(2)
+    with c1:
+      if st.button("⚔️ Play Again", use_container_width=True):
+        st.session_state.screen = "cuisine_grid"
+        start_duel_from_pool()
+        st.rerun()
+    with c2:
+      if st.button("👀 Browse All", use_container_width=True):
+        st.session_state.screen = "list"
+        st.rerun()
+
 
 # ==========================================
 # SCREEN 4: Browse All Restaurants Directory (Unfiltered)
