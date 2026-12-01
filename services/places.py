@@ -1,12 +1,13 @@
 """
 Google Places API (v1 searchText) with multi-category search,
 dynamic global location support, semantic type & keyword classification,
-and Smart Descriptions.
+Smart Descriptions, and Human-in-the-Loop overrides.
 """
 
 import time
 import requests
 import streamlit as st
+from services.classifier_store import get_override
 
 SEARCH_RADIUS_METERS = 30000.0
 
@@ -97,29 +98,21 @@ GOOGLE_TYPE_TO_MEAL = {
 
 
 def classify_restaurant(name, primary_type, types, summary=""):
-    """
-    Classifies both cuisine and specific meal type with high accuracy
-    leveraging Places v1 semantic types, verified editorial summary, and keywords.
-    """
     text = f"{name} {summary}".lower()
     types_list = [primary_type] + (types or [])
     types_clean = [t.lower() for t in types_list if t]
 
-    # --- 1. CUISINE CLASSIFICATION ---
+    # 1. CUISINE
     cuisine = None
-
-    # A. Check Google Primary Type
     if primary_type in GOOGLE_TYPE_TO_CUISINE:
         cuisine = GOOGLE_TYPE_TO_CUISINE[primary_type]
 
-    # B. Check Google Secondary Types
     if not cuisine:
         for t in types_clean:
             if t in GOOGLE_TYPE_TO_CUISINE:
                 cuisine = GOOGLE_TYPE_TO_CUISINE[t]
                 break
 
-    # C. Keyword/Brand Overrides (for generic "restaurant" or mislabeled "american_restaurant")
     if not cuisine or cuisine == "American":
         if any(w in text for w in [
             "gyro", "gyros", "shawarma", "falafel", "kebab", "kabob", "pita",
@@ -174,9 +167,8 @@ def classify_restaurant(name, primary_type, types, summary=""):
     if not cuisine:
         cuisine = "American"
 
-    # --- 2. MEAL TYPE CLASSIFICATION ---
+    # 2. MEAL TYPE
     meal_type = None
-
     for t in types_clean:
         if t in GOOGLE_TYPE_TO_MEAL:
             meal_type = GOOGLE_TYPE_TO_MEAL[t]
@@ -214,7 +206,6 @@ def classify_restaurant(name, primary_type, types, summary=""):
         elif any(w in text for w in ["cake", "cookie", "pastry", "donut", "doughnut", "bakery", "ice cream"]):
             meal_type = "Dessert & Bakery"
         else:
-            # Semantic default mapped from cuisine
             cuisine_defaults = {
                 "Pizza": "Pizza & Calzones",
                 "Italian": "Pasta & Italian",
@@ -242,10 +233,6 @@ def classify_restaurant(name, primary_type, types, summary=""):
 
 
 def generate_smart_description(name, cuisine, service_type, rating, reviews, editorial_summary):
-    """
-    Returns Google's verified editorial summary if present;
-    otherwise creates an intelligent smart description based on cuisine, rating, and vibe.
-    """
     if editorial_summary and str(editorial_summary).strip() and str(editorial_summary).strip().lower() != "nan":
         return editorial_summary.strip()
 
@@ -291,11 +278,6 @@ def generate_smart_description(name, cuisine, service_type, rating, reviews, edi
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def fetch_places_cached(api_key, lat, lng, location_name=""):
-    """
-    Queries Google Places v1 searchText biased dynamically around coordinates.
-    Employs comprehensive category coverage and pagination (nextPageToken) to
-    retrieve all local dining establishments within the driving radius.
-    """
     if not api_key:
         return []
 
@@ -344,7 +326,6 @@ def fetch_places_cached(api_key, lat, lng, location_name=""):
             "maxResultCount": 20,
         }
 
-        # Retrieve up to 2 pages (up to 40 spots) per search category
         page_count = 0
         while payload and page_count < 2:
             page_count += 1
@@ -376,9 +357,17 @@ def fetch_places_cached(api_key, lat, lng, location_name=""):
                     )
                     price_lvl = p.get("priceLevel", "")
 
-                    cuisine, meal_type = classify_restaurant(
-                        display_name, primary_type, types, editorial_summary
-                    )
+                    # Check persistent overrides first
+                    override = get_override(place_id, display_name)
+                    if override:
+                        cuisine = override["cuisine"]
+                        meal_type = override["meal_type"]
+                        is_verified = True
+                    else:
+                        cuisine, meal_type = classify_restaurant(
+                            display_name, primary_type, types, editorial_summary
+                        )
+                        is_verified = False
 
                     service_type = determine_service_type(
                         display_name,
@@ -407,6 +396,8 @@ def fetch_places_cached(api_key, lat, lng, location_name=""):
                         "name": display_name,
                         "cuisine": cuisine,
                         "meal_type": meal_type,
+                        "primary_type": primary_type,
+                        "types": types,
                         "service_type": service_type,
                         "price": price,
                         "rating": rating,
@@ -418,6 +409,7 @@ def fetch_places_cached(api_key, lat, lng, location_name=""):
                         "lng": loc.get("longitude", lng),
                         "open_now": True,
                         "dine_in": "Dine-in" in service_type,
+                        "verified": is_verified,
                     })
 
                 next_token = data.get("nextPageToken")
