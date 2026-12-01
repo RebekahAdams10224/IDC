@@ -1,14 +1,14 @@
-"""Application constants, style definitions, and categories."""
+"""
+Application constants, style definitions, and categories.
+"""
 
 import os
 import streamlit as st
 
-# API Key
-API_KEY = st.secrets.get("GOOGLE_MAPS_API_KEY") or os.environ.get(
-    "GOOGLE_MAPS_API_KEY"
-)
+# 1. API Key
+API_KEY = st.secrets.get("GOOGLE_MAPS_API_KEY") or os.environ.get("GOOGLE_MAPS_API_KEY")
 
-# Supported Cuisines & Dish Types
+# 2. Supported Cuisines & Dish Types
 ALL_CUISINES = [
     "American",
     "Asian",
@@ -49,41 +49,25 @@ ALL_MEAL_TYPES = [
 
 PRICE_HIERARCHY = ["$", "$$", "$$$", "$$$$"]
 
-# Brand Regex Classifiers
+# 3. Brand Regex Classifiers
 BRAND_CUISINE_MAP = {
-    r"\b(better blend|currito|clean eatz|corelife|bibibop|tropical smoothie|smoothie king|pulp juice|playa bowls)\b": (
-        "Health Bowls"
-    ),
-    r"\b(taste of jerusalem|anatolian grill|al-madina|cedar land|cedarland|taziki'?s|pita pit|naf naf|halal guys|gyro palace)\b": (
-        "Mediterranean"
-    ),
-    r"\b(taco bell|chipotle|qdoba|del taco|moe's|agave & rye|victor'?s taco|el toro|chiapas|sueño|taqueria)\b": (
-        "Mexican"
-    ),
-    r"\b(mcdonald'?s|burger king|wendy'?s|culver'?s|five guys|sonic|white castle|smashburger)\b": (
-        "American"
-    ),
-    r"\b(chick-fil-a|kfc|popeyes|raising cane'?s|church'?s|wingstop|roosters)\b": (
-        "American"
-    ),
-    r"\b(arby'?s|subway|jersey mike'?s|jimmy john'?s|firehouse subs|penn station|mcalister'?s)\b": (
-        "Sandwiches"
-    ),
-    r"\b(domino'?s|pizza hut|papa john'?s|little caesars|marion'?s|cassano'?s|marco'?s|donatos|old scratch)\b": (
-        "Pizza"
-    ),
-    r"\b(first watch|legacy pancake|original pancake|waffle house)\b": (
-        "Breakfast"
-    ),
+    r"\b(better blend|currito|clean eatz|corelife|bibibop|tropical smoothie|smoothie king|pulp juice|playa bowls)\b": "Health Bowls",
+    r"\b(taste of jerusalem|anatolian grill|al-madina|cedar land|cedarland|taziki'?s|pita pit|naf naf|halal guys|gyro palace)\b": "Mediterranean",
+    r"\b(taco bell|chipotle|qdoba|del taco|moe's|agave & rye|victor'?s taco|el toro|chiapas|sueño|taqueria)\b": "Mexican",
+    r"\b(mcdonald'?s|burger king|wendy'?s|culver'?s|five guys|sonic|white castle|smashburger)\b": "American",
+    r"\b(chick-fil-a|kfc|popeyes|raising cane'?s|church'?s|wingstop|roosters)\b": "American",
+    r"\b(arby'?s|subway|jersey mike'?s|jimmy john'?s|firehouse subs|penn station|mcalister'?s)\b": "Sandwiches",
+    r"\b(domino'?s|pizza hut|papa john'?s|little caesars|marion'?s|cassano'?s|marco'?s|donatos|old scratch)\b": "Pizza",
+    r"\b(first watch|legacy pancake|original pancake|waffle house)\b": "Breakfast",
     r"\b(city barbecue|city bbq)\b": "Barbecue",
 }
 
-# Global CSS Styling
+# 4. Global CSS Styling
 GLOBAL_CSS = """
 <style>
-    /* 1. Generous top padding so elements sit comfortably below Streamlit's header */
+    /* Generous top padding so content is never hidden under Streamlit's header */
     .block-container {
-        padding-top: 4.5rem !important;
+        padding-top: 4.2rem !important;
         padding-bottom: 2rem !important;
         max-width: 480px;
         margin: auto;
@@ -108,7 +92,7 @@ GLOBAL_CSS = """
         transform: scale(0.97);
     }
 
-    /* 2. SPECIFIC VISIBLE HOME BUTTON */
+    /* Clear, Visible Home Button */
     button[key*="nav_home_"],
     button[key="list_top_home_btn"],
     button[key="filtered_list_home_btn"] {
@@ -172,5 +156,4 @@ GLOBAL_CSS = """
         color: #2563eb;
     }
 </style>
-"""
 """
