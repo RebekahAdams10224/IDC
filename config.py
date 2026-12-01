@@ -3,10 +3,12 @@
 import os
 import streamlit as st
 
+# API Key
 API_KEY = st.secrets.get("GOOGLE_MAPS_API_KEY") or os.environ.get(
     "GOOGLE_MAPS_API_KEY"
 )
 
+# Supported Cuisines & Dish Types
 ALL_CUISINES = [
     "American",
     "Asian",
@@ -47,6 +49,7 @@ ALL_MEAL_TYPES = [
 
 PRICE_HIERARCHY = ["$", "$$", "$$$", "$$$$"]
 
+# Brand Regex Classifiers
 BRAND_CUISINE_MAP = {
     r"\b(better blend|currito|clean eatz|corelife|bibibop|tropical smoothie|smoothie king|pulp juice|playa bowls)\b": (
         "Health Bowls"
@@ -75,6 +78,7 @@ BRAND_CUISINE_MAP = {
     r"\b(city barbecue|city bbq)\b": "Barbecue",
 }
 
+# Global CSS Styling
 GLOBAL_CSS = """
 <style>
     .block-container {
@@ -119,23 +123,20 @@ GLOBAL_CSS = """
         cursor: pointer !important;
         outline: none !important;
     }
+    button[key*="nav_home_"] span {
+        font-size: 1.85rem !important;
+        color: #9ca3af !important;
+        transition: color 0.15s ease, transform 0.1s ease !important;
+    }
     button[key*="nav_home_"]:hover {
         background: transparent !important;
+    }
+    button[key*="nav_home_"]:hover span {
+        color: #f3f4f6 !important;
         transform: scale(1.1) !important;
     }
-    button[key*="nav_home_"]:active {
-        transform: scale(0.95) !important;
-    }
-    button[key*="nav_home_"] img {
-        height: 28px !important;
-        width: 28px !important;
-        filter: brightness(0.85);
-        transition: filter 0.15s ease;
-    }
-    button[key*="nav_home_"]:hover img {
-        filter: brightness(1.2);
-    }
 
+    /* Clean inputs without extra divider lines */
     div[data-testid="stRadio"], 
     div[data-testid="stSlider"],
     hr {
@@ -143,6 +144,7 @@ GLOBAL_CSS = """
         box-shadow: none !important;
     }
 
+    /* Result Food Cards */
     .food-card {
         background: #ffffff;
         border-radius: 18px;
