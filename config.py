@@ -103,16 +103,16 @@ GLOBAL_CSS = """
     }
     
     /* Matches ANY button key containing 'home_btn' */
+    button[key="list_page_home_btn"],
     button[key*="home_btn"] {
         background: transparent !important;
         background-color: transparent !important;
         border: none !important;
         box-shadow: none !important;
         padding: 0px 4px !important;
-        margin-bottom: 8px !important;
-        height: 32px !important;
-        font-size: 1.25rem !important;
-        font-weight: 600 !important;
+        height: 36px !important;
+        font-size: 1.15rem !important;
+        font-weight: 700 !important;
         color: #9ca3af !important;
         display: inline-flex !important;
         align-items: center !important;
@@ -120,12 +120,12 @@ GLOBAL_CSS = """
         cursor: pointer !important;
         transition: color 0.15s ease, transform 0.1s ease !important;
     }
+    button[key="list_page_home_btn"]:hover,
     button[key*="home_btn"]:hover {
         color: #f8fafc !important;
         background: transparent !important;
-        transform: scale(1.06) !important;
+        transform: scale(1.05) !important;
     }
-
     div[data-testid="stRadio"], 
     div[data-testid="stSlider"],
     hr {
