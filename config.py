@@ -65,7 +65,7 @@ BRAND_CUISINE_MAP = {
 # 4. Global CSS Styling
 GLOBAL_CSS = """
 <style>
-    /* Generous top padding so content is never hidden under Streamlit's header */
+    /* Generous top padding so content sits below Streamlit's top header */
     .block-container {
         padding-top: 3.5rem !important;
         padding-bottom: 2rem !important;
@@ -92,48 +92,10 @@ GLOBAL_CSS = """
         transform: scale(0.97);
     }
 
-    /* EXACT GREY FILLED HOUSE SILHOUETTE (img_7) - NO BOX, NO BORDER */
-    button[key*="nav_home_"],
-    button[key="list_top_home_btn"],
-    button[key="filtered_list_home_btn"] {
-        height: 36px !important;
-        width: 36px !important;
-        min-height: 36px !important;
-        min-width: 36px !important;
-        padding: 0px !important;
-        margin-top: 4px !important;
-        margin-bottom: 10px !important;
-        background: transparent !important;
-        background-color: transparent !important;
-        border: none !important;
-        outline: none !important;
-        box-shadow: none !important;
-        cursor: pointer !important;
-        display: inline-flex !important;
-        align-items: center !important;
-        justify-content: center !important;
-        color: transparent !important; /* Hides any text */
-        
-        /* Exact SVG house silhouette from img_7 mask */
-        -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z'/></svg>") no-repeat center / contain !important;
-        mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z'/></svg>") no-repeat center / contain !important;
-        background-color: #9ca3af !important; /* Muted grey matching img_7 */
-        transition: background-color 0.15s ease, transform 0.1s ease !important;
-    }
-
-    button[key*="nav_home_"]:hover,
-    button[key="list_top_home_btn"]:hover,
-    button[key="filtered_list_home_btn"]:hover {
-        background-color: #d1d5db !important; /* Brightens on hover */
-        transform: scale(1.08) !important;
-        border: none !important;
-        box-shadow: none !important;
-    }
-    
-    button[key*="nav_home_"]:active,
-    button[key="list_top_home_btn"]:active,
-    button[key="filtered_list_home_btn"]:active {
-        transform: scale(0.95) !important;
+    /* SVG Home Silhouette Hover */
+    svg:hover {
+        fill: #4b5563 !important;
+        transform: scale(1.08);
     }
 
     /* Clean inputs without extra divider lines */
