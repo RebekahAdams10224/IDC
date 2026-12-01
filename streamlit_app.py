@@ -67,7 +67,7 @@ if st.session_state.screen == "setup":
       unsafe_allow_html=True,
   )
 
-  # Location Mode Radio
+  # Location Mode Selector outside form so changing radio updates address instantly
   loc_mode = st.radio(
       "Location Mode",
       ["📍 Current Device Location", "✏️ Type Address"],
@@ -81,7 +81,6 @@ if st.session_state.screen == "setup":
       label_visibility="collapsed",
   )
 
-  # Auto-update location mode without extra callback cycles
   if loc_mode != st.session_state.location_mode:
     st.session_state.location_mode = loc_mode
     if loc_mode == "📍 Current Device Location":
@@ -92,34 +91,43 @@ if st.session_state.screen == "setup":
       st.session_state.single_location_input = st.session_state.typed_address
     st.rerun()
 
-  # Address Input
-  addr_val = st.text_input(
-      "Address",
-      value=st.session_state.single_location_input,
-      label_visibility="collapsed",
-  )
-  if loc_mode == "✏️ Type Address":
-    st.session_state.typed_address = addr_val
-  st.session_state.single_location_input = addr_val
+  # Form wrapper GUARANTEES 1-click execution: no blur delay, no double-click
+  with st.form("setup_form", border=False):
+    addr_val = st.text_input(
+        "Address",
+        value=st.session_state.single_location_input,
+        label_visibility="collapsed",
+    )
 
-  st.write("")
-  st.session_state.max_drive = st.select_slider(
-      "🚗 Maximum Drive Tolerance",
-      options=[5, 10, 15, 20, 25, 30],
-      value=st.session_state.max_drive,
-      format_func=lambda x: f"{x} mins",
-  )
+    st.write("")
+    max_drive_val = st.select_slider(
+        "🚗 Maximum Drive Tolerance",
+        options=[5, 10, 15, 20, 25, 30],
+        value=st.session_state.max_drive,
+        format_func=lambda x: f"{x} mins",
+    )
 
-  st.session_state.open_now_only = st.toggle(
-      "🕒 Open Right Now Only", value=st.session_state.open_now_only
-  )
+    open_now_val = st.toggle(
+        "🕒 Open Right Now Only", value=st.session_state.open_now_only
+    )
 
-  st.markdown("<div style='margin-top: 24px;'></div>", unsafe_allow_html=True)
+    st.markdown(
+        "<div style='margin-top: 14px;'></div>", unsafe_allow_html=True
+    )
 
-  # Instant single-click primary action
-  if st.button("⚔️ Start Food Duel!", type="primary", use_container_width=True):
-    st.session_state.screen = "cuisine_grid"
-    st.rerun()
+    # st.form_submit_button fires IMMEDIATELY on the very first click
+    start_duel_clicked = st.form_submit_button(
+        "⚔️ Start Food Duel!", type="primary", use_container_width=True
+    )
+
+    if start_duel_clicked:
+      st.session_state.single_location_input = addr_val
+      if loc_mode == "✏️ Type Address":
+        st.session_state.typed_address = addr_val
+      st.session_state.max_drive = max_drive_val
+      st.session_state.open_now_only = open_now_val
+      st.session_state.screen = "cuisine_grid"
+      st.rerun()
 
   if st.button("👀 Browse All Local Restaurants", use_container_width=True):
     st.session_state.screen = "list"
