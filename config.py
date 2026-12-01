@@ -67,7 +67,7 @@ GLOBAL_CSS = """
 <style>
     /* Generous top padding so content is never hidden under Streamlit's header */
     .block-container {
-        padding-top: 4.2rem !important;
+        padding-top: 3.5rem !important;
         padding-bottom: 2rem !important;
         max-width: 480px;
         margin: auto;
@@ -92,36 +92,48 @@ GLOBAL_CSS = """
         transform: scale(0.97);
     }
 
-    /* Clear, Visible Home Button */
+    /* EXACT GREY FILLED HOUSE SILHOUETTE (img_7) - NO BOX, NO BORDER */
     button[key*="nav_home_"],
     button[key="list_top_home_btn"],
     button[key="filtered_list_home_btn"] {
-        height: 38px !important;
-        min-height: 38px !important;
-        width: auto !important;
-        padding: 6px 14px !important;
-        margin-bottom: 12px !important;
-        background-color: #f1f5f9 !important;
-        background: #f1f5f9 !important;
-        border: 1px solid #cbd5e1 !important;
-        border-radius: 12px !important;
-        font-size: 0.95rem !important;
-        font-weight: 700 !important;
-        color: #334155 !important;
+        height: 36px !important;
+        width: 36px !important;
+        min-height: 36px !important;
+        min-width: 36px !important;
+        padding: 0px !important;
+        margin-top: 4px !important;
+        margin-bottom: 10px !important;
+        background: transparent !important;
+        background-color: transparent !important;
+        border: none !important;
+        outline: none !important;
+        box-shadow: none !important;
+        cursor: pointer !important;
         display: inline-flex !important;
         align-items: center !important;
         justify-content: center !important;
-        cursor: pointer !important;
-        box-shadow: 0 1px 3px rgba(0,0,0,0.08) !important;
-        visibility: visible !important;
-        opacity: 1 !important;
+        color: transparent !important; /* Hides any text */
+        
+        /* Exact SVG house silhouette from img_7 mask */
+        -webkit-mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z'/></svg>") no-repeat center / contain !important;
+        mask: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'><path d='M10 20v-6h4v6h5v-8h3L12 3 2 12h3v8z'/></svg>") no-repeat center / contain !important;
+        background-color: #9ca3af !important; /* Muted grey matching img_7 */
+        transition: background-color 0.15s ease, transform 0.1s ease !important;
     }
+
     button[key*="nav_home_"]:hover,
     button[key="list_top_home_btn"]:hover,
     button[key="filtered_list_home_btn"]:hover {
-        background: #e2e8f0 !important;
-        border-color: #94a3b8 !important;
-        color: #0f172a !important;
+        background-color: #d1d5db !important; /* Brightens on hover */
+        transform: scale(1.08) !important;
+        border: none !important;
+        box-shadow: none !important;
+    }
+    
+    button[key*="nav_home_"]:active,
+    button[key="list_top_home_btn"]:active,
+    button[key="filtered_list_home_btn"]:active {
+        transform: scale(0.95) !important;
     }
 
     /* Clean inputs without extra divider lines */
