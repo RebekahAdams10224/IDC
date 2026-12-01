@@ -1,12 +1,13 @@
-"""Single Universal Header Navigation Component."""
+"""
+Single Universal Header Navigation Component.
+"""
 
-from state import reset_to_home
 import streamlit as st
+from state import reset_to_home
 
 
 def render_header_nav(key="nav_home_btn"):
   """Renders the exact filled grey house silhouette (img_7) with ZERO box and ZERO borders."""
-  # Check if home was clicked via query param or button
   if st.query_params.get("action") == "home":
     st.query_params.clear()
     reset_to_home()
