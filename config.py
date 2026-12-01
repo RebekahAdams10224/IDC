@@ -83,8 +83,8 @@ GLOBAL_CSS = """
     .stButton>button {
         border-radius: 14px;
         height: 3.2rem;
-        font-size: 1rem;
-        font-weight: 500;
+        font-size: 1.02rem;
+        font-weight: 600;
         box-shadow: 0 3px 10px rgba(0,0,0,0.06);
         transition: all 0.12s ease;
     }
@@ -92,29 +92,44 @@ GLOBAL_CSS = """
         transform: scale(0.97);
     }
 
-    /* ONLY THE RE-ROLL BUTTON IS RED (Exact tone matching the blue) */
-    .reroll-action-col button,
-    .reroll-action-col div[data-testid="stButton"] button {
+    /* 1. LEFT BUTTON: CRIMSON RED RE-ROLL DICE */
+    .btn-reroll-wrap button {
+        background-color: #dc2626 !important;
+        background: #dc2626 !important;
+        border: none !important;
+        border-color: #dc2626 !important;
+        color: #ffffff !important;
+        box-shadow: 0 4px 12px rgba(220, 38, 38, 0.25) !important;
+    }
+    .btn-reroll-wrap button:hover {
         background-color: #b91c1c !important;
         background: #b91c1c !important;
         border: none !important;
-        border-color: #b91c1c !important;
         color: #ffffff !important;
-        box-shadow: 0 4px 12px rgba(185, 28, 28, 0.25) !important;
+    }
+    .btn-reroll-wrap button p {
+        color: #ffffff !important;
+        font-weight: 600 !important;
     }
 
-    .reroll-action-col button:hover {
-        background-color: #991b1b !important;
-        background: #991b1b !important;
-        border-color: #991b1b !important;
+    /* 2. RIGHT BUTTON: ROYAL BLUE DUEL INSTEAD (Matches Google Maps Button) */
+    .btn-duel-wrap button {
+        background-color: #2563eb !important;
+        background: #2563eb !important;
+        border: none !important;
+        border-color: #2563eb !important;
         color: #ffffff !important;
-        box-shadow: 0 6px 16px rgba(153, 27, 27, 0.35) !important;
+        box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25) !important;
     }
-
-    .reroll-action-col button p {
+    .btn-duel-wrap button:hover {
+        background-color: #1d4ed8 !important;
+        background: #1d4ed8 !important;
+        border: none !important;
         color: #ffffff !important;
-        font-weight: 500 !important;
-        font-size: 1rem !important;
+    }
+    .btn-duel-wrap button p {
+        color: #ffffff !important;
+        font-weight: 600 !important;
     }
 
     /* SVG Home Silhouette Hover */
