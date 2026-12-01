@@ -28,6 +28,7 @@ ALL_CUISINES = [
     "Seafood",
     "Steak",
     "Thai",
+    "Vietnamese",
 ]
 
 ALL_MEAL_TYPES = [
@@ -45,40 +46,12 @@ ALL_MEAL_TYPES = [
     "Steakhouse",
     "Seafood",
     "Breakfast",
+    "Dessert & Bakery",
 ]
 
 PRICE_HIERARCHY = ["$", "$$", "$$$", "$$$$"]
 
-# 3. Brand Regex Classifiers
-BRAND_CUISINE_MAP = {
-    r"\b(better blend|currito|clean eatz|corelife|bibibop|tropical smoothie|smoothie king|pulp juice|playa bowls)\b": (
-        "Health Bowls"
-    ),
-    r"\b(taste of jerusalem|anatolian grill|al-madina|cedar land|cedarland|taziki'?s|pita pit|naf naf|halal guys|gyro palace)\b": (
-        "Mediterranean"
-    ),
-    r"\b(taco bell|chipotle|qdoba|del taco|moe's|agave & rye|victor'?s taco|el toro|chiapas|sueño|taqueria)\b": (
-        "Mexican"
-    ),
-    r"\b(mcdonald'?s|burger king|wendy'?s|culver'?s|five guys|sonic|white castle|smashburger)\b": (
-        "American"
-    ),
-    r"\b(chick-fil-a|kfc|popeyes|raising cane'?s|church'?s|wingstop|roosters)\b": (
-        "American"
-    ),
-    r"\b(arby'?s|subway|jersey mike'?s|jimmy john'?s|firehouse subs|penn station|mcalister'?s)\b": (
-        "Sandwiches"
-    ),
-    r"\b(domino'?s|pizza hut|papa john'?s|little caesars|marion'?s|cassano'?s|marco'?s|donatos|old scratch)\b": (
-        "Pizza"
-    ),
-    r"\b(first watch|legacy pancake|original pancake|waffle house)\b": (
-        "Breakfast"
-    ),
-    r"\b(city barbecue|city bbq)\b": "Barbecue",
-}
-
-# 4. Global CSS Styling
+# 3. Global CSS Styling
 GLOBAL_CSS = """
 <style>
     /* Generous top padding so content sits below Streamlit's header */
@@ -113,7 +86,7 @@ GLOBAL_CSS = """
         transform: scale(0.97) !important;
     }
 
-    /* EXACT BORDERLESS HOME SILHOUETTE (img_7) */
+    /* EXACT BORDERLESS HOME SILHOUETTE */
     button[key*="nav_home_"] {
         height: 32px !important;
         width: 32px !important;
@@ -141,11 +114,11 @@ GLOBAL_CSS = """
     }
     button[key*="nav_home_"] span[data-testid="stIconMaterial"] {
         font-size: 28px !important;
-        color: #9ca3af !important; /* Muted grey matching img_7 */
+        color: #9ca3af !important;
         line-height: 1 !important;
     }
     button[key*="nav_home_"]:hover span[data-testid="stIconMaterial"] {
-        color: #d1d5db !important; /* Brightens on hover */
+        color: #d1d5db !important;
     }
 
     /* 1. LEFT BUTTON: CRIMSON RED RE-ROLL DICE */
