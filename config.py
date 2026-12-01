@@ -81,8 +81,9 @@ BRAND_CUISINE_MAP = {
 # Global CSS Styling
 GLOBAL_CSS = """
 <style>
+    /* PUSH ENTIRE APP DOWN SO TOP ICONS ARE NEVER CUT OFF */
     .block-container {
-        padding-top: 0.8rem;
+        padding-top: 2.4rem !important;
         padding-bottom: 2rem;
         max-width: 480px;
         margin: auto;
@@ -106,13 +107,14 @@ GLOBAL_CSS = """
         transform: scale(0.97);
     }
 
-    /* PURE MINIMALIST HOUSE SILHOUETTE (img_7 exact match) */
+    /* EXACT SINGLE MINIMALIST HOUSE SILHOUETTE */
     button[key*="nav_home_"] {
-        height: 36px !important;
-        width: 36px !important;
-        min-height: 36px !important;
+        height: 42px !important;
+        width: 42px !important;
+        min-height: 42px !important;
         padding: 0px !important;
-        margin-bottom: 6px !important;
+        margin-top: 6px !important;
+        margin-bottom: 12px !important;
         background: transparent !important;
         background-color: transparent !important;
         border: none !important;
@@ -124,7 +126,7 @@ GLOBAL_CSS = """
         outline: none !important;
     }
     button[key*="nav_home_"] span {
-        font-size: 1.85rem !important;
+        font-size: 2rem !important;
         color: #9ca3af !important;
         transition: color 0.15s ease, transform 0.1s ease !important;
     }
@@ -136,7 +138,6 @@ GLOBAL_CSS = """
         transform: scale(1.1) !important;
     }
 
-    /* Clean inputs without extra divider lines */
     div[data-testid="stRadio"], 
     div[data-testid="stSlider"],
     hr {
@@ -144,7 +145,6 @@ GLOBAL_CSS = """
         box-shadow: none !important;
     }
 
-    /* Result Food Cards */
     .food-card {
         background: #ffffff;
         border-radius: 18px;
