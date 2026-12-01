@@ -112,7 +112,7 @@ if st.session_state.screen == "setup":
 # SCREEN 1B: Cuisine & Meal Preferences Grid
 # ==========================================
 elif st.session_state.screen == "cuisine_grid":
-  render_header_nav()
+  render_header_nav(key="nav_home_grid")
 
   st.markdown(
       "<div style='text-align: center; margin-top: 2px; margin-bottom:"
@@ -120,7 +120,6 @@ elif st.session_state.screen == "cuisine_grid":
       unsafe_allow_html=True,
   )
 
-  # 1. Service Type Checkboxes (Side by Side)
   col_chk1, col_chk2 = st.columns(2)
   with col_chk1:
     st.session_state.only_dine_in = st.checkbox(
@@ -131,7 +130,6 @@ elif st.session_state.screen == "cuisine_grid":
         "⚡ Quick bite only", value=st.session_state.only_fast_food
     )
 
-  # 2. Price Multi-Selector (Default: $ and $$)
   st.session_state.budget = st.multiselect(
       "Price range:",
       ["$", "$$", "$$$", "$$$$"],
@@ -141,7 +139,6 @@ elif st.session_state.screen == "cuisine_grid":
       placeholder="Select price levels (e.g. $, $$)",
   )
 
-  # 3. Preferred Meals Selector (Optional)
   st.session_state.selected_meals = st.multiselect(
       "Craving a specific dish? (optional)",
       ALL_MEAL_TYPES,
@@ -149,7 +146,6 @@ elif st.session_state.screen == "cuisine_grid":
       placeholder="e.g. Burgers, Tacos, Sushi, Pasta...",
   )
 
-  # 4. Grid Instructions
   st.markdown(
       "<div style='text-align: center; margin-top: 14px; margin-bottom:"
       " 8px;'><p style='color: #6b7280; font-size: 0.88rem;'>Tap <b>1x for"
@@ -158,12 +154,10 @@ elif st.session_state.screen == "cuisine_grid":
       unsafe_allow_html=True,
   )
 
-  # 5. Interactive 1-Tap Grid
   render_cuisine_grid()
 
   st.markdown("<div style='margin-top: 12px;'></div>", unsafe_allow_html=True)
 
-  # Primary Duel Action
   if st.button("⚔️ Duel Selected!", type="primary", use_container_width=True):
     success = start_duel_from_pool()
     if not success:
@@ -174,7 +168,6 @@ elif st.session_state.screen == "cuisine_grid":
     else:
       st.rerun()
 
-  # Secondary Options: Roll the Dice & View Full List (Equal Sized)
   c_dice, c_list = st.columns(2)
   with c_dice:
     if st.button(
@@ -205,7 +198,7 @@ elif st.session_state.screen == "cuisine_grid":
 # SCREEN 2: Restaurant Showdowns
 # ==========================================
 elif st.session_state.screen == "duel":
-  render_header_nav()
+  render_header_nav(key="nav_home_duel")
 
   champ = st.session_state.duel_champion
   challenger = st.session_state.duel_challenger
@@ -289,7 +282,7 @@ elif st.session_state.screen == "duel":
 # SCREEN 3: Winner
 # ==========================================
 elif st.session_state.screen == "winner":
-  render_header_nav()
+  render_header_nav(key="nav_home_winner")
   w = st.session_state.duel_champion
 
   st.markdown(
@@ -342,13 +335,7 @@ elif st.session_state.screen == "winner":
 # SCREEN 4: Browse All Restaurants Directory (Unfiltered)
 # ==========================================
 elif st.session_state.screen == "list":
-  if st.button("⌂ Home", key="list_top_home_btn", help="Return to Start"):
-    st.session_state.screen = "setup"
-    st.session_state.duel_champion = None
-    st.session_state.duel_challenger = None
-    st.session_state.duel_queue = []
-    st.session_state.rejected_ids.clear()
-    st.rerun()
+  render_header_nav(key="nav_home_list")
 
   st.markdown(
       "<div style='text-align: center; margin-bottom: 12px;'><h2"
@@ -425,27 +412,14 @@ elif st.session_state.screen == "list":
     render_directory_card(r)
 
 # ==========================================
-# SCREEN 4B: Filtered List (Matching Preferences from Mood Grid)
+# SCREEN 4B: Filtered List (From Mood Screen)
 # ==========================================
 elif st.session_state.screen == "filtered_list":
-  c_nav1, c_nav2 = st.columns([1, 1])
-  with c_nav1:
-    if st.button(
-        "⌂ Home", key="filtered_list_home_btn", help="Return to Start"
-    ):
-      st.session_state.screen = "setup"
-      st.session_state.duel_champion = None
-      st.session_state.duel_challenger = None
-      st.session_state.duel_queue = []
-      st.session_state.rejected_ids.clear()
-      st.rerun()
-  with c_nav2:
-    if st.button("← Back to Mood", key="back_to_mood_btn"):
-      st.session_state.screen = "cuisine_grid"
-      st.rerun()
+  # Exactly ONE home button matching img_7
+  render_header_nav(key="nav_home_filtered_list")
 
   st.markdown(
-      "<div style='text-align: center; margin-top: 6px; margin-bottom:"
+      "<div style='text-align: center; margin-top: 2px; margin-bottom:"
       " 12px;'><h2>🎯 Matching Restaurants</h2><p style='color: #6b7280;"
       " font-size: 0.88rem; margin-top: -6px;'>Filtered by your mood &"
       " cravings</p></div>",
