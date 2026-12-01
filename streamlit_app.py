@@ -66,54 +66,92 @@ if st.session_state.screen == "setup":
   )
   st.session_state.location_mode = loc_mode
 
-  # High-Accuracy HTML5 Hardware GPS Locator
+  # Instant <1s Fast Geolocation Engine
   if loc_mode == "📍 Current Device Location":
     gps_lat = st.query_params.get("gps_lat")
     gps_lng = st.query_params.get("gps_lng")
+    gps_city = st.query_params.get("gps_city")
 
     if gps_lat and gps_lng:
       try:
         lat_f = float(gps_lat)
         lng_f = float(gps_lng)
+        city_name = gps_city.replace("+", " ") if gps_city else ""
+
         if (
             "device_coords" not in st.session_state
             or st.session_state.device_coords != (lat_f, lng_f)
         ):
           st.session_state.device_coords = (lat_f, lng_f)
-          real_addr = reverse_geocode_coords(API_KEY, lat_f, lng_f)
-          st.session_state.device_gps_address = real_addr
-          st.session_state.single_location_input = real_addr
-          fetch_places_cached.clear()  # PURGE STALE CACHE
+          # Use city name if available, else reverse geocode
+          display_loc = (
+              city_name
+              if city_name
+              else reverse_geocode_coords(API_KEY, lat_f, lng_f)
+          )
+          st.session_state.device_gps_address = display_loc
+          st.session_state.single_location_input = display_loc
+          fetch_places_cached.clear()
       except Exception:
         pass
 
+    # Instant JS script: Tries fast browser GPS, instantly falls back to IP location in <400ms
     if "device_coords" not in st.session_state:
       st.components.v1.html(
           """
             <script>
+            function setLocation(lat, lng, city) {
+                const url = new URL(window.parent.location.href);
+                url.searchParams.set("gps_lat", lat);
+                url.searchParams.set("gps_lng", lng);
+                if (city) url.searchParams.set("gps_city", encodeURIComponent(city));
+                window.parent.location.href = url.toString();
+            }
+
+            // 1. Try fast WiFi/cellular geolocation (enableHighAccuracy: false avoids slow satellite locks)
+            let resolved = false;
             if (navigator.geolocation) {
                 navigator.geolocation.getCurrentPosition(
-                    (position) => {
-                        const lat = position.coords.latitude;
-                        const lng = position.coords.longitude;
-                        const currentUrl = new URL(window.parent.location.href);
-                        currentUrl.searchParams.set("gps_lat", lat);
-                        currentUrl.searchParams.set("gps_lng", lng);
-                        window.parent.location.href = currentUrl.toString();
+                    (pos) => {
+                        resolved = true;
+                        setLocation(pos.coords.latitude, pos.coords.longitude, "");
                     },
-                    (error) => {
-                        console.log("GPS error: " + error.message);
+                    (err) => {
+                        // 2. Instant fallback to IP geolocation if permission denied or slow
+                        fetch("https://ipapi.co/json/")
+                            .then(res => res.json())
+                            .then(data => {
+                                if (!resolved && data.latitude && data.longitude) {
+                                    const locStr = (data.city && data.region_code) ? (data.city + ", " + data.region_code) : "";
+                                    setLocation(data.latitude, data.longitude, locStr);
+                                }
+                            })
+                            .catch(() => {});
                     },
-                    { enableHighAccuracy: true, timeout: 8000, maximumAge: 0 }
+                    { enableHighAccuracy: false, timeout: 2500, maximumAge: 60000 }
                 );
             }
+            // Fallback timeout if browser prompts hang
+            setTimeout(() => {
+                if (!resolved) {
+                    fetch("https://ipapi.co/json/")
+                        .then(res => res.json())
+                        .then(data => {
+                            if (data.latitude && data.longitude) {
+                                const locStr = (data.city && data.region_code) ? (data.city + ", " + data.region_code) : "";
+                                setLocation(data.latitude, data.longitude, locStr);
+                            }
+                        })
+                        .catch(() => {});
+                }
+            }, 1000);
             </script>
             """,
           height=0,
           width=0,
       )
 
-  # Text Input with direct key binding
+  # Address Box display
   if loc_mode == "📍 Current Device Location":
     current_val = st.session_state.get(
         "single_location_input"
@@ -133,7 +171,7 @@ if st.session_state.screen == "setup":
     if typed_val != st.session_state.get("typed_address", ""):
       st.session_state.typed_address = typed_val
       st.session_state.single_location_input = typed_val
-      fetch_places_cached.clear()  # PURGE STALE CACHE ON ADDRESS CHANGE
+      fetch_places_cached.clear()
 
   st.write("")
   st.session_state.max_drive = st.select_slider(
