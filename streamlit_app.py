@@ -52,126 +52,19 @@ if st.session_state.screen == "setup":
       unsafe_allow_html=True,
   )
 
-  loc_mode = st.radio(
-      "Location Mode",
-      ["📍 Current Device Location", "✏️ Type Address"],
-      index=(
-          0
-          if st.session_state.location_mode == "📍 Current Device Location"
-          else 1
-      ),
-      key="loc_selector_radio",
-      horizontal=True,
-      label_visibility="collapsed",
+  # Clean, direct location input without hanging or reload loops
+  user_addr = st.text_input(
+      "📍 Your Location",
+      value=st.session_state.get("single_location_input", ""),
+      placeholder="Enter your street address, zip code, or city (e.g. Dallas,"
+      " TX)...",
+      key="user_entered_location",
   )
-  st.session_state.location_mode = loc_mode
 
-  # Instant <1s Fast Geolocation Engine
-  if loc_mode == "📍 Current Device Location":
-    gps_lat = st.query_params.get("gps_lat")
-    gps_lng = st.query_params.get("gps_lng")
-    gps_city = st.query_params.get("gps_city")
-
-    if gps_lat and gps_lng:
-      try:
-        lat_f = float(gps_lat)
-        lng_f = float(gps_lng)
-        city_name = gps_city.replace("+", " ") if gps_city else ""
-
-        if (
-            "device_coords" not in st.session_state
-            or st.session_state.device_coords != (lat_f, lng_f)
-        ):
-          st.session_state.device_coords = (lat_f, lng_f)
-          # Use city name if available, else reverse geocode
-          display_loc = (
-              city_name
-              if city_name
-              else reverse_geocode_coords(API_KEY, lat_f, lng_f)
-          )
-          st.session_state.device_gps_address = display_loc
-          st.session_state.single_location_input = display_loc
-          fetch_places_cached.clear()
-      except Exception:
-        pass
-
-    # Instant JS script: Tries fast browser GPS, instantly falls back to IP location in <400ms
-    if "device_coords" not in st.session_state:
-      st.components.v1.html(
-          """
-            <script>
-            function setLocation(lat, lng, city) {
-                const url = new URL(window.parent.location.href);
-                url.searchParams.set("gps_lat", lat);
-                url.searchParams.set("gps_lng", lng);
-                if (city) url.searchParams.set("gps_city", encodeURIComponent(city));
-                window.parent.location.href = url.toString();
-            }
-
-            // 1. Try fast WiFi/cellular geolocation (enableHighAccuracy: false avoids slow satellite locks)
-            let resolved = false;
-            if (navigator.geolocation) {
-                navigator.geolocation.getCurrentPosition(
-                    (pos) => {
-                        resolved = true;
-                        setLocation(pos.coords.latitude, pos.coords.longitude, "");
-                    },
-                    (err) => {
-                        // 2. Instant fallback to IP geolocation if permission denied or slow
-                        fetch("https://ipapi.co/json/")
-                            .then(res => res.json())
-                            .then(data => {
-                                if (!resolved && data.latitude && data.longitude) {
-                                    const locStr = (data.city && data.region_code) ? (data.city + ", " + data.region_code) : "";
-                                    setLocation(data.latitude, data.longitude, locStr);
-                                }
-                            })
-                            .catch(() => {});
-                    },
-                    { enableHighAccuracy: false, timeout: 2500, maximumAge: 60000 }
-                );
-            }
-            // Fallback timeout if browser prompts hang
-            setTimeout(() => {
-                if (!resolved) {
-                    fetch("https://ipapi.co/json/")
-                        .then(res => res.json())
-                        .then(data => {
-                            if (data.latitude && data.longitude) {
-                                const locStr = (data.city && data.region_code) ? (data.city + ", " + data.region_code) : "";
-                                setLocation(data.latitude, data.longitude, locStr);
-                            }
-                        })
-                        .catch(() => {});
-                }
-            }, 1000);
-            </script>
-            """,
-          height=0,
-          width=0,
-      )
-
-  # Address Box display
-  if loc_mode == "📍 Current Device Location":
-    current_val = st.session_state.get(
-        "single_location_input"
-    ) or "Locating your device..."
-    st.text_input(
-        "Address", value=current_val, disabled=True, label_visibility="collapsed"
-    )
-  else:
-    typed_val = st.text_input(
-        "Address",
-        value=st.session_state.get("typed_address", ""),
-        placeholder="Enter city, state or address (e.g. Austin, TX or Chicago,"
-        " IL)",
-        key="manual_address_box",
-        label_visibility="collapsed",
-    )
-    if typed_val != st.session_state.get("typed_address", ""):
-      st.session_state.typed_address = typed_val
-      st.session_state.single_location_input = typed_val
-      fetch_places_cached.clear()
+  if user_addr != st.session_state.get("single_location_input", ""):
+    st.session_state.single_location_input = user_addr
+    # Clear cache so it fetches fresh places for the new city
+    fetch_places_cached.clear()
 
   st.write("")
   st.session_state.max_drive = st.select_slider(
@@ -187,21 +80,22 @@ if st.session_state.screen == "setup":
 
   st.write("")
 
+  # Start Duel
   if st.button("⚔️ Start Food Duel!", type="primary", use_container_width=True):
-    loc_final = st.session_state.get("single_location_input", "").strip()
-    if not loc_final or loc_final == "Locating your device...":
+    if not st.session_state.get("single_location_input", "").strip():
       st.error(
-          "Please enter a city, state, or address, or allow device location."
+          "Please enter your city, zip code, or street address to find nearby"
+          " restaurants!"
       )
     else:
       st.session_state.screen = "cuisine_grid"
       st.rerun()
 
   if st.button("👀 Browse All Local Restaurants", use_container_width=True):
-    loc_final = st.session_state.get("single_location_input", "").strip()
-    if not loc_final or loc_final == "Locating your device...":
+    if not st.session_state.get("single_location_input", "").strip():
       st.error(
-          "Please enter a city, state, or address, or allow device location."
+          "Please enter your city, zip code, or street address to find nearby"
+          " restaurants!"
       )
     else:
       st.session_state.screen = "list"
