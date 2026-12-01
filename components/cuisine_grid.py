@@ -1,123 +1,87 @@
-"""Interactive 1-tap Tri-State Cuisine Matrix."""
+"""
+Interactive 1-Tap Tri-State Cuisine Grid Component.
+0 = Neutral, 1 = Green (Craving), -1 = Red (Veto)
+"""
 
-import json
-from config import ALL_CUISINES
 import streamlit as st
-import streamlit.components.v1 as components
+from config import ALL_CUISINES
+
+
+def toggle_cuisine(c):
+    """Clean deterministic tri-state cycle: 0 -> 1 -> -1 -> 0."""
+    current = st.session_state.cuisine_states.get(c, 0)
+    if current == 0:
+        st.session_state.cuisine_states[c] = 1
+    elif current == 1:
+        st.session_state.cuisine_states[c] = -1
+    else:
+        st.session_state.cuisine_states[c] = 0
 
 
 def render_cuisine_grid():
-  cuisines_init = [
-      {"name": c, "state": st.session_state.cuisine_states[c]}
-      for c in ALL_CUISINES
-  ]
-  cuisines_json_str = json.dumps(cuisines_init)
+    """Renders the 3-column tri-state interactive grid."""
+    if "cuisine_states" not in st.session_state:
+        st.session_state.cuisine_states = {c: 0 for c in ALL_CUISINES}
 
-  grid_component_html = f"""
-    <!DOCTYPE html>
-    <html>
-    <head>
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <style>
-        * {{
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
-            user-select: none;
-            touch-action: manipulation;
-            -webkit-tap-highlight-color: transparent;
-        }}
-        body {{
-            background: transparent;
-            padding: 0px 2px;
-        }}
-        .grid {{
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 8px;
-            width: 100%;
-        }}
-        .tile {{
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            text-align: center;
-            height: 56px;
-            border-radius: 15px;
-            font-weight: 700;
-            font-size: 13.5px;
-            padding: 4px;
-            cursor: pointer;
-            color: #ffffff;
-            border: 2px solid rgba(255, 255, 255, 0.85);
-            box-shadow: 0 4px 10px rgba(0,0,0,0.15);
-            transition: transform 0.05s ease;
-        }}
-        .tile:active {{
-            transform: scale(0.93);
-        }}
-        .state-0 {{
-            background-color: #0284c7 !important;
-        }}
-        .state-1 {{
-            background-color: #10b981 !important;
-            border-color: #ffffff !important;
-            box-shadow: 0 0 12px rgba(16, 185, 129, 0.7) !important;
-        }}
-        .state-neg1 {{
-            background-color: #ef4444 !important;
-            border-color: #ffffff !important;
-            box-shadow: 0 0 12px rgba(239, 68, 68, 0.7) !important;
-        }}
-    </style>
-    </head>
-    <body>
-        <div class="grid" id="cuisine-grid"></div>
+    # Custom CSS for Green (1) and Red (-1) Button States
+    css_rules = []
+    for c in ALL_CUISINES:
+        val = st.session_state.cuisine_states.get(c, 0)
+        # Create safe DOM key for CSS
+        safe_key = f"cuis_btn_{c.lower().replace(' ', '_')}"
+        if val == 1:
+            # VIBRANT GREEN (CRAVING)
+            css_rules.append(f"""
+                button[key="{safe_key}"] {{
+                    background-color: #22c55e !important;
+                    background: #22c55e !important;
+                    border: 2px solid #16a34a !important;
+                    color: #ffffff !important;
+                    box-shadow: 0 4px 12px rgba(34, 197, 94, 0.35) !important;
+                }}
+                button[key="{safe_key}"] p {{
+                    color: #ffffff !important;
+                    font-weight: 700 !important;
+                }}
+            """)
+        elif val == -1:
+            # VIBRANT RED (VETO)
+            css_rules.append(f"""
+                button[key="{safe_key}"] {{
+                    background-color: #ef4444 !important;
+                    background: #ef4444 !important;
+                    border: 2px solid #dc2626 !important;
+                    color: #ffffff !important;
+                    box-shadow: 0 4px 12px rgba(239, 68, 68, 0.35) !important;
+                }}
+                button[key="{safe_key}"] p {{
+                    color: #ffffff !important;
+                    font-weight: 700 !important;
+                }}
+            """)
 
-        <script>
-            let items = {cuisines_json_str};
+    if css_rules:
+        st.markdown(f"<style>{''.join(css_rules)}</style>", unsafe_allow_html=True)
 
-            function syncWithParent() {{
-                const stateMap = {{}};
-                items.forEach(i => stateMap[i.name] = i.state);
-                const jsonStr = encodeURIComponent(JSON.stringify(stateMap));
-                window.parent.history.replaceState(null, '', '?grid_data=' + jsonStr);
-            }}
+    # Render 3-column grid
+    cols = st.columns(3)
+    for i, cuisine in enumerate(ALL_CUISINES):
+        col = cols[i % 3]
+        safe_key = f"cuis_btn_{cuisine.lower().replace(' ', '_')}"
+        val = st.session_state.cuisine_states.get(cuisine, 0)
 
-            function render() {{
-                const container = document.getElementById('cuisine-grid');
-                container.innerHTML = '';
-                items.forEach((item, idx) => {{
-                    const el = document.createElement('div');
-                    const cssClass = item.state === 1 ? 'state-1' : (item.state === -1 ? 'state-neg1' : 'state-0');
-                    el.className = 'tile ' + cssClass;
-                    
-                    let prefix = '';
-                    if (item.state === 1) prefix = '✓ ';
-                    if (item.state === -1) prefix = '✕ ';
-                    el.innerText = prefix + item.name;
+        # Label indicators for visual clarity
+        prefix = ""
+        if val == 1:
+            prefix = "💚 "
+        elif val == -1:
+            prefix = "🚫 "
 
-                    el.onpointerdown = (e) => {{
-                        e.preventDefault();
-                        if (item.state === 0) item.state = 1;
-                        else if (item.state === 1) item.state = -1;
-                        else item.state = 0;
-                        
-                        const nextClass = item.state === 1 ? 'state-1' : (item.state === -1 ? 'state-neg1' : 'state-0');
-                        el.className = 'tile ' + nextClass;
-                        let p = '';
-                        if (item.state === 1) p = '✓ ';
-                        if (item.state === -1) p = '✕ ';
-                        el.innerText = p + item.name;
-                        syncWithParent();
-                    }};
-                    container.appendChild(el);
-                }});
-            }}
-            render();
-        </script>
-    </body>
-    </html>
-    """
-  components.html(grid_component_html, height=395)
+        with col:
+            st.button(
+                f"{prefix}{cuisine}",
+                key=safe_key,
+                on_click=toggle_cuisine,
+                args=(cuisine,),
+                use_container_width=True
+            )
