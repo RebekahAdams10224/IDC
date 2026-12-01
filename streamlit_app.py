@@ -149,6 +149,7 @@ elif st.session_state.screen == "cuisine_grid":
 
     # Primary Duel Action
     if st.button("⚔️ Duel Selected!", type="primary", use_container_width=True):
+        st.session_state.is_dice_roll = False
         success = start_duel_from_pool()
         if not success:
             st.error("No restaurants found within your drive time. Try increasing your drive tolerance slider!")
@@ -167,6 +168,7 @@ elif st.session_state.screen == "cuisine_grid":
             if not matched:
                 st.error("No restaurants matched your filters! Try relaxing your selections.")
             else:
+                st.session_state.is_dice_roll = True
                 st.session_state.duel_champion = random.choice(matched)
                 st.session_state.screen = "winner"
                 st.rerun()
@@ -203,6 +205,7 @@ elif st.session_state.screen == "duel":
                 st.session_state.round_num += 1
                 st.rerun()
             else:
+                st.session_state.is_dice_roll = False
                 st.session_state.screen = "winner"
                 st.rerun()
 
@@ -218,6 +221,7 @@ elif st.session_state.screen == "duel":
                 st.session_state.round_num += 1
                 st.rerun()
             else:
+                st.session_state.is_dice_roll = False
                 st.session_state.screen = "winner"
                 st.rerun()
 
@@ -238,13 +242,22 @@ elif st.session_state.screen == "duel":
             st.rerun()
 
 # ==========================================
-# SCREEN 3: Winner
+# SCREEN 3: Winner Podium
 # ==========================================
 elif st.session_state.screen == "winner":
     render_header_nav(key="nav_home_winner")
     w = st.session_state.duel_champion
 
-    st.markdown("<div style='text-align: center;'><h2>🎉 You Have a Winner!</h2></div>", unsafe_allow_html=True)
+    if st.session_state.get("is_dice_roll", False):
+        st.markdown(
+            "<div style='text-align: center;'><h2>🎲 The Dice Has Spoken!</h2><p style='color: #6b7280; font-size: 0.9rem; margin-top: -6px;'>Here is your randomly selected spot</p></div>",
+            unsafe_allow_html=True
+        )
+    else:
+        st.markdown(
+            "<div style='text-align: center;'><h2>🎉 You Have a Winner!</h2><p style='color: #6b7280; font-size: 0.9rem; margin-top: -6px;'>Tournament Champion</p></div>",
+            unsafe_allow_html=True
+        )
 
     st.markdown(f"""
     <div class="food-card" style="border: 2px solid #2563eb; box-shadow: 0 10px 25px rgba(37,99,235,0.15); margin-top: 10px;">
@@ -264,173 +277,161 @@ elif st.session_state.screen == "winner":
     nav_url = f"https://www.google.com/maps/dir/?api=1&destination={w['lat']},{w['lng']}"
     st.markdown(f"""
     <a href="{nav_url}" target="_blank" style="text-decoration: none;">
-        <button style="width: 100%; border-radius: 14px; height: 3.2rem; font-size: 1.05rem; font-weight: 600; background-color: #2563eb; color: white; border: none; cursor: pointer; box-shadow: 0 4px 12px rgba(37,99,235,0.25); margin-bottom: 10px;">
+        <button style="width: 100%; border-radius: 14px; height: 3.2rem; font-size: 1.05rem; font-weight: 600; background-color: #2563eb; color: white; border: none; cursor: pointer; box-shadow: 0 4px 12px rgba(37,99,235,0.25); margin-bottom: 12px;">
             🗺️ Start Navigation in Google Maps
         </button>
     </a>
     """, unsafe_allow_html=True)
 
-    c1, c2 = st.columns(2)
-    with c1:
-        if st.button("🔄 Play Again", use_container_width=True):
-            st.session_state.screen = "cuisine_grid"
-            start_duel_from_pool()
-            st.rerun()
-    with c2:
-        if st.button("👀 Browse All", use_container_width=True):
+    if st.session_state.get("is_dice_roll", False):
+        c1, c2 = st.columns(2)
+        with c1:
+            if st.button("🎲 Re-Roll Dice", use_container_width=True):
+                matched = get_filtered_pool_for_duel()
+                if matched:
+                    other_options = [p for p in matched if p["place_id"] != w["place_id"]]
+                    st.session_state.duel_champion = random.choice(other_options if other_options else matched)
+                    st.rerun()
+        with c2:
+            if st.button("⚔️ Duel Instead", type="primary", use_container_width=True):
+                st.session_state.is_dice_roll = False
+                success = start_duel_from_pool()
+                if success:
+                    st.rerun()
+
+        if st.button("👀 Browse All Local Spots", use_container_width=True):
             st.session_state.screen = "list"
             st.rerun()
+
+    else:
+        c1, c2 = st.columns(2)
+        with c1:
+            if st.button("⚔️ Play Again", use_container_width=True):
+                st.session_state.screen = "cuisine_grid"
+                start_duel_from_pool()
+                st.rerun()
+        with c2:
+            if st.button("👀 Browse All", use_container_width=True):
+                st.session_state.screen = "list"
+                st.rerun()
 
 # ==========================================
 # SCREEN 4: Browse All Restaurants Directory (Unfiltered)
 # ==========================================
 elif st.session_state.screen == "list":
-  render_header_nav(key="nav_home_list")
+    render_header_nav(key="nav_home_list")
 
-  st.markdown(
-      "<div style='text-align: center; margin-bottom: 16px;'><h2"
-      " style='margin-top: 0px;'>📍 Local Restaurants</h2><p style='color:"
-      " #6b7280; font-size: 0.88rem; margin-top: -6px;'>Explore all spots near"
-      f" {st.session_state.single_location_input}</p></div>",
-      unsafe_allow_html=True,
-  )
-
-  lat, lng = get_active_origin()
-  all_raw = fetch_places_cached(API_KEY, round(lat, 3), round(lng, 3))
-
-  for p in all_raw:
-    p["drive_time"] = estimate_drive_mins(lat, lng, p["lat"], p["lng"])
-
-  # 1. Search Box
-  search_kw = st.text_input(
-      "🔍 Search by Name, Dish, or Keyword",
-      placeholder="e.g. tacos, burgers, pizza, sushi...",
-  )
-
-  # 2. Cuisine and Sort Dropdowns
-  col_cuis, col_sort = st.columns(2)
-  with col_cuis:
-    chosen_cuisine = st.selectbox(
-        "🍽️ Cuisine Style", ["All Cuisines"] + ALL_CUISINES
+    st.markdown(
+        f"<div style='text-align: center; margin-bottom: 16px;'><h2 style='margin-top: 0px;'>📍 Local Restaurants</h2><p style='color: #6b7280; font-size: 0.88rem; margin-top: -6px;'>Explore all spots near {st.session_state.single_location_input}</p></div>",
+        unsafe_allow_html=True
     )
 
-  with col_sort:
-    sort_by = st.selectbox(
-        "⚡ Sort Results By",
-        [
-            "🚗 Closest Drive Time",
-            "⭐ Highest Customer Rating",
-            "🔥 Most Reviews",
-        ],
+    lat, lng = get_active_origin()
+    all_raw = fetch_places_cached(API_KEY, round(lat, 3), round(lng, 3))
+
+    for p in all_raw:
+        p["drive_time"] = estimate_drive_mins(lat, lng, p["lat"], p["lng"])
+
+    # 1. Search Box
+    search_kw = st.text_input(
+        "🔍 Search by Name, Dish, or Keyword",
+        placeholder="e.g. tacos, burgers, pizza, sushi..."
     )
 
-  # 3. Two-Way Min/Max Price Range Slider
-  price_tiers = ["$", "$$", "$$$", "$$$$"]
-  min_price, max_price = st.select_slider(
-      "💲 Price Range",
-      options=price_tiers,
-      value=("$", "$$"),
-      help="Drag handles to set your minimum and maximum budget",
-  )
+    # 2. Cuisine and Sort Dropdowns
+    col_cuis, col_sort = st.columns(2)
+    with col_cuis:
+        chosen_cuisine = st.selectbox("🍽️ Cuisine Style", ["All Cuisines"] + ALL_CUISINES)
 
-  min_idx = price_tiers.index(min_price)
-  max_idx = price_tiers.index(max_price)
-  allowed_prices = price_tiers[min_idx : max_idx + 1]
-
-  # 4. Drive Distance Slider
-  dir_max_drive = st.select_slider(
-      "🚗 Maximum Drive Distance",
-      options=[5, 10, 15, 20, 25, 30, 35],
-      value=st.session_state.max_drive,
-      format_func=lambda x: f"{x} mins",
-  )
-
-  # 5. Service Option Checkboxes (Open Now, Sit-Down, Quick Bite)
-  col_t1, col_t2, col_t3 = st.columns(3)
-  with col_t1:
-    only_open = st.checkbox("🕒 Open Now", value=False)
-  with col_t2:
-    only_dine = st.checkbox("🍴 Sit-Down Only", value=False)
-  with col_t3:
-    only_fast = st.checkbox("⚡ Quick Bite", value=False)
-
-  # 6. Apply All Active Filters
-  filtered = [p for p in all_raw if p["drive_time"] <= dir_max_drive]
-
-  if only_open:
-    filtered = [p for p in filtered if p.get("open_now", True)]
-
-  if only_dine and not only_fast:
-    filtered = [p for p in filtered if p.get("dine_in", True)]
-  elif only_fast and not only_dine:
-    filtered = [
-        p
-        for p in filtered
-        if not p.get("dine_in", True)
-        or p.get("price") == "$"
-        or any(
-            w in p["name"].lower()
-            for w in [
-                "fast",
-                "express",
-                "drive-thru",
-                "taco bell",
-                "mcdonald",
-                "wendy",
-                "burger king",
-                "kfc",
-                "subway",
-            ]
+    with col_sort:
+        sort_by = st.selectbox(
+            "⚡ Sort Results By",
+            ["🚗 Closest Drive Time", "⭐ Highest Customer Rating", "🔥 Most Reviews"]
         )
-    ]
 
-  if search_kw:
-    kw = search_kw.lower().strip()
-    filtered = [
-        p
-        for p in filtered
-        if kw in p["name"].lower()
-        or kw in p["cuisine"].lower()
-        or kw in p["meal_type"].lower()
-        or kw in p["desc"].lower()
-    ]
-
-  if chosen_cuisine != "All Cuisines":
-    filtered = [
-        p for p in filtered if chosen_cuisine.lower() in p["cuisine"].lower()
-    ]
-
-  # Filter by allowed prices from the two-way slider
-  filtered = [p for p in filtered if p.get("price") in allowed_prices]
-
-  unique_list = consolidate_chains(filtered)
-
-  # 7. Apply Sorting
-  if "Closest" in sort_by:
-    unique_list.sort(key=lambda x: (x["drive_time"], -x["rating"]))
-  elif "Highest" in sort_by:
-    unique_list.sort(key=lambda x: (-x["rating"], x["drive_time"]))
-  else:
-    unique_list.sort(key=lambda x: (-x["reviews"], -x["rating"]))
-
-  # 8. Summary Count
-  st.markdown(
-      f"<p style='color: #6b7280; font-size: 0.88rem; margin-top: 14px;"
-      f" margin-bottom: 12px;'>Showing <b>{len(unique_list)}</b> restaurants"
-      f" between {min_price} and {max_price} within {dir_max_drive} mins</p>",
-      unsafe_allow_html=True,
-  )
-
-  if not unique_list:
-    st.info(
-        "No restaurants matched these specific filters. Try expanding your"
-        " price range or drive distance."
+    # 3. Two-Way Min/Max Price Range Slider
+    price_tiers = ["$", "$$", "$$$", "$$$$"]
+    min_price, max_price = st.select_slider(
+        "💲 Price Range (Min to Max)",
+        options=price_tiers,
+        value=("$", "$$"),
+        help="Drag handles to set your minimum and maximum budget"
     )
 
-  for r in unique_list:
-    render_directory_card(r)
+    min_idx = price_tiers.index(min_price)
+    max_idx = price_tiers.index(max_price)
+    allowed_prices = price_tiers[min_idx : max_idx + 1]
 
-      
+    # 4. Drive Distance Slider
+    dir_max_drive = st.select_slider(
+        "🚗 Maximum Drive Distance",
+        options=[5, 10, 15, 20, 25, 30, 35],
+        value=st.session_state.max_drive,
+        format_func=lambda x: f"{x} mins"
+    )
+
+    # 5. Service Option Checkboxes (Open Now, Sit-Down, Quick Bite)
+    col_t1, col_t2, col_t3 = st.columns(3)
+    with col_t1:
+        only_open = st.checkbox("🕒 Open Right Now", value=False)
+    with col_t2:
+        only_dine = st.checkbox("🍴 Sit-Down Only", value=False)
+    with col_t3:
+        only_fast = st.checkbox("⚡ Quick Bite", value=False)
+
+    # 6. Apply All Active Filters
+    filtered = [p for p in all_raw if p["drive_time"] <= dir_max_drive]
+
+    if only_open:
+        filtered = [p for p in filtered if p.get("open_now", True)]
+
+    if only_dine and not only_fast:
+        filtered = [p for p in filtered if p.get("dine_in", True)]
+    elif only_fast and not only_dine:
+        filtered = [
+            p for p in filtered
+            if not p.get("dine_in", True)
+            or p.get("price") == "$"
+            or any(w in p["name"].lower() for w in ["fast", "express", "drive-thru", "taco bell", "mcdonald", "wendy", "burger king", "kfc", "subway"])
+        ]
+
+    if search_kw:
+        kw = search_kw.lower().strip()
+        filtered = [
+            p for p in filtered
+            if kw in p["name"].lower()
+            or kw in p["cuisine"].lower()
+            or kw in p["meal_type"].lower()
+            or kw in p["desc"].lower()
+        ]
+
+    if chosen_cuisine != "All Cuisines":
+        filtered = [p for p in filtered if chosen_cuisine.lower() in p["cuisine"].lower()]
+
+    filtered = [p for p in filtered if p.get("price") in allowed_prices]
+
+    unique_list = consolidate_chains(filtered)
+
+    # 7. Apply Sorting
+    if "Closest" in sort_by:
+        unique_list.sort(key=lambda x: (x["drive_time"], -x["rating"]))
+    elif "Highest" in sort_by:
+        unique_list.sort(key=lambda x: (-x["rating"], x["drive_time"]))
+    else:
+        unique_list.sort(key=lambda x: (-x["reviews"], -x["rating"]))
+
+    # 8. Summary Count
+    st.markdown(
+        f"<p style='color: #6b7280; font-size: 0.88rem; margin-top: 14px; margin-bottom: 12px;'>Showing <b>{len(unique_list)}</b> restaurants between {min_price} and {max_price} within {dir_max_drive} mins</p>",
+        unsafe_allow_html=True
+    )
+
+    if not unique_list:
+        st.info("No restaurants matched these specific filters. Try expanding your price range or drive distance.")
+
+    for r in unique_list:
+        render_directory_card(r)
+
 # ==========================================
 # SCREEN 4B: Filtered List (From Mood Screen)
 # ==========================================
