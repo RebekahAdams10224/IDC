@@ -1,6 +1,7 @@
 """
 Google Places API (v1 searchText) with multi-category search,
-exact keyword cuisine classification, and Smart Descriptions.
+dynamic global location support, exact keyword classification,
+and Smart Descriptions.
 """
 
 import time
@@ -43,7 +44,7 @@ def determine_service_type(name, primary_type, types, delivery, takeout, dine_in
 
 
 def get_hard_keyword_cuisine(name):
-    """Your exact original hard keyword matcher."""
+    """Exact hard keyword matching for known brands and regional styles."""
     name_lower = name.lower()
 
     # Mediterranean / Middle Eastern / Greek
@@ -101,16 +102,20 @@ def get_hard_keyword_cuisine(name):
         return "Barbecue"
 
     # American Chains
-    if any(w in name_lower for w in ["mcdonald", "burger king", "wendy", "culver", "five guys", "sonic", "white castle"]):
+    if any(w in name_lower for w in [
+        "mcdonald", "burger king", "wendy", "culver", "five guys", "sonic", "white castle"
+    ]):
         return "American"
-    if any(w in name_lower for w in ["chick-fil-a", "kfc", "popeyes", "raising cane", "roosters", "wingstop", "buffalo wild wings", "fricker"]):
+    if any(w in name_lower for w in [
+        "chick-fil-a", "kfc", "popeyes", "raising cane", "roosters", "wingstop", "buffalo wild wings", "fricker"
+    ]):
         return "American"
 
     return None
 
 
 def default_rule_cuisine(name, primary_type, types):
-    """Your exact original fallback rule."""
+    """Fallback rule when no brand or keyword matched."""
     ignored = {
         "restaurant", "food", "point_of_interest", "establishment",
         "meal_takeaway", "meal_delivery", "fast_food_restaurant", "fast_food",
@@ -140,13 +145,12 @@ def default_rule_cuisine(name, primary_type, types):
 
 def generate_smart_description(name, cuisine, service_type, rating, reviews, editorial_summary):
     """
-    Returns Google's editorial summary if present; otherwise crafts an intelligent,
-    appetizing description based on cuisine, rating, vibe, and review volume.
+    Returns Google's verified editorial summary if present;
+    otherwise creates an intelligent smart description based on cuisine, rating, and vibe.
     """
     if editorial_summary and str(editorial_summary).strip() and str(editorial_summary).strip().lower() != "nan":
         return editorial_summary.strip()
 
-    # Vibe adjectives based on rating & review volume
     if rating >= 4.6 and reviews >= 300:
         vibe = "Highly-rated neighborhood staple beloved by locals"
     elif rating >= 4.5:
@@ -158,7 +162,6 @@ def generate_smart_description(name, cuisine, service_type, rating, reviews, edi
     else:
         vibe = "Comfortable, welcoming gathering spot"
 
-    # Cuisine specialty phrases
     specialties = {
         "Indian": "featuring aromatic curries, clay-oven tandoori classics, and freshly baked naan.",
         "Asian": "serving up bold wok specialties, traditional noodle dishes, and fresh regional plates.",
@@ -181,9 +184,9 @@ def generate_smart_description(name, cuisine, service_type, rating, reviews, edi
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
-def fetch_places_cached(api_key, lat, lng):
+def fetch_places_cached(api_key, lat, lng, location_name=""):
     """
-    Queries Google Places v1 searchText across 14 categories and generates smart descriptions.
+    Queries Google Places v1 searchText biased dynamically around the user's REAL coordinates anywhere.
     """
     if not api_key:
         return []
@@ -219,10 +222,11 @@ def fetch_places_cached(api_key, lat, lng):
 
     seen_place_ids = set()
     all_restaurants = []
+    loc_str = location_name.strip() if location_name else "nearby"
 
     for q in queries:
         payload = {
-            "textQuery": f"{q} near Centerville, OH",
+            "textQuery": f"{q} near {loc_str}",
             "locationBias": {
                 "circle": {
                     "center": {"latitude": lat, "longitude": lng},
@@ -255,7 +259,6 @@ def fetch_places_cached(api_key, lat, lng):
                 editorial_summary = p.get("editorialSummary", {}).get("text", "")
                 price_lvl = p.get("priceLevel", "")
 
-                # Assign Cuisine strictly using your exact logic
                 hard_match = get_hard_keyword_cuisine(display_name)
                 if hard_match:
                     cuisine = hard_match
@@ -275,7 +278,6 @@ def fetch_places_cached(api_key, lat, lng):
                 reviews = p.get("userRatingCount", 100)
                 price = parse_price_level(price_lvl)
 
-                # Smart description generation
                 desc = generate_smart_description(
                     display_name,
                     cuisine,
@@ -295,7 +297,7 @@ def fetch_places_cached(api_key, lat, lng):
                     "rating": rating,
                     "reviews": reviews,
                     "desc": desc,
-                    "address": p.get("formattedAddress", "Centerville, OH"),
+                    "address": p.get("formattedAddress", loc_str),
                     "phone": "",
                     "lat": loc.get("latitude", lat),
                     "lng": loc.get("longitude", lng),
