@@ -250,7 +250,7 @@ elif st.session_state.screen == "winner":
 
     if st.session_state.get("is_dice_roll", False):
         st.markdown(
-            "<div style='text-align: center;'><h2>🎲 The Dice Has Spoken!</h2><p style='color: #6b7280; font-size: 0.9rem; margin-top: -6px;'>Here is your randomly selected spot</p></div>",
+            "<div style='text-align: center;'><h2>🎲 The Dice Have Spoken!</h2><p style='color: #6b7280; font-size: 0.9rem; margin-top: -6px;'>Here is your randomly selected spot</p></div>",
             unsafe_allow_html=True
         )
     else:
