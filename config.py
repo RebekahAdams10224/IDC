@@ -92,32 +92,27 @@ GLOBAL_CSS = """
         transform: scale(0.97);
     }
 
-    /* GUARANTEED VIBRANT RED RE-ROLL BUTTON */
-    .red-btn button,
-    div[data-testid="stVerticalBlock"] div:has(button[key="reroll_dice_btn"]) button,
-    button[key="reroll_dice_btn"] {
+    /* VIBRANT RED RE-ROLL BUTTON (Direct Content Matcher) */
+    button:has(p:contains("Re-Roll")),
+    div[data-testid="stButton"] button:has(p:contains("Re-Roll")) {
         background-color: #ef4444 !important;
         background: #ef4444 !important;
-        color: #ffffff !important;
         border: none !important;
-        box-shadow: 0 4px 12px rgba(239, 68, 68, 0.35) !important;
-        transition: all 0.12s ease !important;
+        box-shadow: 0 4px 14px rgba(239, 68, 68, 0.4) !important;
     }
     
-    .red-btn button:hover,
-    div[data-testid="stVerticalBlock"] div:has(button[key="reroll_dice_btn"]) button:hover,
-    button[key="reroll_dice_btn"]:hover {
-        background-color: #dc2626 !important;
-        background: #dc2626 !important;
-        color: #ffffff !important;
-        box-shadow: 0 6px 16px rgba(220, 38, 38, 0.45) !important;
-        transform: scale(1.02) !important;
-    }
-
-    .red-btn button p,
-    button[key="reroll_dice_btn"] p {
+    button:has(p:contains("Re-Roll")) *,
+    div[data-testid="stButton"] button:has(p:contains("Re-Roll")) * {
         color: #ffffff !important;
         font-weight: 700 !important;
+    }
+
+    button:has(p:contains("Re-Roll")):hover,
+    div[data-testid="stButton"] button:has(p:contains("Re-Roll")):hover {
+        background-color: #dc2626 !important;
+        background: #dc2626 !important;
+        transform: scale(1.02) !important;
+        box-shadow: 0 6px 18px rgba(220, 38, 38, 0.5) !important;
     }
 
     /* SVG Home Silhouette Hover */
