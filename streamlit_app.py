@@ -41,97 +41,57 @@ if not API_KEY:
 init_session_state()
 
 
-def on_location_mode_change():
-    chosen = st.session_state.loc_selector_radio
-    st.session_state.location_mode = chosen
-    if chosen == "📍 Current Device Location":
-        st.session_state["single_location_input"] = st.session_state.device_gps_address
-    else:
-        st.session_state["single_location_input"] = st.session_state.typed_address
-
-
-def on_address_text_change():
-    val = st.session_state["single_location_input"]
-    if st.session_state.location_mode == "✏️ Type Address":
-        st.session_state.typed_address = val
-
-
 # ==========================================
 # SCREEN 1: Setup & Starting Gate
 # ==========================================
 if st.session_state.screen == "setup":
-  st.markdown(
-      "<div style='text-align: center; margin-bottom: 20px;'><h1>🍽️ Food"
-      " Duel</h1><p style='color: #6b7280; margin-top: -8px;'>Cure food"
-      " indecision in under 60 seconds.</p></div>",
-      unsafe_allow_html=True,
-  )
+    st.markdown("<div style='text-align: center; margin-bottom: 20px;'><h1>🍽️ Food Duel</h1><p style='color: #6b7280; margin-top: -8px;'>Cure food indecision in under 60 seconds.</p></div>", unsafe_allow_html=True)
 
-  # Location Mode Selector outside form so changing radio updates address instantly
-  loc_mode = st.radio(
-      "Location Mode",
-      ["📍 Current Device Location", "✏️ Type Address"],
-      index=(
-          0
-          if st.session_state.location_mode == "📍 Current Device Location"
-          else 1
-      ),
-      key="loc_selector_radio",
-      horizontal=True,
-      label_visibility="collapsed",
-  )
+    loc_mode = st.radio(
+        "Location Mode",
+        ["📍 Current Device Location", "✏️ Type Address"],
+        index=0 if st.session_state.location_mode == "📍 Current Device Location" else 1,
+        key="loc_selector_radio",
+        horizontal=True,
+        label_visibility="collapsed"
+    )
 
-  if loc_mode != st.session_state.location_mode:
-    st.session_state.location_mode = loc_mode
-    if loc_mode == "📍 Current Device Location":
-      st.session_state.single_location_input = (
-          st.session_state.device_gps_address
-      )
-    else:
-      st.session_state.single_location_input = st.session_state.typed_address
-    st.rerun()
+    if loc_mode != st.session_state.location_mode:
+        st.session_state.location_mode = loc_mode
+        if loc_mode == "📍 Current Device Location":
+            st.session_state.single_location_input = st.session_state.device_gps_address
+        else:
+            st.session_state.single_location_input = st.session_state.typed_address
+        st.rerun()
 
-  # Form wrapper GUARANTEES 1-click execution: no blur delay, no double-click
-  with st.form("setup_form", border=False):
     addr_val = st.text_input(
         "Address",
         value=st.session_state.single_location_input,
-        label_visibility="collapsed",
+        label_visibility="collapsed"
     )
+    if loc_mode == "✏️ Type Address":
+        st.session_state.typed_address = addr_val
+    st.session_state.single_location_input = addr_val
 
     st.write("")
-    max_drive_val = st.select_slider(
+    st.session_state.max_drive = st.select_slider(
         "🚗 Maximum Drive Tolerance",
         options=[5, 10, 15, 20, 25, 30],
         value=st.session_state.max_drive,
-        format_func=lambda x: f"{x} mins",
+        format_func=lambda x: f"{x} mins"
     )
 
-    open_now_val = st.toggle(
-        "🕒 Open Right Now Only", value=st.session_state.open_now_only
-    )
+    st.session_state.open_now_only = st.toggle("🕒 Open Right Now Only", value=st.session_state.open_now_only)
 
-    st.markdown(
-        "<div style='margin-top: 14px;'></div>", unsafe_allow_html=True
-    )
+    st.markdown("<div style='margin-top: 24px;'></div>", unsafe_allow_html=True)
 
-    # st.form_submit_button fires IMMEDIATELY on the very first click
-    start_duel_clicked = st.form_submit_button(
-        "⚔️ Start Food Duel!", type="primary", use_container_width=True
-    )
+    if st.button("⚔️ Start Food Duel!", type="primary", use_container_width=True):
+        st.session_state.screen = "cuisine_grid"
+        st.rerun()
 
-    if start_duel_clicked:
-      st.session_state.single_location_input = addr_val
-      if loc_mode == "✏️ Type Address":
-        st.session_state.typed_address = addr_val
-      st.session_state.max_drive = max_drive_val
-      st.session_state.open_now_only = open_now_val
-      st.session_state.screen = "cuisine_grid"
-      st.rerun()
-
-  if st.button("👀 Browse All Local Restaurants", use_container_width=True):
-    st.session_state.screen = "list"
-    st.rerun()
+    if st.button("👀 Browse All Local Restaurants", use_container_width=True):
+        st.session_state.screen = "list"
+        st.rerun()
 
 # ==========================================
 # SCREEN 1B: Cuisine & Meal Preferences Grid
@@ -284,7 +244,7 @@ elif st.session_state.screen == "winner":
 
     if st.session_state.get("is_dice_roll", False):
         st.markdown(
-            "<div style='text-align: center;'><h2>🎲 The Dice Have Spoken!</h2><p style='color: #6b7280; font-size: 0.9rem; margin-top: -6px;'>Here is your randomly selected spot</p></div>",
+            "<div style='text-align: center;'><h2>🎲 The Dice Has Spoken!</h2><p style='color: #6b7280; font-size: 0.9rem; margin-top: -6px;'>Here is your randomly selected spot</p></div>",
             unsafe_allow_html=True
         )
     else:
@@ -391,7 +351,7 @@ elif st.session_state.screen == "list":
     # 3. Two-Way Min/Max Price Range Slider
     price_tiers = ["$", "$$", "$$$", "$$$$"]
     min_price, max_price = st.select_slider(
-        "💲 Price Range",
+        "💲 Price Range (Min to Max)",
         options=price_tiers,
         value=("$", "$$"),
         help="Drag handles to set your minimum and maximum budget"
@@ -412,7 +372,7 @@ elif st.session_state.screen == "list":
     # 5. Service Option Checkboxes (Open Now, Sit-Down, Quick Bite)
     col_t1, col_t2, col_t3 = st.columns(3)
     with col_t1:
-        only_open = st.checkbox("🕒 Open Now", value=False)
+        only_open = st.checkbox("🕒 Open Right Now", value=False)
     with col_t2:
         only_dine = st.checkbox("🍴 Sit-Down Only", value=False)
     with col_t3:
