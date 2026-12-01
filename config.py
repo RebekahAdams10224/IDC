@@ -79,17 +79,22 @@ GLOBAL_CSS = """
         letter-spacing: -0.5px;
     }
 
-    /* Standard Big Action Buttons (Start, Duel, Navigate) */
-    .stButton>button {
-        border-radius: 14px;
-        height: 3.2rem;
-        font-size: 1.02rem;
-        font-weight: 600;
-        box-shadow: 0 3px 10px rgba(0,0,0,0.06);
-        transition: all 0.12s ease;
+    /* Standard Big Action Buttons (Start, Duel, Navigate, and Form Buttons) */
+    .stButton>button,
+    div[data-testid="stFormSubmitButton"]>button {
+        border-radius: 14px !important;
+        height: 3.2rem !important;
+        min-height: 3.2rem !important;
+        font-size: 1.02rem !important;
+        font-weight: 600 !important;
+        box-shadow: 0 3px 10px rgba(0,0,0,0.06) !important;
+        transition: all 0.12s ease !important;
+        width: 100% !important;
+        margin-top: 6px !important;
     }
-    .stButton>button:active {
-        transform: scale(0.97);
+    .stButton>button:active,
+    div[data-testid="stFormSubmitButton"]>button:active {
+        transform: scale(0.97) !important;
     }
 
     /* 1. LEFT BUTTON: CRIMSON RED RE-ROLL DICE */
@@ -112,7 +117,7 @@ GLOBAL_CSS = """
         font-weight: 600 !important;
     }
 
-    /* 2. RIGHT BUTTON: ROYAL BLUE DUEL INSTEAD (Matches Google Maps Button) */
+    /* 2. RIGHT BUTTON: ROYAL BLUE DUEL INSTEAD */
     .btn-duel-wrap button {
         background-color: #2563eb !important;
         background: #2563eb !important;
@@ -132,10 +137,26 @@ GLOBAL_CSS = """
         font-weight: 600 !important;
     }
 
-    /* SVG Home Silhouette Hover */
-    svg:hover {
-        fill: #4b5563 !important;
-        transform: scale(1.08);
+    /* CLEAN BORDERLESS HOUSE HOME ICON */
+    button[key*="nav_home_"] {
+        background: transparent !important;
+        background-color: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+        color: #9ca3af !important;
+        font-size: 1.8rem !important;
+        line-height: 1 !important;
+        padding: 0 !important;
+        margin-bottom: 8px !important;
+        cursor: pointer !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+    }
+    button[key*="nav_home_"]:hover {
+        background: transparent !important;
+        color: #4b5563 !important;
+        transform: scale(1.1) !important;
     }
 
     /* Clean inputs without extra divider lines */
