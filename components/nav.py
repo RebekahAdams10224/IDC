@@ -5,12 +5,10 @@ import streamlit as st
 
 
 def render_header_nav(key="nav_home_btn"):
-  """Renders the exact minimalist home silhouette (img_7) using Streamlit's native Material symbol."""
+  """Renders exactly ONE clean home silhouette icon with comfortable top spacing."""
   col1, _ = st.columns([1, 6])
   with col1:
-    # Use official Material Symbol shortcode for the filled house silhouette (img_7)
-    if st.button(
-        "⌂", icon=":material/home:", key=key, help="Return to Start"
-    ):
+    # Empty string label + single material icon = exactly ONE home icon
+    if st.button("", icon=":material/home:", key=key, help="Return to Start"):
       reset_to_home()
       st.rerun()
