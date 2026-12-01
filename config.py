@@ -3,12 +3,10 @@
 import os
 import streamlit as st
 
-# API Key
 API_KEY = st.secrets.get("GOOGLE_MAPS_API_KEY") or os.environ.get(
     "GOOGLE_MAPS_API_KEY"
 )
 
-# Supported Cuisines & Dish Types
 ALL_CUISINES = [
     "American",
     "Asian",
@@ -49,7 +47,6 @@ ALL_MEAL_TYPES = [
 
 PRICE_HIERARCHY = ["$", "$$", "$$$", "$$$$"]
 
-# Brand Regex Classifiers
 BRAND_CUISINE_MAP = {
     r"\b(better blend|currito|clean eatz|corelife|bibibop|tropical smoothie|smoothie king|pulp juice|playa bowls)\b": (
         "Health Bowls"
@@ -78,7 +75,6 @@ BRAND_CUISINE_MAP = {
     r"\b(city barbecue|city bbq)\b": "Barbecue",
 }
 
-# Global CSS Styling
 GLOBAL_CSS = """
 <style>
     .block-container {
@@ -106,40 +102,40 @@ GLOBAL_CSS = """
         transform: scale(0.97);
     }
 
-    /* Top Navigation Buttons (Home & Back to Mood) - Unbreakable Styling */
-    button[key*="home_btn"],
-    button[key="back_to_mood_btn"],
-    button[key="list_top_home_btn"],
-    button[key="filtered_list_home_btn"] {
-        height: auto !important;
+    /* PURE MINIMALIST HOUSE SILHOUETTE (img_7 exact match) */
+    button[key*="nav_home_"] {
+        height: 36px !important;
+        width: 36px !important;
         min-height: 36px !important;
-        width: auto !important;
-        padding: 4px 14px !important;
-        margin-bottom: 8px !important;
-        background-color: transparent !important;
+        padding: 0px !important;
+        margin-bottom: 6px !important;
         background: transparent !important;
-        border: 1px solid #374151 !important;
-        border-radius: 10px !important;
-        font-size: 0.95rem !important;
-        font-weight: 600 !important;
-        color: #9ca3af !important;
+        background-color: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
         display: inline-flex !important;
         align-items: center !important;
-        justify-content: center !important;
+        justify-content: flex-start !important;
         cursor: pointer !important;
-        box-shadow: none !important;
-        transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease !important;
+        outline: none !important;
     }
-    button[key*="home_btn"]:hover,
-    button[key="back_to_mood_btn"]:hover,
-    button[key="list_top_home_btn"]:hover,
-    button[key="filtered_list_home_btn"]:hover {
-        color: #ffffff !important;
-        border-color: #6b7280 !important;
-        background: rgba(255, 255, 255, 0.05) !important;
+    button[key*="nav_home_"]:hover {
+        background: transparent !important;
+        transform: scale(1.1) !important;
+    }
+    button[key*="nav_home_"]:active {
+        transform: scale(0.95) !important;
+    }
+    button[key*="nav_home_"] img {
+        height: 28px !important;
+        width: 28px !important;
+        filter: brightness(0.85);
+        transition: filter 0.15s ease;
+    }
+    button[key*="nav_home_"]:hover img {
+        filter: brightness(1.2);
     }
 
-    /* Clean inputs without extra divider lines */
     div[data-testid="stRadio"], 
     div[data-testid="stSlider"],
     hr {
@@ -147,7 +143,6 @@ GLOBAL_CSS = """
         box-shadow: none !important;
     }
 
-    /* Result Food Cards */
     .food-card {
         background: #ffffff;
         border-radius: 18px;
