@@ -1,6 +1,6 @@
 """
-Routing & Geocoding service.
-Converts user addresses dynamically to real lat/lng coordinates and computes drive times.
+Routing & High-Precision Geocoding service.
+Computes exact traffic-aware drive times using Google Routes v2.
 """
 
 import math
@@ -13,7 +13,7 @@ from config import API_KEY
 def geocode_address(api_key, address_str):
     """Dynamically converts any user-entered address/city to real (lat, lng)."""
     if not api_key or not address_str:
-        return (39.6284, -84.1594)  # Fallback only if empty
+        return (39.6284, -84.1594)
 
     url = "https://maps.googleapis.com/maps/api/geocode/json"
     params = {"address": address_str, "key": api_key}
@@ -30,14 +30,38 @@ def geocode_address(api_key, address_str):
     return (39.6284, -84.1594)
 
 
+def reverse_geocode_coords(api_key, lat, lng):
+    """Converts high-accuracy GPS coordinates to a friendly street address."""
+    if not api_key:
+        return f"{lat:.4f}, {lng:.4f}"
+    url = "https://maps.googleapis.com/maps/api/geocode/json"
+    params = {"latlng": f"{lat},{lng}", "key": api_key}
+    try:
+        resp = requests.get(url, params=params, timeout=6)
+        data = resp.json()
+        if data.get("status") == "OK" and data.get("results"):
+            return data["results"][0].get("formatted_address", f"{lat:.4f}, {lng:.4f}")
+    except Exception:
+        pass
+    return f"{lat:.4f}, {lng:.4f}"
+
+
 def get_active_origin():
-    """Returns the real (lat, lng) of whatever the user typed or selected."""
+    """Returns the exact (lat, lng) origin for driving matrix calculations."""
+    mode = st.session_state.get("location_mode", "📍 Current Device Location")
+
+    # 1. High-precision hardware GPS coordinates (doorstep accuracy)
+    if mode == "📍 Current Device Location" and "device_coords" in st.session_state:
+        return st.session_state.device_coords
+
+    # 2. User-entered address
     addr = st.session_state.get("single_location_input", "Centerville, OH")
     return geocode_address(API_KEY, addr)
 
 
 def estimate_drive_mins(lat1, lon1, lat2, lon2):
-    R = 3958.8  # Earth radius in miles
+    """Fast Haversine backup calculation."""
+    R = 3958.8
     dlat = math.radians(lat2 - lat1)
     dlon = math.radians(lon2 - lon1)
     a = (
@@ -52,7 +76,7 @@ def estimate_drive_mins(lat1, lon1, lat2, lon2):
 
 
 def compute_routes(api_key, origin_coords, destinations):
-    """Computes traffic-aware drive times using Google Routes v2."""
+    """Computes exact traffic-aware drive times using Google Routes v2."""
     if not api_key or not destinations:
         return {}
 
