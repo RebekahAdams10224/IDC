@@ -1,15 +1,39 @@
 """
-Routing service using Google Routes API v2 computeRouteMatrix.
+Routing & Geocoding service.
+Converts user addresses dynamically to real lat/lng coordinates and computes drive times.
 """
 
 import math
 import requests
 import streamlit as st
+from config import API_KEY
+
+
+@st.cache_data(ttl=86400, show_spinner=False)
+def geocode_address(api_key, address_str):
+    """Dynamically converts any user-entered address/city to real (lat, lng)."""
+    if not api_key or not address_str:
+        return (39.6284, -84.1594)  # Fallback only if empty
+
+    url = "https://maps.googleapis.com/maps/api/geocode/json"
+    params = {"address": address_str, "key": api_key}
+
+    try:
+        resp = requests.get(url, params=params, timeout=8)
+        data = resp.json()
+        if data.get("status") == "OK" and data.get("results"):
+            loc = data["results"][0]["geometry"]["location"]
+            return (loc["lat"], loc["lng"])
+    except Exception as e:
+        print(f"Geocoding error: {e}")
+
+    return (39.6284, -84.1594)
 
 
 def get_active_origin():
-    # Centerville, OH coordinates
-    return (39.6284, -84.1594)
+    """Returns the real (lat, lng) of whatever the user typed or selected."""
+    addr = st.session_state.get("single_location_input", "Centerville, OH")
+    return geocode_address(API_KEY, addr)
 
 
 def estimate_drive_mins(lat1, lon1, lat2, lon2):
@@ -24,12 +48,11 @@ def estimate_drive_mins(lat1, lon1, lat2, lon2):
     )
     c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
     miles = R * c
-    # Realistic suburban speed ~30 mph + 2 min buffer
     return max(2, round((miles / 30.0) * 60) + 2)
 
 
 def compute_routes(api_key, origin_coords, destinations):
-    """Your exact compute_drive_matrix from Routes API v2."""
+    """Computes traffic-aware drive times using Google Routes v2."""
     if not api_key or not destinations:
         return {}
 
@@ -86,7 +109,6 @@ def compute_routes(api_key, origin_coords, destinations):
 
 
 def consolidate_chains(restaurants):
-    """Ensures chains don't dominate results by keeping the nearest location."""
     seen_brands = {}
     for r in restaurants:
         clean_name = r["name"].split("-")[0].split("#")[0].strip().lower()
