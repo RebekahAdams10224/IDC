@@ -288,43 +288,51 @@ elif st.session_state.screen == "list":
   render_header_nav(key="nav_home_list")
 
   st.markdown(
-      f"<div style='text-align: center; margin-bottom: 16px;'><h2 style='margin-top: 0px;'>📍 Local Restaurants</h2><p style='color: #6b7280; font-size: 0.88rem; margin-top: -6px;'>Explore all spots near {st.session_state.single_location_input}</p></div>",
-      unsafe_allow_html=True
+      "<div style='text-align: center; margin-bottom: 16px;'><h2"
+      " style='margin-top: 0px;'>📍 Local Restaurants</h2><p style='color:"
+      " #6b7280; font-size: 0.88rem; margin-top: -6px;'>Explore all spots near"
+      f" {st.session_state.single_location_input}</p></div>",
+      unsafe_allow_html=True,
   )
 
   lat, lng = get_active_origin()
   all_raw = fetch_places_cached(API_KEY, round(lat, 3), round(lng, 3))
 
   for p in all_raw:
-      p["drive_time"] = estimate_drive_mins(lat, lng, p["lat"], p["lng"])
+    p["drive_time"] = estimate_drive_mins(lat, lng, p["lat"], p["lng"])
 
   # 1. Search Box
   search_kw = st.text_input(
       "🔍 Search by Name, Dish, or Keyword",
-      placeholder="e.g. tacos, burgers, pizza, sushi..."
+      placeholder="e.g. tacos, burgers, pizza, sushi...",
   )
 
   # 2. Cuisine and Sort Dropdowns
   col_cuis, col_sort = st.columns(2)
   with col_cuis:
-      chosen_cuisine = st.selectbox("🍽️ Cuisine Style", ["All Cuisines"] + ALL_CUISINES)
+    chosen_cuisine = st.selectbox(
+        "🍽️ Cuisine Style", ["All Cuisines"] + ALL_CUISINES
+    )
 
   with col_sort:
-      sort_by = st.selectbox(
-          "⚡ Sort Results By",
-          ["🚗 Closest Drive Time", "⭐ Highest Customer Rating", "🔥 Most Reviews"]
-      )
+    sort_by = st.selectbox(
+        "⚡ Sort Results By",
+        [
+            "🚗 Closest Drive Time",
+            "⭐ Highest Customer Rating",
+            "🔥 Most Reviews",
+        ],
+    )
 
   # 3. Two-Way Min/Max Price Range Slider
   price_tiers = ["$", "$$", "$$$", "$$$$"]
   min_price, max_price = st.select_slider(
-      "💲 Price Range",
+      "💲 Price Range (Min to Max)",
       options=price_tiers,
-      value=("$", "$$"),  # Defaults from $ to $$
-      help="Drag handles to set your minimum and maximum budget"
+      value=("$", "$$"),
+      help="Drag handles to set your minimum and maximum budget",
   )
 
-  # Determine allowed price levels between min and max
   min_idx = price_tiers.index(min_price)
   max_idx = price_tiers.index(max_price)
   allowed_prices = price_tiers[min_idx : max_idx + 1]
@@ -334,37 +342,63 @@ elif st.session_state.screen == "list":
       "🚗 Maximum Drive Distance",
       options=[5, 10, 15, 20, 25, 30, 35],
       value=st.session_state.max_drive,
-      format_func=lambda x: f"{x} mins"
+      format_func=lambda x: f"{x} mins",
   )
 
-  # 5. Service Option Checkboxes
-  col_t1, col_t2 = st.columns(2)
+  # 5. Service Option Checkboxes (Open Now, Sit-Down, Quick Bite)
+  col_t1, col_t2, col_t3 = st.columns(3)
   with col_t1:
-      only_open = st.checkbox("🕒 Open Right Now", value=False)
+    only_open = st.checkbox("🕒 Open Right Now", value=False)
   with col_t2:
-      only_dine = st.checkbox("🍴 Sit-Down Dining Only", value=False)
+    only_dine = st.checkbox("🍴 Sit-Down Only", value=False)
+  with col_t3:
+    only_fast = st.checkbox("⚡ Quick Bite", value=False)
 
   # 6. Apply All Active Filters
   filtered = [p for p in all_raw if p["drive_time"] <= dir_max_drive]
 
   if only_open:
-      filtered = [p for p in filtered if p.get("open_now", True)]
+    filtered = [p for p in filtered if p.get("open_now", True)]
 
-  if only_dine:
-      filtered = [p for p in filtered if p.get("dine_in", True)]
+  if only_dine and not only_fast:
+    filtered = [p for p in filtered if p.get("dine_in", True)]
+  elif only_fast and not only_dine:
+    filtered = [
+        p
+        for p in filtered
+        if not p.get("dine_in", True)
+        or p.get("price") == "$"
+        or any(
+            w in p["name"].lower()
+            for w in [
+                "fast",
+                "express",
+                "drive-thru",
+                "taco bell",
+                "mcdonald",
+                "wendy",
+                "burger king",
+                "kfc",
+                "subway",
+            ]
+        )
+    ]
 
   if search_kw:
-      kw = search_kw.lower().strip()
-      filtered = [
-          p for p in filtered
-          if kw in p["name"].lower()
-          or kw in p["cuisine"].lower()
-          or kw in p["meal_type"].lower()
-          or kw in p["desc"].lower()
-      ]
+    kw = search_kw.lower().strip()
+    filtered = [
+        p
+        for p in filtered
+        if kw in p["name"].lower()
+        or kw in p["cuisine"].lower()
+        or kw in p["meal_type"].lower()
+        or kw in p["desc"].lower()
+    ]
 
   if chosen_cuisine != "All Cuisines":
-      filtered = [p for p in filtered if chosen_cuisine.lower() in p["cuisine"].lower()]
+    filtered = [
+        p for p in filtered if chosen_cuisine.lower() in p["cuisine"].lower()
+    ]
 
   # Filter by allowed prices from the two-way slider
   filtered = [p for p in filtered if p.get("price") in allowed_prices]
@@ -373,23 +407,28 @@ elif st.session_state.screen == "list":
 
   # 7. Apply Sorting
   if "Closest" in sort_by:
-      unique_list.sort(key=lambda x: (x["drive_time"], -x["rating"]))
+    unique_list.sort(key=lambda x: (x["drive_time"], -x["rating"]))
   elif "Highest" in sort_by:
-      unique_list.sort(key=lambda x: (-x["rating"], x["drive_time"]))
+    unique_list.sort(key=lambda x: (-x["rating"], x["drive_time"]))
   else:
-      unique_list.sort(key=lambda x: (-x["reviews"], -x["rating"]))
+    unique_list.sort(key=lambda x: (-x["reviews"], -x["rating"]))
 
   # 8. Summary Count
   st.markdown(
-      f"<p style='color: #6b7280; font-size: 0.88rem; margin-top: 14px; margin-bottom: 12px;'>Showing <b>{len(unique_list)}</b> restaurants between {min_price} and {max_price} within {dir_max_drive} mins</p>",
-      unsafe_allow_html=True
+      f"<p style='color: #6b7280; font-size: 0.88rem; margin-top: 14px;"
+      f" margin-bottom: 12px;'>Showing <b>{len(unique_list)}</b> restaurants"
+      f" between {min_price} and {max_price} within {dir_max_drive} mins</p>",
+      unsafe_allow_html=True,
   )
 
   if not unique_list:
-      st.info("No restaurants matched these specific filters. Try expanding your price range or drive distance.")
+    st.info(
+        "No restaurants matched these specific filters. Try expanding your"
+        " price range or drive distance."
+    )
 
   for r in unique_list:
-      render_directory_card(r)
+    render_directory_card(r)
 
       
 # ==========================================
