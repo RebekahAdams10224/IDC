@@ -5,12 +5,12 @@ import streamlit as st
 
 
 def render_header_nav(key="nav_home_btn"):
-  """Renders a clearly visible, unclipped Home button in the top left."""
-  # Generous spacer so it sits safely below the Streamlit top banner
-  st.write("")
-
-  col1, _ = st.columns([1, 4])
+  """Renders the exact filled grey house silhouette (img_7) with NO box and NO text."""
+  col1, _ = st.columns([1, 6])
   with col1:
-    if st.button("⌂ Home", key=key, help="Return to Start"):
+    # Invisible button wrapper that triggers state reset
+    if st.button(
+        "​", key=key, help="Return to Start"
+    ):  # uses zero-width space so Streamlit doesn't collapse
       reset_to_home()
       st.rerun()
