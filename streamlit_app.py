@@ -286,14 +286,14 @@ elif st.session_state.screen == "winner":
     if st.session_state.get("is_dice_roll", False):
         c1, c2 = st.columns(2)
         with c1:
-            if st.button("🎲 Re-Roll Dice", use_container_width=True):
+            if st.button("🎲 Re-Roll Dice", type="primary", key="reroll_btn", use_container_width=True):
                 matched = get_filtered_pool_for_duel()
                 if matched:
                     other_options = [p for p in matched if p["place_id"] != w["place_id"]]
                     st.session_state.duel_champion = random.choice(other_options if other_options else matched)
                     st.rerun()
         with c2:
-            if st.button("⚔️ Duel Instead", type="primary", use_container_width=True):
+            if st.button("⚔️ Duel Instead", type="primary", key="duel_instead_btn", use_container_width=True):
                 st.session_state.is_dice_roll = False
                 success = start_duel_from_pool()
                 if success:
