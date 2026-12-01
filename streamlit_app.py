@@ -286,21 +286,34 @@ elif st.session_state.screen == "winner":
 # SCREEN 4: Browse All Restaurants Directory
 # ==========================================
 elif st.session_state.screen == "list":
-  # Screen-specific key guarantees render
-  render_header_nav(key="home_btn_list")
+  # 1. Guaranteed Top Navigation Row (Home Button + Title in one balanced row)
+  col_nav, col_title = st.columns([1, 3])
+  with col_nav:
+    if st.button("⌂ Home", key="list_page_home_btn", help="Return to Start"):
+      st.session_state.screen = "setup"
+      st.session_state.duel_champion = None
+      st.session_state.duel_challenger = None
+      st.session_state.duel_queue = []
+      st.session_state.rejected_ids.clear()
+      st.rerun()
 
-  st.markdown(
-      "<div style='text-align: center; margin-bottom: 10px;'><h2>📍 Local"
-      " Restaurants</h2></div>",
-      unsafe_allow_html=True,
-  )
+  with col_title:
+    st.markdown(
+        "<h2 style='margin-top: -4px; margin-bottom: 0px;'>📍"
+        " Restaurants</h2>",
+        unsafe_allow_html=True,
+    )
 
+  st.write("")  # clean micro-spacer
+
+  # 2. Fetch and calculate distances
   lat, lng = get_active_origin()
   all_raw = fetch_places_cached(API_KEY, round(lat, 3), round(lng, 3))
 
   for p in all_raw:
     p["drive_time"] = estimate_drive_mins(lat, lng, p["lat"], p["lng"])
 
+  # 3. Filter Controls
   col_s1, col_s2 = st.columns([1.5, 1])
   with col_s1:
     search_kw = st.text_input(
