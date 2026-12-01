@@ -45,167 +45,128 @@ init_session_state()
 # SCREEN 1: Setup & Starting Gate
 # ==========================================
 if st.session_state.screen == "setup":
-  st.markdown(
-      "<div style='text-align: center; margin-bottom: 20px;'><h1>🍽️ Food"
-      " Duel</h1><p style='color: #6b7280; margin-top: -8px;'>Cure food"
-      " indecision in under 60 seconds.</p></div>",
-      unsafe_allow_html=True,
-  )
+    st.markdown("<div style='text-align: center; margin-bottom: 20px;'><h1>🍽️ Food Duel</h1><p style='color: #6b7280; margin-top: -8px;'>Cure food indecision in under 60 seconds.</p></div>", unsafe_allow_html=True)
 
-  # Location Mode Selector
-  loc_mode = st.radio(
-      "Location Mode",
-      ["📍 Current Device Location", "✏️ Type Address"],
-      index=(
-          0
-          if st.session_state.location_mode == "📍 Current Device Location"
-          else 1
-      ),
-      key="loc_selector_radio",
-      horizontal=True,
-      label_visibility="collapsed",
-  )
+    loc_mode = st.radio(
+        "Location Mode",
+        ["📍 Current Device Location", "✏️ Type Address"],
+        index=0 if st.session_state.location_mode == "📍 Current Device Location" else 1,
+        key="loc_selector_radio",
+        horizontal=True,
+        label_visibility="collapsed"
+    )
 
-  if loc_mode != st.session_state.location_mode:
-    st.session_state.location_mode = loc_mode
-    if loc_mode == "📍 Current Device Location":
-      st.session_state.single_location_input = (
-          st.session_state.device_gps_address
-      )
-    else:
-      st.session_state.single_location_input = st.session_state.typed_address
-    st.rerun()
+    if loc_mode != st.session_state.location_mode:
+        st.session_state.location_mode = loc_mode
+        if loc_mode == "📍 Current Device Location":
+            st.session_state.single_location_input = st.session_state.device_gps_address
+        else:
+            st.session_state.single_location_input = st.session_state.typed_address
+        st.rerun()
 
-  # Address Input (Clean native layout, no orphaned divs)
-  addr_val = st.text_input(
-      "Address",
-      value=st.session_state.single_location_input,
-      label_visibility="collapsed",
-  )
-  if loc_mode == "✏️ Type Address":
-    st.session_state.typed_address = addr_val
-  st.session_state.single_location_input = addr_val
+    addr_val = st.text_input(
+        "Address",
+        value=st.session_state.single_location_input,
+        label_visibility="collapsed"
+    )
+    if loc_mode == "✏️ Type Address":
+        st.session_state.typed_address = addr_val
+    st.session_state.single_location_input = addr_val
 
-  st.write("")
-  st.session_state.max_drive = st.select_slider(
-      "🚗 Maximum Drive Tolerance",
-      options=[5, 10, 15, 20, 25, 30],
-      value=st.session_state.max_drive,
-      format_func=lambda x: f"{x} mins",
-  )
+    st.write("")
+    st.session_state.max_drive = st.select_slider(
+        "🚗 Maximum Drive Tolerance",
+        options=[5, 10, 15, 20, 25, 30],
+        value=st.session_state.max_drive,
+        format_func=lambda x: f"{x} mins"
+    )
 
-  st.session_state.open_now_only = st.toggle(
-      "🕒 Open Right Now Only", value=st.session_state.open_now_only
-  )
+    st.session_state.open_now_only = st.toggle("🕒 Open Right Now Only", value=st.session_state.open_now_only)
 
-  st.write("")
+    st.write("")
 
-  # Big Action Buttons
-  if st.button("⚔️ Start Food Duel!", type="primary", use_container_width=True):
-    st.session_state.screen = "cuisine_grid"
-    st.rerun()
+    if st.button("⚔️ Start Food Duel!", type="primary", use_container_width=True):
+        st.session_state.screen = "cuisine_grid"
+        st.rerun()
 
-  if st.button("👀 Browse All Local Restaurants", use_container_width=True):
-    st.session_state.screen = "list"
-    st.rerun()
+    if st.button("👀 Browse All Local Restaurants", use_container_width=True):
+        st.session_state.screen = "list"
+        st.rerun()
 
 # ==========================================
 # SCREEN 1B: Cuisine & Meal Preferences Grid
 # ==========================================
 elif st.session_state.screen == "cuisine_grid":
-  render_header_nav(key="nav_home_grid")
+    render_header_nav(key="nav_home_grid")
 
-  st.markdown(
-      "<div style='text-align: center; margin-top: 2px; margin-bottom:"
-      " 16px;'><h2>🍽️ What's the Mood?</h2></div>",
-      unsafe_allow_html=True,
-  )
+    st.markdown("<div style='text-align: center; margin-top: 2px; margin-bottom: 16px;'><h2>🍽️ What's the Mood?</h2></div>", unsafe_allow_html=True)
 
-  # 1. Service Type Checkboxes (Side by Side)
-  col_chk1, col_chk2 = st.columns(2)
-  with col_chk1:
-    st.session_state.only_dine_in = st.checkbox(
-        "🍽️ Sit-down only", value=st.session_state.only_dine_in
-    )
-  with col_chk2:
-    st.session_state.only_fast_food = st.checkbox(
-        "⚡ Quick bite only", value=st.session_state.only_fast_food
-    )
-
-  # 2. Price Multi-Selector (Default: $ and $$)
-  st.session_state.budget = st.multiselect(
-      "Price range:",
-      ["$", "$$", "$$$", "$$$$"],
-      default=(
-          st.session_state.budget if st.session_state.budget else ["$", "$$"]
-      ),
-      placeholder="Select price levels (e.g. $, $$)",
-  )
-
-  # 3. Preferred Meals Selector (Optional)
-  st.session_state.selected_meals = st.multiselect(
-      "Craving a specific dish? (optional)",
-      ALL_MEAL_TYPES,
-      default=st.session_state.selected_meals,
-      placeholder="e.g. Burgers, Tacos, Sushi, Pasta...",
-  )
-
-  # 4. Grid Instructions
-  st.markdown(
-      "<div style='text-align: center; margin-top: 14px; margin-bottom:"
-      " 8px;'><p style='color: #6b7280; font-size: 0.88rem;'>Tap <b>1x for"
-      " Green</b> (Craving), <b>2x for Red</b> (Veto), <b>3x to"
-      " Clear</b>.</p></div>",
-      unsafe_allow_html=True,
-  )
-
-  # 5. Interactive 1-Tap Grid
-  render_cuisine_grid()
-
-  st.markdown("<div style='margin-top: 12px;'></div>", unsafe_allow_html=True)
-
-  # Primary Duel Action
-  if st.button("⚔️ Duel Selected!", type="primary", use_container_width=True):
-    st.session_state.is_dice_roll = False
-    success = start_duel_from_pool()
-    if not success:
-      st.error(
-          "No restaurants found within your drive time. Try increasing your"
-          " drive tolerance slider!"
-      )
-    else:
-      st.rerun()
-
-  # Secondary Options: Roll the Dice & View Full List (Equal Sized)
-  c_dice, c_list = st.columns(2)
-  with c_dice:
-    if st.button(
-        "🎲 Roll the Dice",
-        use_container_width=True,
-        help="Randomly selects a restaurant meeting your identified preferences",
-    ):
-      matched = get_filtered_pool_for_duel()
-      if not matched:
-        st.error(
-            "No restaurants matched all of your selected filters! Try"
-            " relaxing your budget, drive time, or cravings."
+    col_chk1, col_chk2 = st.columns(2)
+    with col_chk1:
+        st.session_state.only_dine_in = st.checkbox(
+            "🍽️ Sit-down only",
+            value=st.session_state.only_dine_in
         )
-      else:
-        st.session_state.is_dice_roll = True
-        # Lock in the filtered pool so Re-Roll strictly picks within these exact constraints
-        st.session_state.filtered_dice_pool = matched
-        st.session_state.duel_champion = random.choice(matched)
-        st.session_state.screen = "winner"
-        st.rerun()
+    with col_chk2:
+        st.session_state.only_fast_food = st.checkbox(
+            "⚡ Quick bite only",
+            value=st.session_state.only_fast_food
+        )
 
-  with c_list:
-    if st.button(
-        "👀 View Full List",
-        use_container_width=True,
-        help="View all restaurants matching these filters without dueling",
-    ):
-      st.session_state.screen = "filtered_list"
-      st.rerun()
+    st.session_state.budget = st.multiselect(
+        "Price range:",
+        ["$", "$$", "$$$", "$$$$"],
+        default=st.session_state.budget if st.session_state.budget else ["$", "$$"],
+        placeholder="Select price levels (e.g. $, $$)"
+    )
+
+    st.session_state.selected_meals = st.multiselect(
+        "Craving a specific dish? (optional)",
+        ALL_MEAL_TYPES,
+        default=st.session_state.selected_meals,
+        placeholder="e.g. Burgers, Tacos, Sushi, Pasta..."
+    )
+
+    st.markdown("<div style='text-align: center; margin-top: 14px; margin-bottom: 8px;'><p style='color: #6b7280; font-size: 0.88rem;'>Tap <b>1x for Green</b> (Craving), <b>2x for Red</b> (Veto), <b>3x to Clear</b>.</p></div>", unsafe_allow_html=True)
+
+    render_cuisine_grid()
+
+    st.write("")
+
+    if st.button("⚔️ Duel Selected!", type="primary", use_container_width=True):
+        st.session_state.is_dice_roll = False
+        success = start_duel_from_pool()
+        if not success:
+            st.error("No restaurants found within your drive time. Try increasing your drive tolerance slider!")
+        else:
+            st.rerun()
+
+    c_dice, c_list = st.columns(2)
+    with c_dice:
+        if st.button(
+            "🎲 Roll the Dice",
+            use_container_width=True,
+            help="Randomly selects a restaurant meeting your identified preferences"
+        ):
+            matched = get_filtered_pool_for_duel()
+            if not matched:
+                st.error("No restaurants matched all of your selected filters! Try relaxing your budget, drive time, or cravings.")
+            else:
+                st.session_state.is_dice_roll = True
+                st.session_state.filtered_dice_pool = matched
+                st.session_state.duel_champion = random.choice(matched)
+                st.session_state.screen = "winner"
+                st.rerun()
+
+    with c_list:
+        if st.button(
+            "👀 View Full List",
+            use_container_width=True,
+            help="View all restaurants matching these filters without dueling"
+        ):
+            st.session_state.screen = "filtered_list"
+            st.rerun()
+
 # ==========================================
 # SCREEN 2: Restaurant Showdowns
 # ==========================================
