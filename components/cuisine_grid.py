@@ -1,110 +1,97 @@
-"""
-Interactive 1-Tap Tri-State Cuisine Grid Component.
-0 = Neutral (Slate Blue), 1 = Green (Craving), -1 = Red (Veto)
+"""Interactive 1-Tap Tri-State Cuisine Grid Component.
+
+Restores the exact equidistant, colored layout from img_3.
 """
 
-import streamlit as st
 from config import ALL_CUISINES
+import streamlit as st
 
 
 def render_cuisine_grid():
-    """Renders the sleek 3-column tri-state grid with the rich Blue, Green, and Red palette."""
-    if "cuisine_states" not in st.session_state:
-        st.session_state.cuisine_states = {c: 0 for c in ALL_CUISINES}
+  if "cuisine_states" not in st.session_state:
+    st.session_state.cuisine_states = {c: 0 for c in ALL_CUISINES}
 
-    # Rich, beautiful CSS matching img_2 and img_3
-    st.markdown("""
-    <style>
-        /* 1. NEUTRAL STATE: Muted Slate-Blue Tiles */
-        .grid-tile button {
+  # Build specific CSS for each tile by its exact button key
+  styles = [
+      """
+        /* 1. Base Equal-Sized Sleek Slate-Blue Tiles (img_3) */
+        div[data-testid="stHorizontalBlock"] button {
             background-color: #1e293b !important;
             background: #1e293b !important;
             border: 1px solid #334155 !important;
             border-radius: 12px !important;
-            height: 2.85rem !important;
-            min-height: 2.85rem !important;
+            height: 3rem !important;
+            min-height: 3rem !important;
             color: #f1f5f9 !important;
-            font-size: 0.94rem !important;
+            font-size: 0.95rem !important;
             font-weight: 500 !important;
-            box-shadow: 0 2px 6px rgba(0, 0, 0, 0.2) !important;
-            transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1) !important;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.2) !important;
+            transition: all 0.15s ease !important;
             width: 100% !important;
-            margin-bottom: 4px !important;
+            margin: 0 !important;
         }
-        .grid-tile button:hover {
-            background-color: #273549 !important;
-            background: #273549 !important;
+        div[data-testid="stHorizontalBlock"] button:hover {
+            background-color: #334155 !important;
             border-color: #475569 !important;
             color: #ffffff !important;
-            transform: translateY(-1px) !important;
         }
-        .grid-tile button p {
+        div[data-testid="stHorizontalBlock"] button p {
             color: #f1f5f9 !important;
             font-weight: 500 !important;
         }
+    """
+  ]
 
-        /* 2. GREEN CRAVING STATE: Glowing Emerald */
-        .tile-green button {
-            background: linear-gradient(135deg, #16a34a, #15803d) !important;
-            background-color: #16a34a !important;
-            border: 1.5px solid #4ade80 !important;
-            color: #ffffff !important;
-            box-shadow: 0 4px 16px rgba(34, 197, 94, 0.45) !important;
-            transform: translateY(-1px) !important;
-        }
-        .tile-green button:hover {
-            background: linear-gradient(135deg, #15803d, #166534) !important;
-            border-color: #86efac !important;
-        }
-        .tile-green button p {
-            color: #ffffff !important;
-            font-weight: 700 !important;
-            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25) !important;
-        }
+  for i, c in enumerate(ALL_CUISINES):
+    val = st.session_state.cuisine_states.get(c, 0)
+    key_name = f"c_btn_{i}"
 
-        /* 3. RED VETO STATE: Glowing Crimson */
-        .tile-red button {
-            background: linear-gradient(135deg, #dc2626, #b91c1c) !important;
-            background-color: #dc2626 !important;
-            border: 1.5px solid #f87171 !important;
-            color: #ffffff !important;
-            box-shadow: 0 4px 16px rgba(220, 38, 38, 0.45) !important;
-            transform: translateY(-1px) !important;
-        }
-        .tile-red button:hover {
-            background: linear-gradient(135deg, #b91c1c, #991b1b) !important;
-            border-color: #fca5a5 !important;
-        }
-        .tile-red button p {
-            color: #ffffff !important;
-            font-weight: 700 !important;
-            text-shadow: 0 1px 2px rgba(0, 0, 0, 0.25) !important;
-        }
-    </style>
-    """, unsafe_allow_html=True)
+    if val == 1:
+      # 2. VIBRANT GREEN (CRAVING)
+      styles.append(f"""
+                div[data-testid="stHorizontalBlock"] button[key="{key_name}"],
+                div[data-testid="stHorizontalBlock"] div:has(button[key="{key_name}"]) button {{
+                    background-color: #16a34a !important;
+                    background: #16a34a !important;
+                    border: 1.5px solid #22c55e !important;
+                    color: #ffffff !important;
+                    box-shadow: 0 4px 14px rgba(22, 163, 74, 0.4) !important;
+                }}
+                div[data-testid="stHorizontalBlock"] div:has(button[key="{key_name}"]) button p {{
+                    color: #ffffff !important;
+                    font-weight: 700 !important;
+                }}
+            """)
+    elif val == -1:
+      # 3. VIBRANT RED (VETO)
+      styles.append(f"""
+                div[data-testid="stHorizontalBlock"] button[key="{key_name}"],
+                div[data-testid="stHorizontalBlock"] div:has(button[key="{key_name}"]) button {{
+                    background-color: #dc2626 !important;
+                    background: #dc2626 !important;
+                    border: 1.5px solid #ef4444 !important;
+                    color: #ffffff !important;
+                    box-shadow: 0 4px 14px rgba(220, 38, 38, 0.4) !important;
+                }}
+                div[data-testid="stHorizontalBlock"] div:has(button[key="{key_name}"]) button p {{
+                    color: #ffffff !important;
+                    font-weight: 700 !important;
+                }}
+            """)
 
-    # 3-column equal grid
-    cols = st.columns(3)
-    for i, cuisine in enumerate(ALL_CUISINES):
-        col = cols[i % 3]
+  st.markdown(f"<style>{''.join(styles)}</style>", unsafe_allow_html=True)
+
+  # Render in clean 3-column rows (no markdown divs around buttons)
+  cols = st.columns(3)
+  for i, cuisine in enumerate(ALL_CUISINES):
+    col = cols[i % 3]
+    with col:
+      if st.button(cuisine, key=f"c_btn_{i}", use_container_width=True):
         val = st.session_state.cuisine_states.get(cuisine, 0)
-
-        if val == 1:
-            wrapper_class = "grid-tile tile-green"
-        elif val == -1:
-            wrapper_class = "grid-tile tile-red"
+        if val == 0:
+          st.session_state.cuisine_states[cuisine] = 1
+        elif val == 1:
+          st.session_state.cuisine_states[cuisine] = -1
         else:
-            wrapper_class = "grid-tile"
-
-        with col:
-            st.markdown(f'<div class="{wrapper_class}">', unsafe_allow_html=True)
-            if st.button(cuisine, key=f"grid_tile_{i}", use_container_width=True):
-                # Deterministic Tri-State Toggle
-                if val == 0:
-                    st.session_state.cuisine_states[cuisine] = 1
-                elif val == 1:
-                    st.session_state.cuisine_states[cuisine] = -1
-                else:
-                    st.session_state.cuisine_states[cuisine] = 0
-                st.rerun()
-            st.markdown('</div>', unsafe_allow_html=True)
+          st.session_state.cuisine_states[cuisine] = 0
+        st.rerun()
