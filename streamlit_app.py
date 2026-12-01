@@ -357,26 +357,13 @@ elif st.session_state.screen == "list":
       placeholder="e.g. tacos, burgers, pizza, sushi...",
   )
 
-  # 2. Main Filters with Distinct Labels
-  col_cuis, col_price = st.columns(2)
+  # 2. Cuisine and Sort Dropdowns
+  col_cuis, col_sort = st.columns(2)
   with col_cuis:
     chosen_cuisine = st.selectbox(
         "🍽️ Cuisine Style", ["All Cuisines"] + ALL_CUISINES
     )
 
-  with col_price:
-    price_options = {
-        "All Price Levels": None,
-        "$ (Budget / Under $15)": "$",
-        "$$ (Casual / $15–$30)": "$$",
-        "$$$ (Upscale / $30–$60)": "$$$",
-        "$$$$ (Fine Dining / $60+)": "$$$$",
-    }
-    chosen_price_label = st.selectbox("💲 Price Range", list(price_options.keys()))
-    chosen_price = price_options[chosen_price_label]
-
-  # 3. Sort & Drive Time Labels
-  col_sort, col_drive = st.columns(2)
   with col_sort:
     sort_by = st.selectbox(
         "⚡ Sort Results By",
@@ -387,22 +374,48 @@ elif st.session_state.screen == "list":
         ],
     )
 
-  with col_drive:
-    dir_max_drive = st.select_slider(
-        "🚗 Maximum Drive Distance",
-        options=[5, 10, 15, 20, 25, 30, 35],
-        value=st.session_state.max_drive,
-        format_func=lambda x: f"{x} mins",
-    )
+  # 3. Price Range Checkboxes
+  st.markdown(
+      "<label style='font-size: 0.88rem; font-weight: 600; color: #9ca3af;'>💲"
+      " Price Range</label>",
+      unsafe_allow_html=True,
+  )
+  p_col1, p_col2, p_col3, p_col4 = st.columns(4)
+  with p_col1:
+    price_1 = st.checkbox("$", value=True, help="Under $15 (Budget / Casual)")
+  with p_col2:
+    price_2 = st.checkbox("$$", value=True, help="$15 - $30 (Casual Dine-In)")
+  with p_col3:
+    price_3 = st.checkbox("$$$", value=False, help="$30 - $60 (Upscale)")
+  with p_col4:
+    price_4 = st.checkbox("$$$$", value=False, help="$60+ (Fine Dining)")
 
-  # 4. Service Option Checkboxes with Explicit Labels
+  selected_prices = []
+  if price_1:
+    selected_prices.append("$")
+  if price_2:
+    selected_prices.append("$$")
+  if price_3:
+    selected_prices.append("$$$")
+  if price_4:
+    selected_prices.append("$$$$")
+
+  # 4. Drive Distance Slider
+  dir_max_drive = st.select_slider(
+      "🚗 Maximum Drive Distance",
+      options=[5, 10, 15, 20, 25, 30, 35],
+      value=st.session_state.max_drive,
+      format_func=lambda x: f"{x} mins",
+  )
+
+  # 5. Service Option Checkboxes
   col_t1, col_t2 = st.columns(2)
   with col_t1:
     only_open = st.checkbox("🕒 Open Right Now", value=False)
   with col_t2:
     only_dine = st.checkbox("🍴 Sit-Down Dining Only", value=False)
 
-  # 5. Apply All Active Filters
+  # 6. Apply All Active Filters
   filtered = [p for p in all_raw if p["drive_time"] <= dir_max_drive]
 
   if only_open:
@@ -427,12 +440,13 @@ elif st.session_state.screen == "list":
         p for p in filtered if chosen_cuisine.lower() in p["cuisine"].lower()
     ]
 
-  if chosen_price:
-    filtered = [p for p in filtered if p.get("price") == chosen_price]
+  # Filter by selected price checkboxes (if none checked, show all)
+  if selected_prices:
+    filtered = [p for p in filtered if p.get("price") in selected_prices]
 
   unique_list = consolidate_chains(filtered)
 
-  # 6. Apply Sorting
+  # 7. Apply Sorting
   if "Closest" in sort_by:
     unique_list.sort(key=lambda x: (x["drive_time"], -x["rating"]))
   elif "Highest" in sort_by:
@@ -440,7 +454,7 @@ elif st.session_state.screen == "list":
   else:
     unique_list.sort(key=lambda x: (-x["reviews"], -x["rating"]))
 
-  # 7. Summary Count
+  # 8. Summary Count
   st.markdown(
       f"<p style='color: #6b7280; font-size: 0.88rem; margin-top: 14px;"
       f" margin-bottom: 12px;'>Showing <b>{len(unique_list)}</b> restaurants"
@@ -450,8 +464,8 @@ elif st.session_state.screen == "list":
 
   if not unique_list:
     st.info(
-        "No restaurants matched these specific filters. Try expanding your"
-        " drive distance or clearing the cuisine filter."
+        "No restaurants matched these specific filters. Try checking more price"
+        " boxes or expanding your drive distance."
     )
 
   for r in unique_list:
