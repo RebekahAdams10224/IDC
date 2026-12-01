@@ -1,14 +1,14 @@
-"""
-Application constants, style definitions, and categories.
-"""
+"""Application constants, style definitions, and categories."""
 
 import os
 import streamlit as st
 
+# API Key
 API_KEY = st.secrets.get("GOOGLE_MAPS_API_KEY") or os.environ.get(
     "GOOGLE_MAPS_API_KEY"
 )
 
+# Supported Cuisines & Dish Types
 ALL_CUISINES = [
     "American",
     "Asian",
@@ -49,6 +49,7 @@ ALL_MEAL_TYPES = [
 
 PRICE_HIERARCHY = ["$", "$$", "$$$", "$$$$"]
 
+# Brand Regex Classifiers
 BRAND_CUISINE_MAP = {
     r"\b(better blend|currito|clean eatz|corelife|bibibop|tropical smoothie|smoothie king|pulp juice|playa bowls)\b": (
         "Health Bowls"
@@ -77,6 +78,7 @@ BRAND_CUISINE_MAP = {
     r"\b(city barbecue|city bbq)\b": "Barbecue",
 }
 
+# Global CSS Styling
 GLOBAL_CSS = """
 <style>
     .block-container {
@@ -90,7 +92,7 @@ GLOBAL_CSS = """
         font-weight: 700;
         letter-spacing: -0.5px;
     }
-    
+
     /* Standard Big Action Buttons (Start, Duel, Navigate) */
     .stButton>button {
         border-radius: 14px;
@@ -104,14 +106,15 @@ GLOBAL_CSS = """
         transform: scale(0.97);
     }
 
-    /* SPECIFIC UNBREAKABLE TOP HOME BUTTON */
-    div[data-testid="stVerticalBlock"] > div:has(button[key="list_top_home_btn"]) button,
+    /* Top Navigation Buttons (Home & Back to Mood) - Unbreakable Styling */
+    button[key*="home_btn"],
+    button[key="back_to_mood_btn"],
     button[key="list_top_home_btn"],
-    button[key="header_home_btn"] {
+    button[key="filtered_list_home_btn"] {
         height: auto !important;
         min-height: 36px !important;
         width: auto !important;
-        padding: 4px 12px !important;
+        padding: 4px 14px !important;
         margin-bottom: 8px !important;
         background-color: transparent !important;
         background: transparent !important;
@@ -125,20 +128,26 @@ GLOBAL_CSS = """
         justify-content: center !important;
         cursor: pointer !important;
         box-shadow: none !important;
+        transition: color 0.15s ease, border-color 0.15s ease, background 0.15s ease !important;
     }
+    button[key*="home_btn"]:hover,
+    button[key="back_to_mood_btn"]:hover,
     button[key="list_top_home_btn"]:hover,
-    button[key="header_home_btn"]:hover {
+    button[key="filtered_list_home_btn"]:hover {
         color: #ffffff !important;
         border-color: #6b7280 !important;
         background: rgba(255, 255, 255, 0.05) !important;
     }
 
+    /* Clean inputs without extra divider lines */
     div[data-testid="stRadio"], 
     div[data-testid="stSlider"],
     hr {
         border: none !important;
         box-shadow: none !important;
     }
+
+    /* Result Food Cards */
     .food-card {
         background: #ffffff;
         border-radius: 18px;
