@@ -357,7 +357,7 @@ elif st.session_state.screen == "list":
     # 3. Two-Way Min/Max Price Range Slider
     price_tiers = ["$", "$$", "$$$", "$$$$"]
     min_price, max_price = st.select_slider(
-        "💲 Price Range (Min to Max)",
+        "💲 Price Range",
         options=price_tiers,
         value=("$", "$$"),
         help="Drag handles to set your minimum and maximum budget"
@@ -378,7 +378,7 @@ elif st.session_state.screen == "list":
     # 5. Service Option Checkboxes (Open Now, Sit-Down, Quick Bite)
     col_t1, col_t2, col_t3 = st.columns(3)
     with col_t1:
-        only_open = st.checkbox("🕒 Open Right Now", value=False)
+        only_open = st.checkbox("🕒 Open Now", value=False)
     with col_t2:
         only_dine = st.checkbox("🍴 Sit-Down Only", value=False)
     with col_t3:
