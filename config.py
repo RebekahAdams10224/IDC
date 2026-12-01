@@ -1,12 +1,12 @@
-"""Application constants, style definitions, and categories."""
+"""
+Application constants, style definitions, and categories.
+"""
 
 import os
 import streamlit as st
 
 # 1. API Key
-API_KEY = st.secrets.get("GOOGLE_MAPS_API_KEY") or os.environ.get(
-    "GOOGLE_MAPS_API_KEY"
-)
+API_KEY = st.secrets.get("GOOGLE_MAPS_API_KEY") or os.environ.get("GOOGLE_MAPS_API_KEY")
 
 # 2. Supported Cuisines & Dish Types
 ALL_CUISINES = [
@@ -51,30 +51,14 @@ PRICE_HIERARCHY = ["$", "$$", "$$$", "$$$$"]
 
 # 3. Brand Regex Classifiers
 BRAND_CUISINE_MAP = {
-    r"\b(better blend|currito|clean eatz|corelife|bibibop|tropical smoothie|smoothie king|pulp juice|playa bowls)\b": (
-        "Health Bowls"
-    ),
-    r"\b(taste of jerusalem|anatolian grill|al-madina|cedar land|cedarland|taziki'?s|pita pit|naf naf|halal guys|gyro palace)\b": (
-        "Mediterranean"
-    ),
-    r"\b(taco bell|chipotle|qdoba|del taco|moe's|agave & rye|victor'?s taco|el toro|chiapas|sueño|taqueria)\b": (
-        "Mexican"
-    ),
-    r"\b(mcdonald'?s|burger king|wendy'?s|culver'?s|five guys|sonic|white castle|smashburger)\b": (
-        "American"
-    ),
-    r"\b(chick-fil-a|kfc|popeyes|raising cane'?s|church'?s|wingstop|roosters)\b": (
-        "American"
-    ),
-    r"\b(arby'?s|subway|jersey mike'?s|jimmy john'?s|firehouse subs|penn station|mcalister'?s)\b": (
-        "Sandwiches"
-    ),
-    r"\b(domino'?s|pizza hut|papa john'?s|little caesars|marion'?s|cassano'?s|marco'?s|donatos|old scratch)\b": (
-        "Pizza"
-    ),
-    r"\b(first watch|legacy pancake|original pancake|waffle house)\b": (
-        "Breakfast"
-    ),
+    r"\b(better blend|currito|clean eatz|corelife|bibibop|tropical smoothie|smoothie king|pulp juice|playa bowls)\b": "Health Bowls",
+    r"\b(taste of jerusalem|anatolian grill|al-madina|cedar land|cedarland|taziki'?s|pita pit|naf naf|halal guys|gyro palace)\b": "Mediterranean",
+    r"\b(taco bell|chipotle|qdoba|del taco|moe's|agave & rye|victor'?s taco|el toro|chiapas|sueño|taqueria)\b": "Mexican",
+    r"\b(mcdonald'?s|burger king|wendy'?s|culver'?s|five guys|sonic|white castle|smashburger)\b": "American",
+    r"\b(chick-fil-a|kfc|popeyes|raising cane'?s|church'?s|wingstop|roosters)\b": "American",
+    r"\b(arby'?s|subway|jersey mike'?s|jimmy john'?s|firehouse subs|penn station|mcalister'?s)\b": "Sandwiches",
+    r"\b(domino'?s|pizza hut|papa john'?s|little caesars|marion'?s|cassano'?s|marco'?s|donatos|old scratch)\b": "Pizza",
+    r"\b(first watch|legacy pancake|original pancake|waffle house)\b": "Breakfast",
     r"\b(city barbecue|city bbq)\b": "Barbecue",
 }
 
@@ -108,24 +92,32 @@ GLOBAL_CSS = """
         transform: scale(0.97);
     }
 
-    /* VIBRANT RED RE-ROLL DICE BUTTON */
+    /* GUARANTEED VIBRANT RED RE-ROLL BUTTON */
+    .red-btn button,
+    div[data-testid="stVerticalBlock"] div:has(button[key="reroll_dice_btn"]) button,
     button[key="reroll_dice_btn"] {
         background-color: #ef4444 !important;
         background: #ef4444 !important;
         color: #ffffff !important;
         border: none !important;
-        box-shadow: 0 4px 12px rgba(239, 68, 68, 0.25) !important;
+        box-shadow: 0 4px 12px rgba(239, 68, 68, 0.35) !important;
         transition: all 0.12s ease !important;
     }
+    
+    .red-btn button:hover,
+    div[data-testid="stVerticalBlock"] div:has(button[key="reroll_dice_btn"]) button:hover,
     button[key="reroll_dice_btn"]:hover {
         background-color: #dc2626 !important;
         background: #dc2626 !important;
         color: #ffffff !important;
-        box-shadow: 0 6px 16px rgba(220, 38, 38, 0.35) !important;
+        box-shadow: 0 6px 16px rgba(220, 38, 38, 0.45) !important;
         transform: scale(1.02) !important;
     }
-    button[key="reroll_dice_btn"]:active {
-        transform: scale(0.97) !important;
+
+    .red-btn button p,
+    button[key="reroll_dice_btn"] p {
+        color: #ffffff !important;
+        font-weight: 700 !important;
     }
 
     /* SVG Home Silhouette Hover */
