@@ -1,8 +1,10 @@
-"""Session state initialization and cross-turn bridge."""
+"""
+Session state initialization and cross-turn bridge.
+"""
 
+import streamlit as st
 import json
 from config import ALL_CUISINES
-import streamlit as st
 
 
 def init_session_state():
@@ -29,8 +31,11 @@ def init_session_state():
     st.session_state.only_dine_in = False
   if "only_fast_food" not in st.session_state:
     st.session_state.only_fast_food = False
+
+  # DEFAULT PRICE RANGE: $ and $$
   if "budget" not in st.session_state:
-    st.session_state.budget = ["$", "$$", "$$$", "$$$$"]
+    st.session_state.budget = ["$", "$$"]
+
   if "selected_meals" not in st.session_state:
     st.session_state.selected_meals = []
   if "pool" not in st.session_state:
