@@ -65,7 +65,7 @@ BRAND_CUISINE_MAP = {
 # 4. Global CSS Styling
 GLOBAL_CSS = """
 <style>
-    /* Generous top padding so content sits comfortably below Streamlit's header */
+    /* Generous top padding so content sits below Streamlit's header */
     .block-container {
         padding-top: 3.5rem !important;
         padding-bottom: 2rem !important;
@@ -83,8 +83,8 @@ GLOBAL_CSS = """
     .stButton>button {
         border-radius: 14px;
         height: 3.2rem;
-        font-size: 1.05rem;
-        font-weight: 600;
+        font-size: 1rem;
+        font-weight: 500;
         box-shadow: 0 3px 10px rgba(0,0,0,0.06);
         transition: all 0.12s ease;
     }
@@ -92,34 +92,29 @@ GLOBAL_CSS = """
         transform: scale(0.97);
     }
 
-    /* DEEP BALANCED RED RE-ROLL BUTTON (Pairs perfectly with #2563eb blue) */
-    div[data-testid="stHorizontalBlock"] > div:first-child button[data-testid="stBaseButton-primary"],
-    div[data-testid="stHorizontalBlock"] > div:first-child button {
-        background-color: #dc2626 !important; /* Deep balanced red */
-        background: #dc2626 !important;
-        border-color: #dc2626 !important;
-        border: none !important;
-        color: #ffffff !important;
-        box-shadow: 0 3px 10px rgba(0,0,0,0.06) !important;
-        transition: all 0.12s ease !important;
-    }
-
-    div[data-testid="stHorizontalBlock"] > div:first-child button[data-testid="stBaseButton-primary"]:hover,
-    div[data-testid="stHorizontalBlock"] > div:first-child button:hover {
-        background-color: #b91c1c !important; /* Darker red on hover */
+    /* ONLY THE RE-ROLL BUTTON IS RED (Exact tone matching the blue) */
+    .reroll-action-col button,
+    .reroll-action-col div[data-testid="stButton"] button {
+        background-color: #b91c1c !important;
         background: #b91c1c !important;
+        border: none !important;
         border-color: #b91c1c !important;
         color: #ffffff !important;
-        box-shadow: 0 4px 14px rgba(185, 28, 28, 0.3) !important;
+        box-shadow: 0 4px 12px rgba(185, 28, 28, 0.25) !important;
     }
 
-    /* Inherits identical font size & weight from Streamlit's native button layout */
-    div[data-testid="stHorizontalBlock"] > div:first-child button p {
+    .reroll-action-col button:hover {
+        background-color: #991b1b !important;
+        background: #991b1b !important;
+        border-color: #991b1b !important;
         color: #ffffff !important;
-        font-size: inherit !important;
-        font-weight: inherit !important;
-        margin: 0 !important;
-        padding: 0 !important;
+        box-shadow: 0 6px 16px rgba(153, 27, 27, 0.35) !important;
+    }
+
+    .reroll-action-col button p {
+        color: #ffffff !important;
+        font-weight: 500 !important;
+        font-size: 1rem !important;
     }
 
     /* SVG Home Silhouette Hover */
