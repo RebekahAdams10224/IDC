@@ -1,12 +1,12 @@
-"""
-Application constants, style definitions, and categories.
-"""
+"""Application constants, style definitions, and categories."""
 
 import os
 import streamlit as st
 
 # 1. API Key
-API_KEY = st.secrets.get("GOOGLE_MAPS_API_KEY") or os.environ.get("GOOGLE_MAPS_API_KEY")
+API_KEY = st.secrets.get("GOOGLE_MAPS_API_KEY") or os.environ.get(
+    "GOOGLE_MAPS_API_KEY"
+)
 
 # 2. Supported Cuisines & Dish Types
 ALL_CUISINES = [
@@ -51,14 +51,30 @@ PRICE_HIERARCHY = ["$", "$$", "$$$", "$$$$"]
 
 # 3. Brand Regex Classifiers
 BRAND_CUISINE_MAP = {
-    r"\b(better blend|currito|clean eatz|corelife|bibibop|tropical smoothie|smoothie king|pulp juice|playa bowls)\b": "Health Bowls",
-    r"\b(taste of jerusalem|anatolian grill|al-madina|cedar land|cedarland|taziki'?s|pita pit|naf naf|halal guys|gyro palace)\b": "Mediterranean",
-    r"\b(taco bell|chipotle|qdoba|del taco|moe's|agave & rye|victor'?s taco|el toro|chiapas|sueño|taqueria)\b": "Mexican",
-    r"\b(mcdonald'?s|burger king|wendy'?s|culver'?s|five guys|sonic|white castle|smashburger)\b": "American",
-    r"\b(chick-fil-a|kfc|popeyes|raising cane'?s|church'?s|wingstop|roosters)\b": "American",
-    r"\b(arby'?s|subway|jersey mike'?s|jimmy john'?s|firehouse subs|penn station|mcalister'?s)\b": "Sandwiches",
-    r"\b(domino'?s|pizza hut|papa john'?s|little caesars|marion'?s|cassano'?s|marco'?s|donatos|old scratch)\b": "Pizza",
-    r"\b(first watch|legacy pancake|original pancake|waffle house)\b": "Breakfast",
+    r"\b(better blend|currito|clean eatz|corelife|bibibop|tropical smoothie|smoothie king|pulp juice|playa bowls)\b": (
+        "Health Bowls"
+    ),
+    r"\b(taste of jerusalem|anatolian grill|al-madina|cedar land|cedarland|taziki'?s|pita pit|naf naf|halal guys|gyro palace)\b": (
+        "Mediterranean"
+    ),
+    r"\b(taco bell|chipotle|qdoba|del taco|moe's|agave & rye|victor'?s taco|el toro|chiapas|sueño|taqueria)\b": (
+        "Mexican"
+    ),
+    r"\b(mcdonald'?s|burger king|wendy'?s|culver'?s|five guys|sonic|white castle|smashburger)\b": (
+        "American"
+    ),
+    r"\b(chick-fil-a|kfc|popeyes|raising cane'?s|church'?s|wingstop|roosters)\b": (
+        "American"
+    ),
+    r"\b(arby'?s|subway|jersey mike'?s|jimmy john'?s|firehouse subs|penn station|mcalister'?s)\b": (
+        "Sandwiches"
+    ),
+    r"\b(domino'?s|pizza hut|papa john'?s|little caesars|marion'?s|cassano'?s|marco'?s|donatos|old scratch)\b": (
+        "Pizza"
+    ),
+    r"\b(first watch|legacy pancake|original pancake|waffle house)\b": (
+        "Breakfast"
+    ),
     r"\b(city barbecue|city bbq)\b": "Barbecue",
 }
 
@@ -79,8 +95,8 @@ GLOBAL_CSS = """
         letter-spacing: -0.5px;
     }
 
-    /* Standard Big Action Buttons (Start, Duel, Navigate, and Form Buttons) */
-    .stButton>button,
+    /* Standard Action Buttons (Excluding the home button!) */
+    .stButton>button:not([key*="nav_home_"]),
     div[data-testid="stFormSubmitButton"]>button {
         border-radius: 14px !important;
         height: 3.2rem !important;
@@ -92,9 +108,44 @@ GLOBAL_CSS = """
         width: 100% !important;
         margin-top: 6px !important;
     }
-    .stButton>button:active,
+    .stButton>button:not([key*="nav_home_"]):active,
     div[data-testid="stFormSubmitButton"]>button:active {
         transform: scale(0.97) !important;
+    }
+
+    /* EXACT BORDERLESS HOME SILHOUETTE (img_7) */
+    button[key*="nav_home_"] {
+        height: 32px !important;
+        width: 32px !important;
+        min-height: 32px !important;
+        min-width: 32px !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        margin-bottom: 8px !important;
+        background: transparent !important;
+        background-color: transparent !important;
+        border: none !important;
+        outline: none !important;
+        box-shadow: none !important;
+        cursor: pointer !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: flex-start !important;
+    }
+    button[key*="nav_home_"]:hover {
+        background: transparent !important;
+        background-color: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+        transform: scale(1.1) !important;
+    }
+    button[key*="nav_home_"] span[data-testid="stIconMaterial"] {
+        font-size: 28px !important;
+        color: #9ca3af !important; /* Muted grey matching img_7 */
+        line-height: 1 !important;
+    }
+    button[key*="nav_home_"]:hover span[data-testid="stIconMaterial"] {
+        color: #d1d5db !important; /* Brightens on hover */
     }
 
     /* 1. LEFT BUTTON: CRIMSON RED RE-ROLL DICE */
@@ -135,28 +186,6 @@ GLOBAL_CSS = """
     .btn-duel-wrap button p {
         color: #ffffff !important;
         font-weight: 600 !important;
-    }
-
-    /* CLEAN BORDERLESS HOUSE HOME ICON */
-    button[key*="nav_home_"] {
-        background: transparent !important;
-        background-color: transparent !important;
-        border: none !important;
-        box-shadow: none !important;
-        color: #9ca3af !important;
-        font-size: 1.8rem !important;
-        line-height: 1 !important;
-        padding: 0 !important;
-        margin-bottom: 8px !important;
-        cursor: pointer !important;
-        display: inline-flex !important;
-        align-items: center !important;
-        justify-content: flex-start !important;
-    }
-    button[key*="nav_home_"]:hover {
-        background: transparent !important;
-        color: #4b5563 !important;
-        transform: scale(1.1) !important;
     }
 
     /* Clean inputs without extra divider lines */
