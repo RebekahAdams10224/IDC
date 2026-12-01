@@ -92,12 +92,12 @@ GLOBAL_CSS = """
         transform: scale(0.97);
     }
 
-    /* HARMONIZED RED RE-ROLL BUTTON (Matches Duel Instead typography & theme red) */
+    /* DEEP BALANCED RED RE-ROLL BUTTON (Pairs perfectly with #2563eb blue) */
     div[data-testid="stHorizontalBlock"] > div:first-child button[data-testid="stBaseButton-primary"],
     div[data-testid="stHorizontalBlock"] > div:first-child button {
-        background-color: #ff4b4b !important;
-        background: #ff4b4b !important;
-        border-color: #ff4b4b !important;
+        background-color: #dc2626 !important; /* Deep balanced red */
+        background: #dc2626 !important;
+        border-color: #dc2626 !important;
         border: none !important;
         color: #ffffff !important;
         box-shadow: 0 3px 10px rgba(0,0,0,0.06) !important;
@@ -106,17 +106,20 @@ GLOBAL_CSS = """
 
     div[data-testid="stHorizontalBlock"] > div:first-child button[data-testid="stBaseButton-primary"]:hover,
     div[data-testid="stHorizontalBlock"] > div:first-child button:hover {
-        background-color: #e03a3a !important;
-        background: #e03a3a !important;
-        border-color: #e03a3a !important;
+        background-color: #b91c1c !important; /* Darker red on hover */
+        background: #b91c1c !important;
+        border-color: #b91c1c !important;
         color: #ffffff !important;
-        box-shadow: 0 4px 14px rgba(255, 75, 75, 0.35) !important;
+        box-shadow: 0 4px 14px rgba(185, 28, 28, 0.3) !important;
     }
 
+    /* Inherits identical font size & weight from Streamlit's native button layout */
     div[data-testid="stHorizontalBlock"] > div:first-child button p {
         color: #ffffff !important;
-        font-weight: 600 !important;
-        font-size: 1.05rem !important;
+        font-size: inherit !important;
+        font-weight: inherit !important;
+        margin: 0 !important;
+        padding: 0 !important;
     }
 
     /* SVG Home Silhouette Hover */
