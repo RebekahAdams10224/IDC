@@ -286,8 +286,8 @@ elif st.session_state.screen == "winner":
     if st.session_state.get("is_dice_roll", False):
         c1, c2 = st.columns(2)
         with c1:
-            st.markdown('<div class="reroll-action-col">', unsafe_allow_html=True)
-            if st.button("🎲 Re-Roll Dice", key="btn_reroll", use_container_width=True):
+            st.markdown('<div class="btn-reroll-wrap">', unsafe_allow_html=True)
+            if st.button("🎲 Re-Roll Dice", key="dice_reroll_action", use_container_width=True):
                 matched = get_filtered_pool_for_duel()
                 if matched:
                     other_options = [p for p in matched if p["place_id"] != w["place_id"]]
@@ -296,11 +296,13 @@ elif st.session_state.screen == "winner":
             st.markdown('</div>', unsafe_allow_html=True)
 
         with c2:
-            if st.button("⚔️ Duel Instead", type="primary", key="btn_duel_instead", use_container_width=True):
+            st.markdown('<div class="btn-duel-wrap">', unsafe_allow_html=True)
+            if st.button("⚔️ Duel Instead", key="dice_duel_action", use_container_width=True):
                 st.session_state.is_dice_roll = False
                 success = start_duel_from_pool()
                 if success:
                     st.rerun()
+            st.markdown('</div>', unsafe_allow_html=True)
 
         if st.button("👀 Browse All Local Spots", use_container_width=True):
             st.session_state.screen = "list"
