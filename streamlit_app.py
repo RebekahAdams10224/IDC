@@ -318,7 +318,7 @@ elif st.session_state.screen == "list":
   # 3. Two-Way Min/Max Price Range Slider
   price_tiers = ["$", "$$", "$$$", "$$$$"]
   min_price, max_price = st.select_slider(
-      "💲 Price Range (Min to Max)",
+      "💲 Price Range",
       options=price_tiers,
       value=("$", "$$"),  # Defaults from $ to $$
       help="Drag handles to set your minimum and maximum budget"
