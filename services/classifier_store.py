@@ -1,8 +1,8 @@
 """
-Dual Persistence Engine:
-1. Exact Overrides (place_id and brand name).
-2. Generalized Pattern Weights (learned keywords and Google place types
-   that apply in ANY city).
+Dual Persistence & Active Learning Engine:
+1. Exact Overrides (place_id and normalized brand name stored in overrides.json).
+2. Generalized Pattern Weights (learned keyword tokens and Google Place Types
+   stored in learned_rules.json so training applies across all cities).
 """
 
 import json
@@ -15,7 +15,9 @@ LEARNED_RULES_FILE = os.path.join(BASE_DIR, "learned_rules.json")
 
 STOP_WORDS = {
     "the", "and", "restaurant", "grill", "bar", "kitchen", "cafe",
-    "house", "food", "co", "company", "llc", "inc", "of", "in", "at"
+    "house", "food", "co", "company", "llc", "inc", "of", "in", "at",
+    "a", "an", "to", "for", "on", "with", "by", "from", "up", "about",
+    "into", "over", "after", "is", "are", "was", "were", "be", "been"
 }
 
 
@@ -44,7 +46,15 @@ def extract_tokens(text):
     return [t for t in tokens if t not in STOP_WORDS]
 
 
-def save_override(place_id, name, cuisine, meal_types, primary_type="", types=None, summary=""):
+def save_override(
+    place_id,
+    name,
+    cuisine,
+    meal_types,
+    primary_type="",
+    types=None,
+    summary=""
+):
     """
     Saves the exact restaurant override AND updates global learned weights
     so classifications generalize to any city.
@@ -77,18 +87,26 @@ def save_override(place_id, name, cuisine, meal_types, primary_type="", types=No
     for tok in tokens:
         if tok not in rules["keywords"]:
             rules["keywords"][tok] = {"cuisines": {}, "meals": {}}
-        rules["keywords"][tok]["cuisines"][cuisine] = rules["keywords"][tok]["cuisines"].get(cuisine, 0) + 1
+        rules["keywords"][tok]["cuisines"][cuisine] = (
+            rules["keywords"][tok]["cuisines"].get(cuisine, 0) + 1
+        )
         for m in meal_types:
-            rules["keywords"][tok]["meals"][m] = rules["keywords"][tok]["meals"].get(m, 0) + 1
+            rules["keywords"][tok]["meals"][m] = (
+                rules["keywords"][tok]["meals"].get(m, 0) + 1
+            )
 
     all_types = [primary_type] + (types or [])
     for t in all_types:
         if t and t not in ["restaurant", "food", "point_of_interest", "establishment"]:
             if t not in rules["types"]:
                 rules["types"][t] = {"cuisines": {}, "meals": {}}
-            rules["types"][t]["cuisines"][cuisine] = rules["types"][t]["cuisines"].get(cuisine, 0) + 2
+            rules["types"][t]["cuisines"][cuisine] = (
+                rules["types"][t]["cuisines"].get(cuisine, 0) + 2
+            )
             for m in meal_types:
-                rules["types"][t]["meals"][m] = rules["types"][t]["meals"].get(m, 0) + 2
+                rules["types"][t]["meals"][m] = (
+                    rules["types"][t]["meals"].get(m, 0) + 2
+                )
 
     with open(LEARNED_RULES_FILE, "w", encoding="utf-8") as f:
         json.dump(rules, f, indent=2)
@@ -115,12 +133,12 @@ def get_override(place_id, name):
 
 def predict_from_learned_rules(name, primary_type, types, summary=""):
     """
-    Evaluates global learned associations from other cities/training sessions.
-    Returns (cuisine, meal_types) if confidence threshold is met, else None.
+    Evaluates global learned associations from previous training sessions.
+    Returns (cuisine, meal_types) if pattern confidence is established.
     """
     rules = load_learned_rules()
     if not rules.get("keywords") and not rules.get("types"):
-        return None, None
+        return None, []
 
     text_corpus = f"{name} {summary}"
     tokens = extract_tokens(text_corpus)
@@ -137,7 +155,7 @@ def predict_from_learned_rules(name, primary_type, types, summary=""):
             for m, score in rules["keywords"][tok]["meals"].items():
                 meal_scores[m] = meal_scores.get(m, 0) + score
 
-    # Score based on learned Google types
+    # Score based on learned Google types (weighted double)
     for t in all_types:
         if t in rules.get("types", {}):
             for c, score in rules["types"][t]["cuisines"].items():
@@ -147,14 +165,13 @@ def predict_from_learned_rules(name, primary_type, types, summary=""):
 
     predicted_cuisine = None
     if cuisine_scores:
-        predicted_cuisine = max(cuisine_scores, key=cuisine_scores.get)
+        top_c, top_score = max(cuisine_scores.items(), key=lambda x: x[1])
+        if top_score >= 2:
+            predicted_cuisine = top_c
 
     predicted_meals = []
     if meal_scores:
-        # Keep any meal type with a score >= 2 or at least the top one
         top_meals = sorted(meal_scores.items(), key=lambda x: -x[1])
-        predicted_meals = [m for m, sc in top_meals if sc >= 2][:3]
-        if not predicted_meals and top_meals:
-            predicted_meals = [top_meals[0][0]]
+        predicted_meals = [m for m, sc in top_meals if sc >= 2][:4]
 
     return predicted_cuisine, predicted_meals
