@@ -38,7 +38,7 @@ def get_filtered_pool_for_duel():
     if st.session_state.open_now_only:
         filtered = [p for p in filtered if p.get("open_now", True)]
 
-    # 3. Dining Format (Sit-Down vs Quick Bite)
+    # 3. Dining Format
     if st.session_state.only_dine_in and not st.session_state.only_fast_food:
         filtered = [p for p in filtered if p.get("dine_in", True)]
     elif st.session_state.only_fast_food and not st.session_state.only_dine_in:
@@ -53,14 +53,14 @@ def get_filtered_pool_for_duel():
     if st.session_state.budget:
         filtered = [p for p in filtered if p.get("price") in st.session_state.budget]
 
-    # 5. Dish Filter
+    # 5. Dish Filter (ANY matching tag in multi-value meal_types)
     if st.session_state.selected_meals:
         filtered = [
             p for p in filtered
-            if p["meal_type"] in st.session_state.selected_meals
+            if any(m in p.get("meal_types", [p.get("meal_type")]) for m in st.session_state.selected_meals)
         ]
 
-    # 6. Tri-State Cuisine Moods (STRICTLY p["cuisine"])
+    # 6. Tri-State Cuisine Moods
     green_cuisines = [
         c.strip().lower() 
         for c, state in st.session_state.cuisine_states.items() 
@@ -72,14 +72,12 @@ def get_filtered_pool_for_duel():
         if state == -1
     ]
 
-    # If any Green Craving is active, the restaurant's cuisine MUST match one of them
     if green_cuisines:
         filtered = [
             p for p in filtered
             if p.get("cuisine", "").strip().lower() in green_cuisines
         ]
 
-    # If any Red Veto is active, the restaurant's cuisine CANNOT match
     if red_cuisines:
         filtered = [
             p for p in filtered
@@ -94,7 +92,6 @@ def get_filtered_pool_for_duel():
 def start_duel_from_pool():
     unique_brands = get_filtered_pool_for_duel()
 
-    # Never substitute other cuisines! Only duel if at least 2 matching spots exist
     if len(unique_brands) < 2:
         return False
 
