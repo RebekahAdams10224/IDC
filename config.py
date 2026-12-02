@@ -8,7 +8,7 @@ API_KEY = st.secrets.get("GOOGLE_MAPS_API_KEY") or os.environ.get(
     "GOOGLE_MAPS_API_KEY"
 )
 
-# 2. Supported Cuisines & Dish Types
+# 2. Supported Cuisines & Expanded Dish/Meal Types
 ALL_CUISINES = [
     "American",
     "Asian",
@@ -32,8 +32,9 @@ ALL_CUISINES = [
 ]
 
 ALL_MEAL_TYPES = [
-    "Burgers",
+    "Burgers & Sliders",
     "Wings & Chicken",
+    "Tenders & Fried Chicken",
     "Pizza & Calzones",
     "Pasta & Italian",
     "Sushi & Poke",
@@ -43,10 +44,14 @@ ALL_MEAL_TYPES = [
     "Subs & Sandwiches",
     "Bowls & Salads",
     "BBQ & Smoked",
-    "Steakhouse",
-    "Seafood",
-    "Breakfast",
+    "Steak & Chops",
+    "Seafood & Fish",
+    "Breakfast & Brunch",
+    "Curry & Rice",
+    "Soups & Stews",
+    "Appetizers & Tapas",
     "Dessert & Bakery",
+    "Coffee & Smoothies",
 ]
 
 PRICE_HIERARCHY = ["$", "$$", "$$$", "$$$$"]
@@ -54,7 +59,6 @@ PRICE_HIERARCHY = ["$", "$$", "$$$", "$$$$"]
 # 3. Global CSS Styling
 GLOBAL_CSS = """
 <style>
-    /* Generous top padding so content sits below Streamlit's header */
     .block-container {
         padding-top: 3.5rem !important;
         padding-bottom: 2rem !important;
@@ -68,7 +72,7 @@ GLOBAL_CSS = """
         letter-spacing: -0.5px;
     }
 
-    /* Standard Action Buttons (Excluding the home button!) */
+    /* Action Buttons */
     .stButton>button:not([key*="nav_home_"]),
     div[data-testid="stFormSubmitButton"]>button {
         border-radius: 14px !important;
@@ -86,7 +90,7 @@ GLOBAL_CSS = """
         transform: scale(0.97) !important;
     }
 
-    /* EXACT BORDERLESS HOME SILHOUETTE */
+    /* Borderless Home Silhouette */
     button[key*="nav_home_"] {
         height: 32px !important;
         width: 32px !important;
@@ -96,9 +100,7 @@ GLOBAL_CSS = """
         margin: 0 !important;
         margin-bottom: 8px !important;
         background: transparent !important;
-        background-color: transparent !important;
         border: none !important;
-        outline: none !important;
         box-shadow: none !important;
         cursor: pointer !important;
         display: inline-flex !important;
@@ -107,9 +109,7 @@ GLOBAL_CSS = """
     }
     button[key*="nav_home_"]:hover {
         background: transparent !important;
-        background-color: transparent !important;
         border: none !important;
-        box-shadow: none !important;
         transform: scale(1.1) !important;
     }
     button[key*="nav_home_"] span[data-testid="stIconMaterial"] {
@@ -121,47 +121,35 @@ GLOBAL_CSS = """
         color: #d1d5db !important;
     }
 
-    /* 1. LEFT BUTTON: CRIMSON RED RE-ROLL DICE */
+    /* Red Re-roll & Blue Duel Buttons */
     .btn-reroll-wrap button {
         background-color: #dc2626 !important;
-        background: #dc2626 !important;
         border: none !important;
-        border-color: #dc2626 !important;
         color: #ffffff !important;
         box-shadow: 0 4px 12px rgba(220, 38, 38, 0.25) !important;
     }
     .btn-reroll-wrap button:hover {
         background-color: #b91c1c !important;
-        background: #b91c1c !important;
-        border: none !important;
-        color: #ffffff !important;
     }
     .btn-reroll-wrap button p {
         color: #ffffff !important;
         font-weight: 600 !important;
     }
 
-    /* 2. RIGHT BUTTON: ROYAL BLUE DUEL INSTEAD */
     .btn-duel-wrap button {
         background-color: #2563eb !important;
-        background: #2563eb !important;
         border: none !important;
-        border-color: #2563eb !important;
         color: #ffffff !important;
         box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25) !important;
     }
     .btn-duel-wrap button:hover {
         background-color: #1d4ed8 !important;
-        background: #1d4ed8 !important;
-        border: none !important;
-        color: #ffffff !important;
     }
     .btn-duel-wrap button p {
         color: #ffffff !important;
         font-weight: 600 !important;
     }
 
-    /* Clean inputs without extra divider lines */
     div[data-testid="stRadio"], 
     div[data-testid="stSlider"],
     hr {
@@ -169,7 +157,6 @@ GLOBAL_CSS = """
         box-shadow: none !important;
     }
 
-    /* Result Food Cards */
     .food-card {
         background: #ffffff;
         border-radius: 18px;
@@ -185,12 +172,18 @@ GLOBAL_CSS = """
         font-size: 0.78rem;
         font-weight: 600;
         margin-right: 4px;
+        margin-bottom: 4px;
         background-color: #f0f2f5;
         color: #4b5563;
     }
     .badge-primary {
         background-color: #eff6ff;
         color: #2563eb;
+    }
+    .badge-meal {
+        background-color: #f1f5f9;
+        color: #0f172a;
+        border: 1px solid #e2e8f0;
     }
 </style>
 """
