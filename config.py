@@ -8,7 +8,7 @@ API_KEY = st.secrets.get("GOOGLE_MAPS_API_KEY") or os.environ.get(
     "GOOGLE_MAPS_API_KEY"
 )
 
-# 2. Supported Cuisines & Expanded Dish/Meal Types
+# 2. Supported Cuisines (18 Total -> Clean 6x3 Grid)
 ALL_CUISINES = [
     "American",
     "Asian",
@@ -25,12 +25,12 @@ ALL_CUISINES = [
     "Mexican",
     "Pizza",
     "Sandwiches",
-    "Seafood",
-    "Steak",
+    "Steak & Seafood",
     "Thai",
     "Vietnamese",
 ]
 
+# Supported Dish/Meal Categories
 ALL_MEAL_TYPES = [
     "Burgers & Sliders",
     "Wings & Chicken",
