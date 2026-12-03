@@ -1,7 +1,7 @@
 """
 Google Places API (v1 searchText) with multi-category parallel search,
-strict location restriction (prevents far-away towns), multi-tag meal
-classification, learned rule predictions, and Human-in-the-Loop overrides.
+strict Python-side coordinate bounding, multi-tag meal classification,
+learned rule predictions, and Human-in-the-Loop overrides.
 """
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -10,9 +10,9 @@ import requests
 import streamlit as st
 from services.classifier_store import get_override, predict_from_learned_rules
 
-# Strict search radius: ~22 miles (35,000 meters) covers max 30-min drive
-SEARCH_RADIUS_METERS = 35000.0
-MAX_STRAIGHT_LINE_MILES = 22.0
+SEARCH_RADIUS_METERS = 30000.0
+# Strict distance clamp: 20 straight-line miles (~25-30 min drive max)
+MAX_STRAIGHT_LINE_MILES = 20.0
 
 
 def haversine_miles(lat1, lon1, lat2, lon2):
@@ -291,11 +291,7 @@ def generate_smart_description(name, cuisine, service_type, rating, reviews, edi
     return f"{vibe} {specialty_text}"
 
 
-def _fetch_single_query(api_key, query_text, lat, lng):
-    """
-    Executes search with strict locationRestriction to strictly prevent Google
-    from returning places far away.
-    """
+def _fetch_single_query(api_key, query_text, lat, lng, loc_str):
     url = "https://places.googleapis.com/v1/places:searchText"
     headers = {
         "Content-Type": "application/json",
@@ -307,9 +303,12 @@ def _fetch_single_query(api_key, query_text, lat, lng):
             "places.priceLevel"
         ),
     }
+
+    # Use locationBias (Google Places v1 compliant) + query anchor
+    search_prompt = f"{query_text} {loc_str}".strip() if loc_str and loc_str != "nearby" else query_text
     payload = {
-        "textQuery": query_text,
-        "locationRestriction": {
+        "textQuery": search_prompt,
+        "locationBias": {
             "circle": {
                 "center": {"latitude": lat, "longitude": lng},
                 "radius": SEARCH_RADIUS_METERS,
@@ -321,8 +320,8 @@ def _fetch_single_query(api_key, query_text, lat, lng):
         resp = requests.post(url, headers=headers, json=payload, timeout=8)
         if resp.status_code == 200:
             return resp.json().get("places", [])
-    except Exception:
-        pass
+    except Exception as e:
+        print(f"Fetch error: {e}")
     return []
 
 
@@ -353,7 +352,7 @@ def fetch_places_cached(api_key, lat, lng, location_name=""):
 
     with ThreadPoolExecutor(max_workers=8) as executor:
         futures = [
-            executor.submit(_fetch_single_query, api_key, q, lat, lng)
+            executor.submit(_fetch_single_query, api_key, q, lat, lng, loc_str)
             for q in queries
         ]
         for future in as_completed(futures):
@@ -376,10 +375,10 @@ def fetch_places_cached(api_key, lat, lng, location_name=""):
         p_lat = loc.get("latitude")
         p_lng = loc.get("longitude")
 
-        # HARD GEOGRAPHIC CLAMP: Reject any place physically further than 22 straight-line miles!
+        # HARD DISTANCE CLAMP: Drop places physically farther than 20 straight-line miles
         if p_lat is not None and p_lng is not None:
-            dist_miles = haversine_miles(lat, lng, p_lat, p_lng)
-            if dist_miles > MAX_STRAIGHT_LINE_MILES:
+            dist = haversine_miles(lat, lng, p_lat, p_lng)
+            if dist > MAX_STRAIGHT_LINE_MILES:
                 continue
 
         seen_place_ids.add(place_id)
