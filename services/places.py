@@ -63,8 +63,8 @@ GOOGLE_TYPE_TO_CUISINE = {
     "middle_eastern_restaurant": "Mediterranean",
     "lebanese_restaurant": "Mediterranean",
     "turkish_restaurant": "Mediterranean",
-    "seafood_restaurant": "Steak & Seafood",
-    "steak_house": "Steak & Seafood",
+    "seafood_restaurant": "Seafood",
+    "steak_house": "Steak",
     "barbecue_restaurant": "Barbecue",
     "american_restaurant": "American",
     "hamburger_restaurant": "American",
@@ -76,7 +76,7 @@ GOOGLE_TYPE_TO_CUISINE = {
     "bakery": "Cafe",
     "sandwich_shop": "Sandwiches",
     "fast_food_restaurant": "American",
-    "brewery": "Brewery",
+    "brewery": "American",
     "pub": "American",
     "bar_and_grill": "American",
 }
@@ -142,19 +142,18 @@ def classify_restaurant(name, primary_type, types, summary=""):
             "tropical smoothie", "smoothie king", "playa bowls", "acai", "juice bar", "salad bowl"
         ]):
             cuisine = "Health Bowls"
-        elif any(w in text for w in [
-            "seafood", "crab", "oyster", "lobster", "fish & chips", "shrimp",
-            "steakhouse", "prime rib", "chophouse", "steak", "filet mignon"
-        ]):
-            cuisine = "Steak & Seafood"
+        elif any(w in text for w in ["seafood", "crab", "oyster", "lobster", "fish & chips", "shrimp"]):
+            cuisine = "Seafood"
+        elif any(w in text for w in ["steakhouse", "prime rib", "chophouse", "steak"]):
+            cuisine = "Steak"
         elif any(w in text for w in [
             "pancake", "waffle", "crepe", "omelet", "bagel", "first watch", "waffle house"
         ]):
             cuisine = "Breakfast"
-        elif any(w in text for w in ["brewery", "taproom", "ale house", "brewing", "pub"]):
-            cuisine = "Brewery"
         elif any(w in text for w in ["cafe", "coffee", "roasters", "espresso", "bakery"]):
             cuisine = "Cafe"
+        elif any(w in text for w in ["brewery", "taproom", "ale house", "brewing", "pub", "tavern"]):
+            cuisine = "American"
 
     if not cuisine:
         cuisine = "American"
@@ -219,11 +218,11 @@ def classify_restaurant(name, primary_type, types, summary=""):
             "Barbecue": ["BBQ & Smoked", "Burgers & Sliders"],
             "Sandwiches": ["Subs & Sandwiches", "Soups & Stews"],
             "Health Bowls": ["Bowls & Salads", "Coffee & Smoothies"],
-            "Steak & Seafood": ["Steak & Chops", "Seafood & Fish"],
+            "Steak": ["Steak & Chops", "Burgers & Sliders"],
+            "Seafood": ["Seafood & Fish"],
             "Breakfast": ["Breakfast & Brunch", "Coffee & Smoothies"],
-            "American": ["Burgers & Sliders", "Wings & Chicken"],
+            "American": ["Burgers & Sliders", "Wings & Chicken", "Appetizers & Tapas"],
             "Cafe": ["Subs & Sandwiches", "Coffee & Smoothies", "Dessert & Bakery"],
-            "Brewery": ["Burgers & Sliders", "Wings & Chicken", "Appetizers & Tapas"],
             "Indian": ["Curry & Rice"],
         }
         meals = set(cuisine_to_defaults.get(cuisine, ["Burgers & Sliders"]))
@@ -262,8 +261,8 @@ def generate_smart_description(name, cuisine, service_type, rating, reviews, edi
         "Sandwiches": "layering fresh deli cold cuts, toasted subs, and artisan signature wraps.",
         "American": "serving classic comfort favorites, crafted burgers, and familiar draft pairings.",
         "Breakfast": "cooking up fluffy golden pancakes, egg skillets, and breakfast classics all morning.",
-        "Steak & Seafood": "grilling hand-cut premium steaks alongside fresh catches and savory seafood classics.",
-        "Brewery": "pouring locally crafted beers paired with elevated pub and tavern fare.",
+        "Seafood": "serving fresh regional catches, crispy fried baskets, and savory seafood classics.",
+        "Steak": "grilling hand-cut premium steaks, prime rib, and hearty steakhouse sides.",
         "Cafe": "brewing specialty coffee drinks alongside fresh pastries and light cafe bites.",
     }
 
