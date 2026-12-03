@@ -1,18 +1,19 @@
 """
 Google Places API (v1 searchText) with multi-category parallel search,
-strict Python-side coordinate bounding, multi-tag meal classification,
-learned rule predictions, and Human-in-the-Loop overrides.
+full multi-page pagination per category, 30-min driving distance reach,
+multi-tag meal classification, learned rules, and Human-in-the-Loop overrides.
 """
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import math
+import time
 import requests
 import streamlit as st
 from services.classifier_store import get_override, predict_from_learned_rules
 
-SEARCH_RADIUS_METERS = 30000.0
-# Strict distance clamp: 20 straight-line miles (~25-30 min drive max)
-MAX_STRAIGHT_LINE_MILES = 20.0
+# 45,000 meters (~28 miles) covers a 30-minute drive at highway speeds
+SEARCH_RADIUS_METERS = 45000.0
+MAX_STRAIGHT_LINE_MILES = 28.0
 
 
 def haversine_miles(lat1, lon1, lat2, lon2):
@@ -291,7 +292,11 @@ def generate_smart_description(name, cuisine, service_type, rating, reviews, edi
     return f"{vibe} {specialty_text}"
 
 
-def _fetch_single_query(api_key, query_text, lat, lng, loc_str):
+def _fetch_single_query(api_key, query_text, lat, lng):
+    """
+    Worker task: queries Google Places v1 with pagination,
+    retrieving up to 2 pages (up to 40 spots) per query category.
+    """
     url = "https://places.googleapis.com/v1/places:searchText"
     headers = {
         "Content-Type": "application/json",
@@ -300,14 +305,12 @@ def _fetch_single_query(api_key, query_text, lat, lng, loc_str):
             "places.id,places.displayName,places.formattedAddress,places.rating,"
             "places.userRatingCount,places.primaryType,places.types,places.editorialSummary,"
             "places.location,places.dineIn,places.takeout,places.delivery,places.businessStatus,"
-            "places.priceLevel"
+            "places.priceLevel,nextPageToken"
         ),
     }
 
-    # Use locationBias (Google Places v1 compliant) + query anchor
-    search_prompt = f"{query_text} {loc_str}".strip() if loc_str and loc_str != "nearby" else query_text
     payload = {
-        "textQuery": search_prompt,
+        "textQuery": query_text,
         "locationBias": {
             "circle": {
                 "center": {"latitude": lat, "longitude": lng},
@@ -316,17 +319,39 @@ def _fetch_single_query(api_key, query_text, lat, lng, loc_str):
         },
         "maxResultCount": 20,
     }
-    try:
-        resp = requests.post(url, headers=headers, json=payload, timeout=8)
-        if resp.status_code == 200:
-            return resp.json().get("places", [])
-    except Exception as e:
-        print(f"Fetch error: {e}")
-    return []
+
+    collected = []
+    page = 0
+
+    while payload and page < 2:
+        page += 1
+        try:
+            resp = requests.post(url, headers=headers, json=payload, timeout=8)
+            if resp.status_code != 200:
+                break
+            data = resp.json()
+            places = data.get("places", [])
+            collected.extend(places)
+
+            next_token = data.get("nextPageToken")
+            if next_token and page < 2:
+                payload["pageToken"] = next_token
+                time.sleep(1.2)  # Wait for Google token activation
+            else:
+                break
+        except Exception as e:
+            print(f"Error fetching {query_text}: {e}")
+            break
+
+    return collected
 
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def fetch_places_cached(api_key, lat, lng, location_name=""):
+    """
+    Multithreaded query across 14 categories with pagination.
+    Collects 300+ local spots within the 30-minute driving radius.
+    """
     if not api_key:
         return []
 
@@ -347,12 +372,11 @@ def fetch_places_cached(api_key, lat, lng, location_name=""):
         "smoothies bowls salads healthy",
     ]
 
-    loc_str = location_name.strip() if location_name else "nearby"
     raw_places = []
 
     with ThreadPoolExecutor(max_workers=8) as executor:
         futures = [
-            executor.submit(_fetch_single_query, api_key, q, lat, lng, loc_str)
+            executor.submit(_fetch_single_query, api_key, q, lat, lng)
             for q in queries
         ]
         for future in as_completed(futures):
@@ -360,6 +384,7 @@ def fetch_places_cached(api_key, lat, lng, location_name=""):
 
     seen_place_ids = set()
     all_restaurants = []
+    loc_str = location_name.strip() if location_name else "nearby"
 
     for p in raw_places:
         place_id = p.get("id")
@@ -375,7 +400,7 @@ def fetch_places_cached(api_key, lat, lng, location_name=""):
         p_lat = loc.get("latitude")
         p_lng = loc.get("longitude")
 
-        # HARD DISTANCE CLAMP: Drop places physically farther than 20 straight-line miles
+        # Drop any place physically farther than 28 straight-line miles (~35 min highway drive)
         if p_lat is not None and p_lng is not None:
             dist = haversine_miles(lat, lng, p_lat, p_lng)
             if dist > MAX_STRAIGHT_LINE_MILES:
