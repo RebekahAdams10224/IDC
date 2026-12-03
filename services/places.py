@@ -139,9 +139,10 @@ def classify_restaurant(name, primary_type, types, summary=""):
             cuisine = "Sandwiches"
         elif any(w in text for w in [
             "better blend", "currito", "clean eatz", "corelife", "bibibop",
-            "tropical smoothie", "smoothie king", "playa bowls", "acai", "juice bar", "salad bowl"
+            "tropical smoothie", "smoothie king", "playa bowls", "acai", "juice bar",
+            "salad bowl", "health", "healthy", "vitality bowls", "sweetgreen", "cava"
         ]):
-            cuisine = "Health Bowls"
+            cuisine = "Health-Conscious"
         elif any(w in text for w in ["seafood", "crab", "oyster", "lobster", "fish & chips", "shrimp"]):
             cuisine = "Seafood"
         elif any(w in text for w in ["steakhouse", "prime rib", "chophouse", "steak"]):
@@ -217,7 +218,7 @@ def classify_restaurant(name, primary_type, types, summary=""):
             "Mediterranean": ["Gyros & Shawarma", "Bowls & Salads"],
             "Barbecue": ["BBQ & Smoked", "Burgers & Sliders"],
             "Sandwiches": ["Subs & Sandwiches", "Soups & Stews"],
-            "Health Bowls": ["Bowls & Salads", "Coffee & Smoothies"],
+            "Health-Conscious": ["Bowls & Salads", "Coffee & Smoothies"],
             "Steak": ["Steak & Chops", "Burgers & Sliders"],
             "Seafood": ["Seafood & Fish"],
             "Breakfast": ["Breakfast & Brunch", "Coffee & Smoothies"],
@@ -257,7 +258,7 @@ def generate_smart_description(name, cuisine, service_type, rating, reviews, edi
         "Pizza": "firing up crispy thin-crust and hand-tossed specialty pies with premium toppings.",
         "Italian": "crafting house-made pasta sauces, baked entrees, and rustic Italian favorites.",
         "Barbecue": "slow-smoking tender ribs, pulled pork, and hearty homemade barbecue sides.",
-        "Health Bowls": "crafting nutrient-rich smoothie bowls, customized grain salads, and fresh juices.",
+        "Health-Conscious": "crafting nutrient-dense grain bowls, customized organic salads, and fresh juices.",
         "Sandwiches": "layering fresh deli cold cuts, toasted subs, and artisan signature wraps.",
         "American": "serving classic comfort favorites, crafted burgers, and familiar draft pairings.",
         "Breakfast": "cooking up fluffy golden pancakes, egg skillets, and breakfast classics all morning.",
