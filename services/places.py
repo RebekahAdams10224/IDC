@@ -1,7 +1,9 @@
 """
 Google Places API (v1 searchText) with multi-category parallel search,
-full multi-page pagination per category, 30-min driving distance reach,
-multi-tag meal classification, learned rules, and Human-in-the-Loop overrides.
+strict distance bounding, multi-tag meal classification,
+learned rules, and Human-in-the-Loop overrides.
+
+Prioritizes Google API Verified Data & Editorial Summary FIRST.
 """
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -99,129 +101,215 @@ GOOGLE_TYPE_TO_CUISINE = {
     "bar_and_grill": "American",
 }
 
+GOOGLE_TYPE_TO_MEAL = {
+    "hamburger_restaurant": "Burgers & Sliders",
+    "pizza_restaurant": "Pizza & Calzones",
+    "sushi_restaurant": "Sushi & Poke",
+    "ramen_restaurant": "Noodles & Ramen",
+    "taco_restaurant": "Tacos & Burritos",
+    "steak_house": "Steak & Chops",
+    "seafood_restaurant": "Seafood & Fish",
+    "sandwich_shop": "Subs & Sandwiches",
+    "barbecue_restaurant": "BBQ & Smoked",
+    "breakfast_restaurant": "Breakfast & Brunch",
+    "brunch_restaurant": "Breakfast & Brunch",
+    "diner": "Breakfast & Brunch",
+    "bakery": "Dessert & Bakery",
+    "coffee_shop": "Coffee & Smoothies",
+    "cafe": "Coffee & Smoothies",
+}
+
 
 def classify_restaurant(name, primary_type, types, summary=""):
-    learned_c, learned_m = predict_from_learned_rules(name, primary_type, types, summary)
-
-    text = f"{name} {summary}".lower()
+    """
+    Classifies restaurant cuisine and meal types with a clear hierarchy:
+    1. Google Verified Editorial Summary & API Types (Highest Authority)
+    2. Learned Rules (from your calibration training)
+    3. Restaurant Name Keywords
+    4. Sensible Defaults
+    """
+    summary_lower = (summary or "").lower().strip()
+    name_lower = name.lower().strip()
     types_list = [primary_type] + (types or [])
     types_clean = [t.lower() for t in types_list if t]
 
-    # 1. CUISINE
-    cuisine = learned_c
-    if not cuisine and primary_type in GOOGLE_TYPE_TO_CUISINE:
-        cuisine = GOOGLE_TYPE_TO_CUISINE[primary_type]
+    cuisine = None
+    meals = set()
 
-    if not cuisine:
-        for t in types_clean:
-            if t in GOOGLE_TYPE_TO_CUISINE:
-                cuisine = GOOGLE_TYPE_TO_CUISINE[t]
-                break
-
-    if not cuisine or cuisine == "American":
-        if any(w in text for w in [
-            "gyro", "gyros", "shawarma", "falafel", "kebab", "kabob", "pita",
-            "hummus", "mediterranean", "greek", "lebanese", "turkish", "halal",
-            "taziki", "naf naf", "al-madina", "cedar land", "anatolian"
-        ]):
-            cuisine = "Mediterranean"
-        elif any(w in text for w in ["pho ", "pho,", "banh mi", "vietnamese", "saigon"]):
+    # =========================================================================
+    # STEP 1: INFER FROM GOOGLE EDITORIAL SUMMARY FIRST (If Available)
+    # =========================================================================
+    if summary_lower and summary_lower != "nan":
+        # A. Cuisines from Google Description
+        if any(w in summary_lower for w in ["vietnamese", "pho", "banh mi"]):
             cuisine = "Vietnamese"
-        elif any(w in text for w in ["pad thai", "thai", "curry puff", "bangkok"]):
+        elif any(w in summary_lower for w in ["thai", "pad thai", "curry puff", "bangkok"]):
             cuisine = "Thai"
-        elif any(w in text for w in ["sushi", "ramen", "teriyaki", "hibachi", "poke bowl"]):
+        elif any(w in summary_lower for w in ["japanese", "sushi", "ramen", "teriyaki", "hibachi"]):
             cuisine = "Japanese"
-        elif any(w in text for w in ["dim sum", "dumpling", "wok", "szechuan", "mandarin", "cantonese"]):
+        elif any(w in summary_lower for w in ["chinese", "dim sum", "dumpling", "szechuan", "cantonese"]):
             cuisine = "Chinese"
-        elif any(w in text for w in ["asian", "noodle bar"]):
-            cuisine = "Asian"
-        elif any(w in text for w in ["curry", "tandoori", "tikka", "naan", "biryani"]):
+        elif any(w in summary_lower for w in ["indian", "tandoori", "tikka", "naan", "curry"]):
             cuisine = "Indian"
-        elif any(w in text for w in [
-            "taco", "taqueria", "burrito", "enchilada", "cantina", "quesadilla",
-            "fajita", "agave & rye", "el toro", "chipotle", "qdoba"
-        ]):
+        elif any(w in summary_lower for w in ["mediterranean", "greek", "lebanese", "turkish", "falafel", "shawarma", "gyro"]):
+            cuisine = "Mediterranean"
+        elif any(w in summary_lower for w in ["mexican", "taco", "taqueria", "burrito", "fajita", "enchilada"]):
             cuisine = "Mexican"
-        elif any(w in text for w in ["pizza", "pizzeria", "calzone", "marion's", "cassano's", "donatos"]):
+        elif any(w in summary_lower for w in ["pizzeria", "wood-fired pizza", "thin-crust pizza", "deep-dish pizza", "pizza"]):
             cuisine = "Pizza"
-        elif any(w in text for w in ["pasta", "trattoria", "ristorante", "italian"]):
+        elif any(w in summary_lower for w in ["italian", "pasta", "trattoria", "risotto"]):
             cuisine = "Italian"
-        elif any(w in text for w in [
-            "bbq", "barbecue", "smokehouse", "ribs", "brisket", "pulled pork", "city barbecue"
-        ]):
+        elif any(w in summary_lower for w in ["barbecue", "bbq", "smokehouse", "smoked meats", "ribs", "brisket", "pulled pork"]):
             cuisine = "Barbecue"
-        elif any(w in text for w in [
-            "subway", "jersey mike", "jimmy john", "firehouse sub", "penn station",
-            "deli", "sandwich", "panini", "mcalister"
-        ]):
-            cuisine = "Sandwiches"
-        elif any(w in text for w in [
-            "better blend", "currito", "clean eatz", "corelife", "bibibop",
-            "tropical smoothie", "smoothie king", "playa bowls", "acai", "juice bar",
-            "salad bowl", "health", "healthy", "vitality bowls", "sweetgreen", "cava"
-        ]):
-            cuisine = "Health-Conscious"
-        elif any(w in text for w in ["seafood", "crab", "oyster", "lobster", "fish & chips", "shrimp"]):
+        elif any(w in summary_lower for w in ["seafood", "fish & chips", "oysters", "crab", "lobster", "shrimp"]):
             cuisine = "Seafood"
-        elif any(w in text for w in ["steakhouse", "prime rib", "chophouse", "steak"]):
+        elif any(w in summary_lower for w in ["steakhouse", "chophouse", "prime rib", "steaks"]):
             cuisine = "Steak"
-        elif any(w in text for w in [
-            "pancake", "waffle", "crepe", "omelet", "bagel", "first watch", "waffle house"
-        ]):
+        elif any(w in summary_lower for w in ["salad", "organic", "grain bowls", "smoothies", "acai", "juice bar", "healthy"]):
+            cuisine = "Health-Conscious"
+        elif any(w in summary_lower for w in ["pancakes", "waffles", "omelets", "breakfast", "brunch"]):
             cuisine = "Breakfast"
-        elif any(w in text for w in ["cafe", "coffee", "roasters", "espresso", "bakery"]):
+        elif any(w in summary_lower for w in ["deli", "sandwiches", "paninis", "subs", "hoagies"]):
+            cuisine = "Sandwiches"
+        elif any(w in summary_lower for w in ["cafe", "coffee", "pastries", "espresso"]):
             cuisine = "Cafe"
-        elif any(w in text for w in ["brewery", "taproom", "ale house", "brewing", "pub", "tavern"]):
-            cuisine = "American"
 
+        # B. Meal Types from Google Description
+        if any(w in summary_lower for w in ["burger", "cheeseburger", "slider", "smashburger"]):
+            meals.add("Burgers & Sliders")
+        if any(w in summary_lower for w in ["wings", "chicken wings", "tenders", "fried chicken"]):
+            meals.add("Wings & Chicken")
+            if "tenders" in summary_lower or "fried chicken" in summary_lower:
+                meals.add("Tenders & Fried Chicken")
+        if any(w in summary_lower for w in ["pizza", "calzone", "flatbread"]):
+            meals.add("Pizza & Calzones")
+        if any(w in summary_lower for w in ["pasta", "spaghetti", "lasagna", "fettuccine", "ravioli", "gnocchi"]):
+            meals.add("Pasta & Italian")
+        if any(w in summary_lower for w in ["sushi", "poke", "sashimi", "nigiri", "rolls"]):
+            meals.add("Sushi & Poke")
+        if any(w in summary_lower for w in ["ramen", "noodle", "pho", "udon", "lo mein", "pad thai", "chow mein"]):
+            meals.add("Noodles & Ramen")
+        if any(w in summary_lower for w in ["taco", "burrito", "quesadilla", "fajita", "enchilada"]):
+            meals.add("Tacos & Burritos")
+        if any(w in summary_lower for w in ["gyro", "shawarma", "falafel", "kebab", "pita"]):
+            meals.add("Gyros & Shawarma")
+        if any(w in summary_lower for w in ["sub", "sandwich", "hoagie", "deli", "panini", "wrap"]):
+            meals.add("Subs & Sandwiches")
+        if any(w in summary_lower for w in ["bowl", "salad", "greens", "grain bowl"]):
+            meals.add("Bowls & Salads")
+        if any(w in summary_lower for w in ["bbq", "smoked", "brisket", "ribs", "pulled pork"]):
+            meals.add("BBQ & Smoked")
+        if any(w in summary_lower for w in ["steak", "prime rib", "chophouse", "filet"]):
+            meals.add("Steak & Chops")
+        if any(w in summary_lower for w in ["seafood", "fish", "shrimp", "crab", "oyster", "lobster", "salmon"]):
+            meals.add("Seafood & Fish")
+        if any(w in summary_lower for w in ["breakfast", "pancakes", "waffles", "eggs", "benedict", "brunch", "french toast"]):
+            meals.add("Breakfast & Brunch")
+        if any(w in summary_lower for w in ["curry", "tikka", "masala", "biryani", "fried rice"]):
+            meals.add("Curry & Rice")
+        if any(w in summary_lower for w in ["soup", "stew", "chowder", "chili"]):
+            meals.add("Soups & Stews")
+        if any(w in summary_lower for w in ["tapas", "appetizers", "small plates", "nachos", "pretzels"]):
+            meals.add("Appetizers & Tapas")
+        if any(w in summary_lower for w in ["pastries", "desserts", "bakery", "cookies", "cakes", "ice cream"]):
+            meals.add("Dessert & Bakery")
+        if any(w in summary_lower for w in ["coffee", "espresso", "smoothies", "juice", "lattes"]):
+            meals.add("Coffee & Smoothies")
+
+    # =========================================================================
+    # STEP 2: INFER FROM GOOGLE PRIMARY & SECONDARY PLACE TYPES
+    # =========================================================================
+    if not cuisine:
+        if primary_type in GOOGLE_TYPE_TO_CUISINE:
+            cuisine = GOOGLE_TYPE_TO_CUISINE[primary_type]
+        else:
+            for t in types_clean:
+                if t in GOOGLE_TYPE_TO_CUISINE:
+                    cuisine = GOOGLE_TYPE_TO_CUISINE[t]
+                    break
+
+    # Add meal types derived from Google Place Types
+    for t in types_clean:
+        if t in GOOGLE_TYPE_TO_MEAL:
+            meals.add(GOOGLE_TYPE_TO_MEAL[t])
+
+    # =========================================================================
+    # STEP 3: CHECK LEARNED MODEL RULES (From user trainer calibration)
+    # =========================================================================
+    learned_c, learned_m = predict_from_learned_rules(name, primary_type, types, summary)
+    if not cuisine and learned_c:
+        cuisine = learned_c
+    if learned_m:
+        meals.update(learned_m)
+
+    # =========================================================================
+    # STEP 4: RESTAURANT NAME KEYWORDS (When Google taxonomy was too generic)
+    # =========================================================================
+    if not cuisine or cuisine == "American":
+        if any(w in name_lower for w in ["gyro", "gyros", "shawarma", "falafel", "kebab", "kabob", "pita", "hummus", "mediterranean", "greek", "lebanese", "turkish", "halal", "taziki", "naf naf", "al-madina"]):
+            cuisine = "Mediterranean"
+        elif any(w in name_lower for w in ["pho ", "pho,", "banh mi", "vietnamese", "saigon"]):
+            cuisine = "Vietnamese"
+        elif any(w in name_lower for w in ["pad thai", "thai", "curry puff", "bangkok"]):
+            cuisine = "Thai"
+        elif any(w in name_lower for w in ["sushi", "ramen", "teriyaki", "hibachi", "poke bowl"]):
+            cuisine = "Japanese"
+        elif any(w in name_lower for w in ["dim sum", "dumpling", "wok", "szechuan", "mandarin", "cantonese"]):
+            cuisine = "Chinese"
+        elif any(w in name_lower for w in ["curry", "tandoori", "tikka", "naan", "biryani"]):
+            cuisine = "Indian"
+        elif any(w in name_lower for w in ["taco", "taqueria", "burrito", "enchilada", "cantina", "quesadilla", "fajita", "chipotle", "qdoba"]):
+            cuisine = "Mexican"
+        elif any(w in name_lower for w in ["pizza", "pizzeria", "calzone", "marion's", "cassano's", "donatos"]):
+            cuisine = "Pizza"
+        elif any(w in name_lower for w in ["pasta", "trattoria", "ristorante", "italian"]):
+            cuisine = "Italian"
+        elif any(w in name_lower for w in ["bbq", "barbecue", "smokehouse", "ribs", "brisket", "city barbecue"]):
+            cuisine = "Barbecue"
+        elif any(w in name_lower for w in ["subway", "jersey mike", "jimmy john", "firehouse sub", "penn station", "deli", "sandwich", "panini"]):
+            cuisine = "Sandwiches"
+        elif any(w in name_lower for w in ["better blend", "currito", "clean eatz", "corelife", "bibibop", "tropical smoothie", "smoothie king", "playa bowls", "acai", "vitality bowls", "sweetgreen"]):
+            cuisine = "Health-Conscious"
+        elif any(w in name_lower for w in ["seafood", "crab", "oyster", "lobster", "fish & chips", "shrimp"]):
+            cuisine = "Seafood"
+        elif any(w in name_lower for w in ["steakhouse", "prime rib", "chophouse", "steak"]):
+            cuisine = "Steak"
+        elif any(w in name_lower for w in ["pancake", "waffle", "crepe", "omelet", "bagel", "first watch", "waffle house"]):
+            cuisine = "Breakfast"
+        elif any(w in name_lower for w in ["cafe", "coffee", "roasters", "espresso", "bakery"]):
+            cuisine = "Cafe"
+
+    # Name-based meal cues
+    if any(w in name_lower for w in ["burger", "smashburger", "slider", "cheeseburger"]):
+        meals.add("Burgers & Sliders")
+    if any(w in name_lower for w in ["wings", "wing", "buffalo wild", "wingstop", "roosters", "fricker"]):
+        meals.add("Wings & Chicken")
+    if any(w in name_lower for w in ["tenders", "fried chicken", "raising cane", "popeyes", "kfc", "chick-fil-a"]):
+        meals.add("Tenders & Fried Chicken")
+    if any(w in name_lower for w in ["pizza", "pizzeria", "calzone", "slice"]):
+        meals.add("Pizza & Calzones")
+    if any(w in name_lower for w in ["sushi", "poke", "sashimi"]):
+        meals.add("Sushi & Poke")
+    if any(w in name_lower for w in ["ramen", "noodle", "pho", "udon"]):
+        meals.add("Noodles & Ramen")
+    if any(w in name_lower for w in ["taco", "burrito", "taqueria"]):
+        meals.add("Tacos & Burritos")
+    if any(w in name_lower for w in ["gyro", "shawarma", "falafel"]):
+        meals.add("Gyros & Shawarma")
+    if any(w in name_lower for w in ["sub", "sandwich", "deli", "subs"]):
+        meals.add("Subs & Sandwiches")
+    if any(w in name_lower for w in ["bbq", "barbecue", "smokehouse"]):
+        meals.add("BBQ & Smoked")
+    if any(w in name_lower for w in ["steak", "steakhouse", "chophouse"]):
+        meals.add("Steak & Chops")
+    if any(w in name_lower for w in ["seafood", "fish", "shrimp", "oyster"]):
+        meals.add("Seafood & Fish")
+
+    # =========================================================================
+    # STEP 5: DEFAULTS FALLBACK
+    # =========================================================================
     if not cuisine:
         cuisine = "American"
-
-    # 2. MEALS
-    meals = set(learned_m)
-    if any(w in text for w in ["burger", "smashburger", "slider", "cheeseburger", "five guys", "culver", "wendy", "mcdonald"]):
-        meals.add("Burgers & Sliders")
-    if any(w in text for w in ["wings", "wing", "buffalo wild", "wingstop", "roosters", "fricker"]):
-        meals.add("Wings & Chicken")
-    if any(w in text for w in ["tenders", "fried chicken", "raising cane", "popeyes", "kfc", "chick-fil-a", "church's"]):
-        meals.add("Tenders & Fried Chicken")
-    if any(w in text for w in ["pizza", "calzone", "flatbread", "crust", "pizzeria"]):
-        meals.add("Pizza & Calzones")
-    if any(w in text for w in ["pasta", "spaghetti", "lasagna", "fettuccine", "gnocchi", "ravioli", "alfredo"]):
-        meals.add("Pasta & Italian")
-    if any(w in text for w in ["sushi", "poke", "sashimi", "nigiri", "maki"]):
-        meals.add("Sushi & Poke")
-    if any(w in text for w in ["ramen", "noodle", "pho", "udon", "lo mein", "pad thai", "chow mein"]):
-        meals.add("Noodles & Ramen")
-    if any(w in text for w in ["taco", "burrito", "quesadilla", "fajita", "enchilada", "taqueria", "tortilla"]):
-        meals.add("Tacos & Burritos")
-    if any(w in text for w in ["gyro", "shawarma", "falafel", "kebab", "doner", "pita"]):
-        meals.add("Gyros & Shawarma")
-    if any(w in text for w in [
-        "sub", "sandwich", "hoagie", "deli", "club", "panini", "wrap",
-        "jersey mike", "subway", "jimmy john"
-    ]):
-        meals.add("Subs & Sandwiches")
-    if any(w in text for w in ["bowl", "salad", "greens", "clean eatz", "bibibop", "grain bowl", "corelife"]):
-        meals.add("Bowls & Salads")
-    if any(w in text for w in ["bbq", "smokehouse", "brisket", "ribs", "pulled pork", "barbecue", "smoked"]):
-        meals.add("BBQ & Smoked")
-    if any(w in text for w in ["steak", "prime rib", "chophouse", "filet", "sirloin", "ribeye"]):
-        meals.add("Steak & Chops")
-    if any(w in text for w in ["seafood", "shrimp", "fish", "crab", "oyster", "lobster", "salmon", "tuna"]):
-        meals.add("Seafood & Fish")
-    if any(w in text for w in ["breakfast", "pancake", "waffle", "egg", "benedict", "brunch", "french toast", "omelet", "bagel"]):
-        meals.add("Breakfast & Brunch")
-    if any(w in text for w in ["curry", "tikka", "masala", "biryani", "fried rice", "korma"]):
-        meals.add("Curry & Rice")
-    if any(w in text for w in ["soup", "stew", "chowder", "chili", "bisque"]):
-        meals.add("Soups & Stews")
-    if any(w in text for w in ["tapas", "appetizer", "nachos", "sliders", "pretzel", "dip"]):
-        meals.add("Appetizers & Tapas")
-    if any(w in text for w in ["cake", "cookie", "pastry", "donut", "doughnut", "bakery", "ice cream", "custard"]):
-        meals.add("Dessert & Bakery")
-    if any(w in text for w in ["coffee", "espresso", "latte", "smoothie", "acai", "juice"]):
-        meals.add("Coffee & Smoothies")
 
     if not meals:
         cuisine_to_defaults = {
@@ -293,10 +381,6 @@ def generate_smart_description(name, cuisine, service_type, rating, reviews, edi
 
 
 def _fetch_single_query(api_key, query_text, lat, lng):
-    """
-    Worker task: queries Google Places v1 with pagination,
-    retrieving up to 2 pages (up to 40 spots) per query category.
-    """
     url = "https://places.googleapis.com/v1/places:searchText"
     headers = {
         "Content-Type": "application/json",
@@ -336,7 +420,7 @@ def _fetch_single_query(api_key, query_text, lat, lng):
             next_token = data.get("nextPageToken")
             if next_token and page < 2:
                 payload["pageToken"] = next_token
-                time.sleep(1.2)  # Wait for Google token activation
+                time.sleep(1.2)
             else:
                 break
         except Exception as e:
@@ -348,10 +432,6 @@ def _fetch_single_query(api_key, query_text, lat, lng):
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def fetch_places_cached(api_key, lat, lng, location_name=""):
-    """
-    Multithreaded query across 14 categories with pagination.
-    Collects 300+ local spots within the 30-minute driving radius.
-    """
     if not api_key:
         return []
 
@@ -400,7 +480,7 @@ def fetch_places_cached(api_key, lat, lng, location_name=""):
         p_lat = loc.get("latitude")
         p_lng = loc.get("longitude")
 
-        # Drop any place physically farther than 28 straight-line miles (~35 min highway drive)
+        # Distance clamp
         if p_lat is not None and p_lng is not None:
             dist = haversine_miles(lat, lng, p_lat, p_lng)
             if dist > MAX_STRAIGHT_LINE_MILES:
@@ -419,6 +499,7 @@ def fetch_places_cached(api_key, lat, lng, location_name=""):
             meal_types = override.get("meal_types", [override.get("meal_type")])
             is_verified = True
         else:
+            # Passes Google's official editorialSummary and Types FIRST
             cuisine, meal_types = classify_restaurant(
                 display_name, primary_type, types, editorial_summary
             )
