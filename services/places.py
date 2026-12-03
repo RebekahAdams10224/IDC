@@ -1,16 +1,33 @@
 """
 Google Places API (v1 searchText) with multi-category parallel search,
-dynamic global location support, multi-tag meal classification,
-learned rule predictions, and Human-in-the-Loop overrides.
+strict location restriction (prevents far-away towns), multi-tag meal
+classification, learned rule predictions, and Human-in-the-Loop overrides.
 """
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
-import time
+import math
 import requests
 import streamlit as st
 from services.classifier_store import get_override, predict_from_learned_rules
 
-SEARCH_RADIUS_METERS = 30000.0
+# Strict search radius: ~22 miles (35,000 meters) covers max 30-min drive
+SEARCH_RADIUS_METERS = 35000.0
+MAX_STRAIGHT_LINE_MILES = 22.0
+
+
+def haversine_miles(lat1, lon1, lat2, lon2):
+    """Calculates straight-line distance in miles between two coordinates."""
+    R = 3958.8
+    dlat = math.radians(lat2 - lat1)
+    dlon = math.radians(lon2 - lon1)
+    a = (
+        math.sin(dlat / 2) ** 2
+        + math.cos(math.radians(lat1))
+        * math.cos(math.radians(lat2))
+        * math.sin(dlon / 2) ** 2
+    )
+    c = 2 * math.atan2(math.sqrt(a), math.sqrt(1 - a))
+    return R * c
 
 
 def parse_price_level(price_level_str):
@@ -274,7 +291,11 @@ def generate_smart_description(name, cuisine, service_type, rating, reviews, edi
     return f"{vibe} {specialty_text}"
 
 
-def _fetch_single_query(api_key, query_text, lat, lng, loc_str):
+def _fetch_single_query(api_key, query_text, lat, lng):
+    """
+    Executes search with strict locationRestriction to strictly prevent Google
+    from returning places far away.
+    """
     url = "https://places.googleapis.com/v1/places:searchText"
     headers = {
         "Content-Type": "application/json",
@@ -287,8 +308,8 @@ def _fetch_single_query(api_key, query_text, lat, lng, loc_str):
         ),
     }
     payload = {
-        "textQuery": f"{query_text} near {loc_str}",
-        "locationBias": {
+        "textQuery": query_text,
+        "locationRestriction": {
             "circle": {
                 "center": {"latitude": lat, "longitude": lng},
                 "radius": SEARCH_RADIUS_METERS,
@@ -332,7 +353,7 @@ def fetch_places_cached(api_key, lat, lng, location_name=""):
 
     with ThreadPoolExecutor(max_workers=8) as executor:
         futures = [
-            executor.submit(_fetch_single_query, api_key, q, lat, lng, loc_str)
+            executor.submit(_fetch_single_query, api_key, q, lat, lng)
             for q in queries
         ]
         for future in as_completed(futures):
@@ -351,14 +372,21 @@ def fetch_places_cached(api_key, lat, lng, location_name=""):
         ]:
             continue
 
-        seen_place_ids.add(place_id)
         loc = p.get("location", {})
+        p_lat = loc.get("latitude")
+        p_lng = loc.get("longitude")
+
+        # HARD GEOGRAPHIC CLAMP: Reject any place physically further than 22 straight-line miles!
+        if p_lat is not None and p_lng is not None:
+            dist_miles = haversine_miles(lat, lng, p_lat, p_lng)
+            if dist_miles > MAX_STRAIGHT_LINE_MILES:
+                continue
+
+        seen_place_ids.add(place_id)
         display_name = p.get("displayName", {}).get("text", "Unknown")
         primary_type = p.get("primaryType", "")
         types = p.get("types", [])
-        editorial_summary = (
-            p.get("editorialSummary", {}).get("text", "")
-        )
+        editorial_summary = p.get("editorialSummary", {}).get("text", "")
         price_lvl = p.get("priceLevel", "")
 
         override = get_override(place_id, display_name)
@@ -409,8 +437,8 @@ def fetch_places_cached(api_key, lat, lng, location_name=""):
             "desc": desc,
             "address": p.get("formattedAddress", loc_str),
             "phone": "",
-            "lat": loc.get("latitude", lat),
-            "lng": loc.get("longitude", lng),
+            "lat": p_lat if p_lat is not None else lat,
+            "lng": p_lng if p_lng is not None else lng,
             "open_now": True,
             "dine_in": "Dine-in" in service_type,
             "verified": is_verified,
