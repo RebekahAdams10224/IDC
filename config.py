@@ -9,7 +9,7 @@ API_KEY = st.secrets.get("GOOGLE_MAPS_API_KEY") or os.environ.get(
 )
 
 # 2. Supported Cuisines (18 Total -> Clean 6x3 Grid)
-# Breweries & Taprooms are classified under American
+# Breweries are classified under American; Health Bowls renamed to Health-Conscious
 ALL_CUISINES = [
     "American",
     "Asian",
@@ -17,7 +17,7 @@ ALL_CUISINES = [
     "Breakfast",
     "Cafe",
     "Chinese",
-    "Health Bowls",
+    "Health-Conscious",
     "Indian",
     "Italian",
     "Japanese",
