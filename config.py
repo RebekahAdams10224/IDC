@@ -9,7 +9,6 @@ API_KEY = st.secrets.get("GOOGLE_MAPS_API_KEY") or os.environ.get(
 )
 
 # 2. Supported Cuisines (18 Total -> Clean 6x3 Grid)
-# Breweries are classified under American; Health Bowls renamed to Health-Conscious
 ALL_CUISINES = [
     "American",
     "Asian",
@@ -61,7 +60,7 @@ PRICE_HIERARCHY = ["$", "$$", "$$$", "$$$$"]
 GLOBAL_CSS = """
 <style>
     .block-container {
-        padding-top: 3.5rem !important;
+        padding-top: 2.8rem !important;
         padding-bottom: 2rem !important;
         max-width: 480px;
         margin: auto;
@@ -73,9 +72,8 @@ GLOBAL_CSS = """
         letter-spacing: -0.5px;
     }
 
-    /* Action Buttons */
-    .stButton>button:not([key*="nav_home_"]),
-    div[data-testid="stFormSubmitButton"]>button {
+    /* Uniform Action Buttons */
+    .stButton>button:not([key*="_btn_back"]):not([key*="_btn_home"]):not([key*="nav_"]) {
         border-radius: 14px !important;
         height: 3.2rem !important;
         min-height: 3.2rem !important;
@@ -85,14 +83,19 @@ GLOBAL_CSS = """
         transition: all 0.12s ease !important;
         width: 100% !important;
         margin-top: 6px !important;
+        display: flex !important;
+        align-items: center !important;
+        justify-content: center !important;
     }
-    .stButton>button:not([key*="nav_home_"]):active,
-    div[data-testid="stFormSubmitButton"]>button:active {
+    .stButton>button:active {
         transform: scale(0.97) !important;
     }
 
-    /* Borderless Home Silhouette */
-    button[key*="nav_home_"] {
+    /* Borderless Navigation Header Buttons (Home & Back) */
+    button[key*="_btn_back"],
+    button[key*="_btn_home"],
+    button[key*="nav_home_"],
+    button[key*="nav_"] {
         height: 32px !important;
         width: 32px !important;
         min-height: 32px !important;
@@ -108,47 +111,24 @@ GLOBAL_CSS = """
         align-items: center !important;
         justify-content: flex-start !important;
     }
-    button[key*="nav_home_"]:hover {
+    button[key*="_btn_back"]:hover,
+    button[key*="_btn_home"]:hover,
+    button[key*="nav_"]:hover {
         background: transparent !important;
         border: none !important;
         transform: scale(1.1) !important;
     }
-    button[key*="nav_home_"] span[data-testid="stIconMaterial"] {
-        font-size: 28px !important;
+    button[key*="_btn_back"] span[data-testid="stIconMaterial"],
+    button[key*="_btn_home"] span[data-testid="stIconMaterial"],
+    button[key*="nav_"] span[data-testid="stIconMaterial"] {
+        font-size: 26px !important;
         color: #9ca3af !important;
         line-height: 1 !important;
     }
-    button[key*="nav_home_"]:hover span[data-testid="stIconMaterial"] {
-        color: #d1d5db !important;
-    }
-
-    /* Red Re-roll & Blue Duel Buttons */
-    .btn-reroll-wrap button {
-        background-color: #dc2626 !important;
-        border: none !important;
-        color: #ffffff !important;
-        box-shadow: 0 4px 12px rgba(220, 38, 38, 0.25) !important;
-    }
-    .btn-reroll-wrap button:hover {
-        background-color: #b91c1c !important;
-    }
-    .btn-reroll-wrap button p {
-        color: #ffffff !important;
-        font-weight: 600 !important;
-    }
-
-    .btn-duel-wrap button {
-        background-color: #2563eb !important;
-        border: none !important;
-        color: #ffffff !important;
-        box-shadow: 0 4px 12px rgba(37, 99, 235, 0.25) !important;
-    }
-    .btn-duel-wrap button:hover {
-        background-color: #1d4ed8 !important;
-    }
-    .btn-duel-wrap button p {
-        color: #ffffff !important;
-        font-weight: 600 !important;
+    button[key*="_btn_back"]:hover span[data-testid="stIconMaterial"],
+    button[key*="_btn_home"]:hover span[data-testid="stIconMaterial"],
+    button[key*="nav_"]:hover span[data-testid="stIconMaterial"] {
+        color: #2563eb !important;
     }
 
     div[data-testid="stRadio"], 
