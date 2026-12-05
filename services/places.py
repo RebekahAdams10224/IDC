@@ -145,7 +145,7 @@ GLOBAL_LEXICON = [
         "German/European",
         ["Sausages, Brats & Schnitzel", "Appetizers & Tapas"]
     ),
-    # Mexican (Strict: Requires genuine Mexican brand identity words)
+    # Mexican (Strict: Requires genuine Mexican identity keywords)
     (
         r"\b(taqueria|taco|tacos|burrito|burritos|cantina|fajita|fajitas|enchilada|enchiladas|mexican|carnitas|tortilleria|guadalajara|oaxaca|cancun|birria)\b",
         "Mexican",
@@ -261,11 +261,13 @@ def classify_restaurant(name, primary_type, types, editorial_summary="", reviews
     meals = set()
 
     # -------------------------------------------------------------
-    # STAGE 0: CORE AMERICAN BRAND ANCHOR CHECK (Highest Priority)
-    # If the business name explicitly declares Wings, Tenders, Chicken,
-    # Burgers, or Sliders, anchor as American/BBQ so incidental review items
-    # (e.g. quesadillas, nachos, egg rolls) do not misclassify the cuisine.
+    # STAGE 0: CORE AMERICAN BRAND ANCHORS (Highest Priority)
+    # Taverns, pubs, bars, wing joints, and burger houses are anchored
+    # as American so bar items (e.g. tacos, quesadillas) do not hijack cuisine.
     # -------------------------------------------------------------
+    is_tavern_or_pub = bool(
+        re.search(r"\b(tavern|pub|taphouse|alehouse|brewhouse|brewery|saloon|bar and grill|bar & grill|sports bar|draft house|beer hall)\b", name_clean)
+    )
     is_wings_or_chicken_brand = bool(
         re.search(r"\b(wings|wing|tender|tenders|fried chicken|hot chicken|wingstop|roosters|frickers|raising cane|buffalo wild)\b", name_clean)
     )
@@ -273,13 +275,21 @@ def classify_restaurant(name, primary_type, types, editorial_summary="", reviews
         re.search(r"\b(burger|burgers|slider|sliders|smashburger|cheeseburger)\b", name_clean)
     )
 
-    if is_wings_or_chicken_brand:
+    if is_tavern_or_pub:
+        # Check if explicitly European pub (Irish, British, Bavarian, Scottish)
+        if re.search(r"\b(irish|celtic|dublin|british|london|bavarian|german)\b", name_clean):
+            cuisine = "German/European"
+        else:
+            cuisine = "American"
+            meals.add("Burgers & Sliders")
+
+    elif is_wings_or_chicken_brand:
         cuisine = "American"
         meals.add("Wings & Chicken")
         if re.search(r"\b(tender|tenders)\b", name_clean):
             meals.add("Tenders & Fried Chicken")
 
-    if is_burger_brand:
+    elif is_burger_brand:
         cuisine = "American"
         meals.add("Burgers & Sliders")
 
@@ -309,7 +319,7 @@ def classify_restaurant(name, primary_type, types, editorial_summary="", reviews
                     cuisine = SPECIFIC_GOOGLE_TYPE_TO_CUISINE[t]
                     break
 
-    # 4. Google Customer Reviews (Excludes generic appetizer items like quesadillas from defining cuisine)
+    # 4. Google Customer Reviews
     if not cuisine and reviews_clean:
         for pattern, matched_cuisine, matched_meals in GLOBAL_LEXICON:
             if re.search(pattern, reviews_clean):
@@ -372,16 +382,11 @@ def classify_restaurant(name, primary_type, types, editorial_summary="", reviews
     if re.search(r"\b(burger|burgers|slider|sliders)\b", combined_dish_text):
         meals.add("Burgers & Sliders")
 
-    # Mexican items (Tacos / Burritos)
-    # Only tag Tacos & Burritos if the place is actually Mexican or explicitly named as such
-    if cuisine == "Mexican" or re.search(r"\b(taco|tacos|burrito|burritos|carnitas|fajitas)\b", name_clean):
+    # Mexican items (Tacos / Burritos):
+    # Only tag Tacos & Burritos if the place is actually Mexican or explicitly named as such,
+    # OR if tacos are mentioned at a tavern/pub (as a dish, NOT changing the cuisine!)
+    if re.search(r"\b(taco|tacos|burrito|burritos|carnitas|fajitas|quesadilla)\b", combined_dish_text):
         meals.add("Tacos & Burritos")
-    elif re.search(r"\b(taco|tacos|burrito|burritos)\b", combined_dish_text) and cuisine not in ["American", "Barbecue"]:
-        meals.add("Tacos & Burritos")
-
-    # If an American bar/wings spot mentions quesadillas or nachos, categorize it under Appetizers & Tapas
-    if re.search(r"\b(quesadilla|quesadillas|nacho|nachos|mozzarella sticks|pretzel bites|appetizer)\b", combined_dish_text):
-        meals.add("Appetizers & Tapas")
 
     # Latin / Middle Eastern
     if re.search(r"\b(empanada|empanadas|arepa|arepas)\b", combined_dish_text):
@@ -441,7 +446,7 @@ def classify_restaurant(name, primary_type, types, editorial_summary="", reviews
             "Steak": ["Steak & Chops"],
             "Seafood": ["Seafood & Fish"],
             "Breakfast": ["Breakfast & Brunch"],
-            "American": ["Wings & Chicken", "Burgers & Sliders"],
+            "American": ["Burgers & Sliders", "Wings & Chicken"],
             "Cafe": ["Coffee & Smoothies", "Dessert & Bakery"],
             "Indian": ["Curry & Rice"],
         }
