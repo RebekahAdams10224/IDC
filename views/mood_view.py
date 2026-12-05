@@ -48,15 +48,17 @@ def render_mood_screen():
         placeholder="e.g. Burgers, Tacos, Sushi, Pasta...",
     )
 
-    # Direct, visual tri-state legend
+    # Clean, borderless instructions and legend
     st.markdown(
         """
-        <div style="margin-top: 18px; margin-bottom: 10px; padding: 10px 14px; background: #f8fafc; border-radius: 12px; border: 1px solid #e2e8f0; text-align: center;">
-            <p style="font-size: 0.88rem; font-weight: 700; color: #1e293b; margin-bottom: 6px;">Tap any cuisine to set your preference:</p>
-            <div style="display: flex; justify-content: center; gap: 14px; font-size: 0.82rem; font-weight: 600; flex-wrap: wrap;">
-                <span style="color: #15803d; background: #dcfce7; padding: 3px 8px; border-radius: 6px;">1 tap = ✓ Craving</span>
-                <span style="color: #b91c1c; background: #fee2e2; padding: 3px 8px; border-radius: 6px;">2 taps = ✕ Veto</span>
-                <span style="color: #64748b; background: #f1f5f9; padding: 3px 8px; border-radius: 6px;">3 taps = Neutral</span>
+        <div style="margin-top: 14px; margin-bottom: 12px; text-align: center;">
+            <p style="font-size: 0.9rem; font-weight: 600; color: #4b5563; margin-bottom: 6px;">
+                Tap any cuisine to set your preference:
+            </p>
+            <div style="display: flex; justify-content: center; gap: 10px; font-size: 0.84rem; font-weight: 600; flex-wrap: wrap;">
+                <span style="color: #15803d; background: #dcfce7; padding: 2px 9px; border-radius: 6px;">1 tap = ✓ Craving</span>
+                <span style="color: #b91c1c; background: #fee2e2; padding: 2px 9px; border-radius: 6px;">2 taps = ✕ Veto</span>
+                <span style="color: #475569; background: #e2e8f0; padding: 2px 9px; border-radius: 6px;">3 taps = Neutral / Reset</span>
             </div>
         </div>
         """,
