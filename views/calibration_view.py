@@ -1,7 +1,7 @@
 """
 Global Model Calibration Screen.
-Reviews and fine-tunes classifications. Labels saved here improve
-the global machine learning model for all locations worldwide.
+Reviews and fine-tunes classifications with full transparency into 
+Google editorial text and authentic customer reviews.
 """
 
 import streamlit as st
@@ -19,7 +19,7 @@ def render_calibration_screen():
         "<div style='text-align: center; margin-bottom: 12px;'>"
         "<h2>🎯 Model Calibration Trainer</h2>"
         "<p style='color: #6b7280; font-size: 0.9rem; margin-top: -6px;'>"
-        "Fine-tune classifications. Labels saved here update the global model across all cities.</p></div>",
+        "Inspect Google reviews and API signals. Verified labels improve predictions for all locations.</p></div>",
         unsafe_allow_html=True,
     )
 
@@ -74,35 +74,56 @@ def render_calibration_screen():
         [f'<span class="badge badge-meal">{m}</span>' for m in curr_meals if m]
     )
 
-    review_snippet = spot.get("reviews_text", "")
-    review_preview = (
-        f"<p style='font-size: 0.80rem; color: #64748b; font-style: italic; margin-top: 6px; margin-bottom: 0;'>"
-        f"💬 Review snippet: \"{review_snippet[:140]}...\"</p>"
-        if review_snippet else ""
+    editorial = spot.get("editorial_summary", "")
+    editorial_html = (
+        f"<p style='font-size: 0.85rem; color: #1e293b; background: #eff6ff; padding: 6px 10px; border-radius: 8px; margin: 6px 0;'>"
+        f"<b>Google Summary:</b> {editorial}</p>"
+        if editorial else ""
     )
 
     st.markdown(
         f"""
-        <div class="food-card" style="border: 2px solid #2563eb; margin-top: 10px; margin-bottom: 12px;">
+        <div class="food-card" style="border: 2px solid #2563eb; margin-top: 10px; margin-bottom: 8px;">
             <div style="display: flex; justify-content: space-between; align-items: center;">
-                <h3 style="margin: 0; color: #1e3a8a;">{spot['name']}</h3>
+                <h3 style="margin: 0; color: #0f172a; font-weight: 800; font-size: 1.3rem;">{spot['name']}</h3>
                 <span style="font-size: 0.8rem; font-weight: 700; color: {badge_color}; background: #f8fafc; padding: 2px 8px; border-radius: 6px;">{verified_badge}</span>
             </div>
-            <p style="color: #6b7280; font-size: 0.85rem; margin-top: 4px; margin-bottom: 8px;">
+            <p style="color: #64748b; font-size: 0.85rem; font-weight: 500; margin-top: 4px; margin-bottom: 8px;">
                 ⭐ {spot['rating']} ({spot['reviews']} reviews) • 📍 {spot['address']}
             </p>
             <div style="margin-bottom: 6px;">
                 <span class="badge badge-primary">{spot.get('cuisine')}</span>
                 {rendered_badges}
             </div>
-            <p style="font-size: 0.82rem; color: #6b7280; font-style: italic; margin-bottom: 0px;">
-                Google Types: {spot.get('primary_type', '')} {', '.join(spot.get('types', [])[:3])}
+            {editorial_html}
+            <p style="font-size: 0.80rem; color: #64748b; font-style: italic; margin-bottom: 0px;">
+                Google Types: {spot.get('primary_type', '')} {', '.join(spot.get('types', [])[:4])}
             </p>
-            {review_preview}
         </div>
         """,
         unsafe_allow_html=True,
     )
+
+    reviews = spot.get("reviews_list", [])
+    if not reviews and spot.get("reviews_text"):
+        reviews = [spot.get("reviews_text")]
+
+    with st.expander(f"💬 Customer Reviews Used for Prediction ({len(reviews)} found)", expanded=True):
+        if reviews:
+            for i, r in enumerate(reviews, 1):
+                clean_r = r.strip().replace('"', "'")
+                st.markdown(
+                    f"""
+                    <div style="background: #f8fafc; border-left: 3px solid #3b82f6; padding: 8px 12px; border-radius: 6px; margin-bottom: 6px;">
+                        <p style="font-size: 0.84rem; color: #334155; line-height: 1.4; margin: 0;">
+                            <b>Review #{i}:</b> "{clean_r}"
+                        </p>
+                    </div>
+                    """,
+                    unsafe_allow_html=True,
+                )
+        else:
+            st.caption("No text reviews returned by Google API for this location. Predictions relied on Google types and name.")
 
     with st.form(f"trainer_form_{spot['place_id']}"):
         curr_c = spot.get("cuisine", "American")
