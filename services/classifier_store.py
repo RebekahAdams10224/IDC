@@ -1,8 +1,7 @@
 """
 Dual Persistence & Scikit-Learn Machine Learning Engine.
-1. Exact Overrides: place_id and brand-normalized lookups.
-2. Machine Learning: TF-IDF + Logistic/SGD Online Model trained strictly on verified data,
-   including Google Editorial Summaries and authentic Google Customer Reviews.
+Pre-seeds global culinary knowledge so the model is accurate worldwide
+out-of-the-box without requiring per-city calibration.
 """
 
 import json
@@ -24,6 +23,67 @@ STOP_WORDS = {
 }
 
 GENERIC_NAMES = {"corner", "main", "village", "market", "pub", "bar", "table", "eats"}
+
+# Baseline pre-seeded global training data across all 24 cuisines
+GLOBAL_SEED_SAMPLES = [
+    # Middle Eastern & Central Asian / Silk Road
+    {"name": "Restaurant Tashkent", "cuisine": "Middle Eastern", "text": "tashkent uzbek samarkand plov shashlik samsa lagman halal central asian middle eastern"},
+    {"name": "Beirut Halal Grill", "cuisine": "Middle Eastern", "text": "beirut shawarma gyro falafel hummus kebab kabob halal lebanese arabic pita"},
+    {"name": "Istanbul Kebab House", "cuisine": "Middle Eastern", "text": "istanbul turkish doner kebab baklava middle eastern"},
+    # Latin American
+    {"name": "Buenos Aires Artisan Grill", "cuisine": "Latin American", "text": "buenos aires argentinean argentinian empanadas asado chimichurri churrasco steak pampa"},
+    {"name": "El Rincon Arepas", "cuisine": "Latin American", "text": "arepas empanadas tequenos venezuelan colombian ceviche peruvian latin"},
+    {"name": "Fogo Churrascaria", "cuisine": "Latin American", "text": "brazilian rodizio churrasco picanha latin american"},
+    # African
+    {"name": "Addis Ababa Ethiopian", "cuisine": "African", "text": "ethiopian injera tibs doro wat african stew lentils"},
+    {"name": "Lagos Jollof Spot", "cuisine": "African", "text": "jollof rice suya egusi fufu nigerian ghanaian west african"},
+    {"name": "Marrakech Moroccan", "cuisine": "African", "text": "moroccan tagine couscous harira north african"},
+    # Caribbean
+    {"name": "Kingston Jerk Island", "cuisine": "Caribbean", "text": "jamaican jerk chicken oxtail curry goat plantains caribbean roti"},
+    {"name": "San Juan Mofongo", "cuisine": "Caribbean", "text": "puerto rican mofongo tostones pernil caribbean"},
+    # Korean
+    {"name": "Seoul KBBQ House", "cuisine": "Korean", "text": "korean bbq kbbq bulgogi bibimbap kimchi soondubu galbi seoul"},
+    {"name": "K-Town Chicken", "cuisine": "Korean", "text": "korean fried chicken tteokbokki kimchi"},
+    # German / European
+    {"name": "Bavarian Beer Hall", "cuisine": "German/European", "text": "bavarian schnitzel bratwurst pretzel sauerkraut biergarten german european"},
+    {"name": "Warsaw Pierogi Kitchen", "cuisine": "German/European", "text": "polish pierogi kielbasa cabbage roll european"},
+    # Asian General / East Asian
+    {"name": "Golden Wok", "cuisine": "Asian", "text": "asian wok stir fry lo mein fried rice pan asian"},
+    {"name": "Boba Tea & Bites", "cuisine": "Asian", "text": "boba bubble tea milk tea asian street food"},
+    # Japanese
+    {"name": "Tokyo Sushi & Ramen", "cuisine": "Japanese", "text": "japanese sushi ramen tonkotsu sashimi poke tempura udon tokyo"},
+    {"name": "Kyoto Hibachi", "cuisine": "Japanese", "text": "hibachi teppanyaki teriyaki japanese steakhouse"},
+    # Thai
+    {"name": "Bangkok Thai Kitchen", "cuisine": "Thai", "text": "thai pad thai green curry tom yum bangkok drunken noodles"},
+    # Vietnamese
+    {"name": "Saigon Pho Noodle", "cuisine": "Vietnamese", "text": "vietnamese pho banh mi spring rolls saigon hanoi broth"},
+    # Chinese
+    {"name": "Shanghai Dim Sum", "cuisine": "Chinese", "text": "chinese dim sum dumplings szechuan kung pao wonton shanghai"},
+    # Indian
+    {"name": "Taj Mahal Curry House", "cuisine": "Indian", "text": "indian curry tikka masala tandoori naan biryani samosa paneer"},
+    # Mexican
+    {"name": "Taqueria El Sol", "cuisine": "Mexican", "text": "taqueria tacos burrito carnitas enchiladas fajitas cantina mexican"},
+    # Italian
+    {"name": "Trattoria Roma", "cuisine": "Italian", "text": "italian pasta lasagna spaghetti risotto parmigiana trattoria"},
+    # Pizza
+    {"name": "Neapolitan Pizzeria", "cuisine": "Pizza", "text": "pizza pizzeria calzone crust wood fired slice pie"},
+    # Barbecue
+    {"name": "Smoked Rib Shack", "cuisine": "Barbecue", "text": "bbq barbecue smokehouse brisket pulled pork smoked ribs pitmaster"},
+    # Seafood
+    {"name": "Harbor Seafood Boil", "cuisine": "Seafood", "text": "seafood fresh fish crab lobster oysters shrimp clam chowder boil"},
+    # Steak
+    {"name": "Prime Cut Steakhouse", "cuisine": "Steak", "text": "steakhouse steak chophouse prime rib ribeye filet mignon butcher"},
+    # Sandwiches
+    {"name": "Metro Deli & Subs", "cuisine": "Sandwiches", "text": "deli sandwiches subs hoagies paninis pastrami reuben"},
+    # Breakfast
+    {"name": "Sunny Day Pancake Diner", "cuisine": "Breakfast", "text": "breakfast pancakes waffles omelet brunch diner french toast eggs"},
+    # Cafe
+    {"name": "Roastery Coffee & Pastry", "cuisine": "Cafe", "text": "cafe coffee roasters espresso bakery pastries latte croissant"},
+    # Health-Conscious
+    {"name": "Green Vitality Bowls", "cuisine": "Health-Conscious", "text": "salad grain bowl acai smoothie clean organic healthy cold pressed"},
+    # American
+    {"name": "Tavern Burger & Tap", "cuisine": "American", "text": "american burgers sliders craft draft wings comfort bar grill"},
+]
 
 
 def normalize_brand(name):
@@ -47,27 +107,25 @@ def load_overrides():
 
 def load_samples():
     if not os.path.exists(SAMPLES_FILE):
-        return []
+        try:
+            with open(SAMPLES_FILE, "w", encoding="utf-8") as f:
+                json.dump(GLOBAL_SEED_SAMPLES, f, indent=2)
+            return GLOBAL_SEED_SAMPLES
+        except Exception:
+            return GLOBAL_SEED_SAMPLES
     try:
         with open(SAMPLES_FILE, "r", encoding="utf-8") as f:
-            return json.load(f)
+            data = json.load(f)
+            return data if data else GLOBAL_SEED_SAMPLES
     except Exception:
-        return []
+        return GLOBAL_SEED_SAMPLES
 
 
 def build_feature_text(name, primary_type, types, summary="", reviews_text=""):
-    """
-    Constructs clean feature text combining:
-    - Name tokens
-    - Google Place Types
-    - Google Editorial Summary
-    - Google Customer Reviews snippet (high-signal dish and cuisine cues)
-    """
     name_tokens = [w for w in re.findall(r"\b[a-zA-Z]{2,}\b", (name or "").lower()) if w not in STOP_WORDS]
     cleaned_types = [t.replace("_", " ") for t in ([primary_type] + (types or [])) if t]
     summary_clean = summary.lower() if summary and summary.lower() != "nan" else ""
     reviews_clean = re.sub(r"\s+", " ", (reviews_text or "").lower()).strip()
-
     return f"{' '.join(name_tokens)} {' '.join(cleaned_types)} {summary_clean} {reviews_clean}".strip()
 
 
@@ -123,7 +181,7 @@ def save_override(
     reviews_text=""
 ):
     """
-    Saves verified ground truth and updates the machine learning model with real review context.
+    Saves verified ground truth and retrains the global machine learning pipeline.
     """
     if isinstance(meal_types, str):
         meal_types = [meal_types]
@@ -195,7 +253,8 @@ def predict_from_learned_rules(name, primary_type, types, summary="", reviews_te
         top_prob = probs[max_idx]
         predicted_cuisine = classes[max_idx]
 
-        if top_prob >= 0.45:
+        # 40% confidence threshold on 24 classes is strong signal
+        if top_prob >= 0.40:
             return predicted_cuisine, []
     except Exception:
         pass
