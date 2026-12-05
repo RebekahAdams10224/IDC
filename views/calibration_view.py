@@ -1,25 +1,25 @@
 """
 Interactive Classifier Trainer Screen.
-Provides a clear human-in-the-loop validation flow, ensures only genuine 
-Google API text is used for training, and dynamically updates models and caches.
+Provides a clear human-in-the-loop validation flow, uses genuine Google API
+editorial summaries and verified customer reviews for ML retraining.
 """
 
 import streamlit as st
 from components.nav import render_header_nav
 from config import ALL_CUISINES, ALL_MEAL_TYPES, API_KEY
-from services.classifier_store import save_override, retrain_model_from_samples
+from services.classifier_store import save_override
 from services.places import fetch_places_cached
 from services.routing import consolidate_chains, get_active_origin
 
 
 def render_calibration_screen():
-    render_header_nav(key="nav_home_trainer")
+    render_header_nav(key="nav_trainer")
 
     st.markdown(
         "<div style='text-align: center; margin-bottom: 12px;'>"
         "<h2>🎯 Model Calibration Trainer</h2>"
         "<p style='color: #6b7280; font-size: 0.9rem; margin-top: -6px;'>"
-        "Label and calibrate restaurants. Verified entries immediately retrain the underlying machine learning model.</p></div>",
+        "Label and calibrate restaurants. Verified entries immediately retrain the underlying machine learning model using authentic reviews and API metadata.</p></div>",
         unsafe_allow_html=True,
     )
 
@@ -74,6 +74,9 @@ def render_calibration_screen():
         [f'<span class="badge badge-meal">{m}</span>' for m in curr_meals if m]
     )
 
+    review_snippet = spot.get("reviews_text", "")
+    review_preview = f"<p style='font-size: 0.80rem; color: #64748b; font-style: italic; margin-top: 6px; margin-bottom: 0;'>💬 Review snippet: \"{review_snippet[:140]}...\"</p>" if review_snippet else ""
+
     st.markdown(
         f"""
         <div class="food-card" style="border: 2px solid #2563eb; margin-top: 10px; margin-bottom: 12px;">
@@ -91,6 +94,7 @@ def render_calibration_screen():
             <p style="font-size: 0.82rem; color: #6b7280; font-style: italic; margin-bottom: 0px;">
                 Google Types: {spot.get('primary_type', '')} {', '.join(spot.get('types', [])[:3])}
             </p>
+            {review_preview}
         </div>
         """,
         unsafe_allow_html=True,
@@ -118,7 +122,7 @@ def render_calibration_screen():
         if btn_agree or btn_modify:
             final_meals = selected_meals if selected_meals else ["Burgers & Sliders"]
 
-            # Save strictly with clean raw Google API editorial summary, avoiding generated strings
+            # Save with genuine Google API summary AND customer review text
             save_override(
                 spot["place_id"],
                 spot["name"],
@@ -127,6 +131,7 @@ def render_calibration_screen():
                 primary_type=spot.get("primary_type", ""),
                 types=spot.get("types", []),
                 summary=spot.get("editorial_summary", ""),
+                reviews_text=spot.get("reviews_text", ""),
             )
 
             # Update cache entry in place
