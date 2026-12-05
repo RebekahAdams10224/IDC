@@ -1,5 +1,5 @@
 """
-Session state initialization, default values, and navigation resets.
+Session state initialization, default values, and navigation history.
 """
 
 import streamlit as st
@@ -7,15 +7,17 @@ from config import ALL_CUISINES
 
 
 def init_session_state():
-    """Initializes all session state variables cleanly without hardcoded city defaults."""
+    """Initializes all session state variables cleanly with back-stack support."""
     if "screen" not in st.session_state:
         st.session_state.screen = "setup"
 
-    # Default to 'Type Address' so users anywhere can enter their city/zip
+    # Screen history stack for intuitive back-button navigation
+    if "history" not in st.session_state:
+        st.session_state.history = []
+
     if "location_mode" not in st.session_state:
         st.session_state.location_mode = "✏️ Type Address"
 
-    # Location values start empty and are populated dynamically by user input or GPS
     if "single_location_input" not in st.session_state:
         st.session_state.single_location_input = ""
 
@@ -74,9 +76,30 @@ def init_session_state():
         st.session_state.filtered_dice_pool = []
 
 
+def navigate_to(next_screen):
+    """Pushes the current screen to history and navigates forward."""
+    if "history" not in st.session_state:
+        st.session_state.history = []
+    
+    current = st.session_state.get("screen", "setup")
+    if current != next_screen:
+        st.session_state.history.append(current)
+    st.session_state.screen = next_screen
+
+
+def go_back():
+    """Pops the previous screen from history and navigates back."""
+    if "history" in st.session_state and st.session_state.history:
+        prev_screen = st.session_state.history.pop()
+        st.session_state.screen = prev_screen
+    else:
+        st.session_state.screen = "setup"
+
+
 def reset_to_home():
-    """Returns to the setup screen while preserving user location and settings."""
+    """Returns to the setup screen and clears screen history."""
     st.session_state.screen = "setup"
+    st.session_state.history = []
     st.session_state.rejected_ids = set()
     st.session_state.duel_champion = None
     st.session_state.duel_challenger = None
