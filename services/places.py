@@ -1,7 +1,7 @@
 """
 Universal Restaurant Classifier & Google Places Search.
 Uses search-query provenance, Google Places taxonomy, Google Customer Reviews,
-and global culinary lexicons with context-aware dish disambiguation.
+and global culinary lexicons with strict dish disambiguation.
 """
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -187,13 +187,13 @@ GLOBAL_LEXICON = [
         "Asian",
         ["Noodles & Ramen", "Curry & Rice"]
     ),
-    # Pizza
+    # Pizza (Defaults strictly to Pizza & Calzones)
     (
         r"\b(pizzeria|pizza|pizzas|calzone|calzones|crust|wood-fired|deep-dish|neapolitan)\b",
         "Pizza",
         ["Pizza & Calzones"]
     ),
-    # Italian
+    # Italian (Defaults to Pasta & Italian)
     (
         r"\b(trattoria|ristorante|italian|italiano|pasta|lasagna|spaghetti|risotto|parmigiana|roma|milan|tuscany|florence)\b",
         "Italian",
@@ -313,28 +313,43 @@ def classify_restaurant(name, primary_type, types, editorial_summary="", reviews
             cuisine = "American"
             meals.add("Burgers & Sliders")
 
+    # Only map Google place type to meal if not already a specific pizza spot
     for t in types_clean:
         if t in GOOGLE_TYPE_TO_MEAL:
             meals.add(GOOGLE_TYPE_TO_MEAL[t])
 
     # -------------------------------------------------------------
-    # Context-Aware Meal Disambiguation (Reviews + Name)
+    # Explicit Meal Disambiguation
     # -------------------------------------------------------------
     combined_dish_text = f"{name_clean} {reviews_clean}"
 
-    # Pizza & Pasta
-    if re.search(r"\b(pizza|pizzas|calzone|calzones)\b", combined_dish_text):
+    # Pizza places get Pizza & Calzones
+    if re.search(r"\b(pizza|pizzas|calzone|calzones)\b", combined_dish_text) or cuisine == "Pizza":
         meals.add("Pizza & Calzones")
-    if re.search(r"\b(pasta|spaghetti|lasagna|fettuccine|ravioli|gnocchi|penne)\b", combined_dish_text):
+
+    # Pasta & Italian is ONLY added if pasta dishes are explicitly mentioned in name, summary, or reviews
+    # A pizza restaurant without pasta mentioned will NEVER get Pasta & Italian
+    has_explicit_pasta = bool(
+        re.search(r"\b(pasta|spaghetti|lasagna|fettuccine|ravioli|gnocchi|penne|ziti|tortellini|manicotti|carbonara|alfredo)\b", combined_dish_text)
+        or re.search(r"\b(pasta|trattoria|ristorante)\b", name_clean)
+        or cuisine == "Italian"
+    )
+    if has_explicit_pasta:
         meals.add("Pasta & Italian")
 
-    # Burgers / Chicken
-    if re.search(r"\b(burger|burgers|slider|sliders)\b", combined_dish_text):
-        meals.add("Burgers & Sliders")
-    if re.search(r"\b(wing|wings)\b", combined_dish_text):
+    # Wings / Chicken (common at pizza spots, but only tagged if actually mentioned)
+    if re.search(r"\b(wing|wings|buffalo wings)\b", combined_dish_text):
         meals.add("Wings & Chicken")
     if re.search(r"\b(tender|tenders|fried chicken)\b", combined_dish_text):
         meals.add("Tenders & Fried Chicken")
+
+    # Subs & Sandwiches (often served at pizza shops, only tagged if mentioned)
+    if re.search(r"\b(sub|subs|hoagie|hoagies|grinder|cheesesteak|panini|sandwich|sandwiches)\b", combined_dish_text):
+        meals.add("Subs & Sandwiches")
+
+    # Burgers / Sliders
+    if re.search(r"\b(burger|burgers|slider|sliders)\b", combined_dish_text):
+        meals.add("Burgers & Sliders")
 
     # Latin / Middle Eastern
     if re.search(r"\b(empanada|empanadas|arepa|arepas)\b", combined_dish_text):
@@ -348,16 +363,14 @@ def classify_restaurant(name, primary_type, types, editorial_summary="", reviews
     if re.search(r"\b(jollof|injera)\b", combined_dish_text):
         meals.add("Jollof & African Plates")
 
-    # -------------------------------------------------------------
-    # Sausage Disambiguation (German vs. Breakfast vs. Italian Pizza)
-    # -------------------------------------------------------------
-    # 1. Authentic German/European sausages:
+    # Sausage Disambiguation:
+    # 1. German/European:
     if re.search(r"\b(bratwurst|brats|schnitzel|kielbasa|weisswurst|currywurst|knockwurst)\b", combined_dish_text):
         meals.add("Sausages, Brats & Schnitzel")
     elif cuisine == "German/European" and re.search(r"\bsausage(s)?\b", combined_dish_text):
         meals.add("Sausages, Brats & Schnitzel")
 
-    # 2. Breakfast sausage (links/patties/gravy/biscuits/diner):
+    # 2. Breakfast sausage:
     if re.search(r"\b(biscuit|biscuits|gravy|pancake|pancakes|waffle|waffles|omelet|omelets|hash brown|hashbrowns|bacon and egg|breakfast sandwich)\b", combined_dish_text):
         meals.add("Breakfast & Brunch")
     elif cuisine in ["Breakfast", "Cafe"] and re.search(r"\bsausage(s)?\b", combined_dish_text):
@@ -373,14 +386,14 @@ def classify_restaurant(name, primary_type, types, editorial_summary="", reviews
     if re.search(r"\b(taco|tacos|burrito|burritos|quesadilla|fajita)\b", combined_dish_text):
         meals.add("Tacos & Burritos")
 
-    # 8. Defaults Fallback
+    # 8. Defaults Fallback (Clean single-meal defaults)
     if not cuisine:
         cuisine = "American"
 
     if not meals:
         defaults = {
-            "Pizza": ["Pizza & Calzones"],
-            "Italian": ["Pasta & Italian", "Pizza & Calzones"],
+            "Pizza": ["Pizza & Calzones"],  # Strictly Pizza & Calzones
+            "Italian": ["Pasta & Italian"],
             "Latin American": ["Empanadas & Arepas", "Steak & Chops"],
             "African": ["Jollof & African Plates", "Curry & Rice"],
             "Caribbean": ["Jerk & Caribbean Stews", "Wings & Chicken"],
