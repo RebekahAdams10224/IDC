@@ -10,7 +10,6 @@ import streamlit.components.v1 as components
 
 
 def render_cuisine_grid():
-  # 1. Sync incoming grid_data from JavaScript URL state into session_state
   if "grid_data" in st.query_params:
     try:
       raw_param = st.query_params.get("grid_data", "{}")
@@ -21,18 +20,15 @@ def render_cuisine_grid():
     except Exception:
       pass
 
-  # Ensure session state dict exists
   if "cuisine_states" not in st.session_state:
     st.session_state.cuisine_states = {c: 0 for c in ALL_CUISINES}
 
-  # 2. Serialize initial data for the JavaScript component
   cuisines_init = [
       {"name": c, "state": st.session_state.cuisine_states.get(c, 0)}
       for c in ALL_CUISINES
   ]
   cuisines_json_str = json.dumps(cuisines_init)
 
-  # 3. Complete Component with exact Dark Mode, Blue/Green/Red CSS
   grid_component_html = f"""
 <!DOCTYPE html>
 <html>
@@ -63,11 +59,11 @@ def render_cuisine_grid():
             display: flex;
             align-items: center;
             justify-content: center;
-            font-size: 0.92rem;
+            font-size: 0.88rem;
             font-weight: 500;
             cursor: pointer;
             text-align: center;
-            padding: 0 6px;
+            padding: 0 4px;
             transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
             box-shadow: 0 2px 5px rgba(0,0,0,0.25);
         }}
@@ -75,7 +71,6 @@ def render_cuisine_grid():
             transform: scale(0.96);
         }}
 
-        /* 0 = Neutral State (Muted Dark Slate) */
         .state-0 {{
             background-color: #1e293b;
             border: 1px solid #334155;
@@ -87,7 +82,6 @@ def render_cuisine_grid():
             color: #ffffff;
         }}
 
-        /* 1 = Green Craving (✓) */
         .state-1 {{
             background: linear-gradient(135deg, #16a34a, #15803d);
             border: 1.5px solid #4ade80;
@@ -96,7 +90,6 @@ def render_cuisine_grid():
             box-shadow: 0 4px 14px rgba(22, 163, 74, 0.45);
         }}
 
-        /* -1 = Red Veto (✕) */
         .state-neg1 {{
             background: linear-gradient(135deg, #dc2626, #b91c1c);
             border: 1.5px solid #f87171;
@@ -155,4 +148,4 @@ def render_cuisine_grid():
 </html>
 """
 
-  components.html(grid_component_html, height=360)
+  components.html(grid_component_html, height=480)
