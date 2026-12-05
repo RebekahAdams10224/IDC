@@ -1,7 +1,7 @@
 """
 Universal Restaurant Classifier & Google Places Search.
-Uses search-query provenance, Google Places taxonomy, and global culinary 
-lexicons with context-aware dish disambiguation.
+Uses search-query provenance, Google Places taxonomy, Google Customer Reviews,
+and global culinary lexicons with context-aware dish disambiguation.
 """
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -636,6 +636,7 @@ def fetch_places_cached(api_key, lat, lng, location_name=""):
             "desc": desc,
             "editorial_summary": editorial_summary,
             "reviews_text": reviews_text,
+            "reviews_list": reviews_snippets,
             "address": p.get("formattedAddress", loc_str),
             "phone": "",
             "lat": p_lat if p_lat is not None else lat,
