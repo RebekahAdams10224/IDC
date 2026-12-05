@@ -1,7 +1,7 @@
 """
 Universal Restaurant Classifier & Google Places Search.
 Uses search-query provenance, Google Places taxonomy, and global culinary 
-lexicons so classification works accurately anywhere in the world with zero training.
+lexicons with context-aware dish disambiguation.
 """
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -61,7 +61,6 @@ def determine_service_type(name, primary_type, types, delivery, takeout, dine_in
     return "Dine-in"
 
 
-# Specific Google Place Types that map cleanly to cuisines
 SPECIFIC_GOOGLE_TYPE_TO_CUISINE = {
     "mexican_restaurant": "Mexican",
     "tex_mex_restaurant": "Mexican",
@@ -109,7 +108,6 @@ GOOGLE_TYPE_TO_MEAL = {
     "cafe": "Coffee & Smoothies",
 }
 
-# Global Cuisine & Dish Lexicon (Applies everywhere with no local training required)
 GLOBAL_LEXICON = [
     # Middle Eastern & Central Asian / Silk Road
     (
@@ -143,7 +141,7 @@ GLOBAL_LEXICON = [
     ),
     # German / European / Slavic
     (
-        r"\b(german|bavarian|munich|berlin|schnitzel|bratwurst|biergarten|beer hall|irish pub|british pub|fish and chips|pierogi|polish|krakow|warsaw|balkan|french bistro|creperie|brasserie)\b",
+        r"\b(german|bavarian|munich|berlin|schnitzel|bratwurst|brats|biergarten|beer hall|irish pub|british pub|fish and chips|pierogi|polish|krakow|warsaw|balkan|french bistro|creperie|brasserie)\b",
         "German/European",
         ["Sausages, Brats & Schnitzel", "Appetizers & Tapas"]
     ),
@@ -253,17 +251,6 @@ GLOBAL_LEXICON = [
 
 
 def classify_restaurant(name, primary_type, types, editorial_summary="", reviews_text="", query_intent=None):
-    """
-    World-Ready Classification Hierarchy:
-    1. Direct Name Match via Global Lexicon
-    2. Google Verified Editorial Summary
-    3. Specific Google Place Type
-    4. Google Customer Reviews
-    5. Search Discovery Provenance (Google verified the spot for this search query)
-    6. Machine Learning Model
-    7. Broad Google Place Types
-    8. Sensible Defaults
-    """
     name_clean = name.lower()
     summary_clean = (editorial_summary or "").lower()
     reviews_clean = (reviews_text or "").lower()
@@ -306,7 +293,7 @@ def classify_restaurant(name, primary_type, types, editorial_summary="", reviews
                 meals.update(matched_meals)
                 break
 
-    # 5. Search Discovery Provenance (Google matched it to an explicit query intent)
+    # 5. Search Discovery Provenance
     if not cuisine and query_intent:
         cuisine = query_intent
 
@@ -330,34 +317,61 @@ def classify_restaurant(name, primary_type, types, editorial_summary="", reviews
         if t in GOOGLE_TYPE_TO_MEAL:
             meals.add(GOOGLE_TYPE_TO_MEAL[t])
 
-    # Extract dishes from name + reviews
+    # -------------------------------------------------------------
+    # Context-Aware Meal Disambiguation (Reviews + Name)
+    # -------------------------------------------------------------
     combined_dish_text = f"{name_clean} {reviews_clean}"
+
+    # Pizza & Pasta
+    if re.search(r"\b(pizza|pizzas|calzone|calzones)\b", combined_dish_text):
+        meals.add("Pizza & Calzones")
+    if re.search(r"\b(pasta|spaghetti|lasagna|fettuccine|ravioli|gnocchi|penne)\b", combined_dish_text):
+        meals.add("Pasta & Italian")
+
+    # Burgers / Chicken
     if re.search(r"\b(burger|burgers|slider|sliders)\b", combined_dish_text):
         meals.add("Burgers & Sliders")
     if re.search(r"\b(wing|wings)\b", combined_dish_text):
         meals.add("Wings & Chicken")
     if re.search(r"\b(tender|tenders|fried chicken)\b", combined_dish_text):
         meals.add("Tenders & Fried Chicken")
+
+    # Latin / Middle Eastern
     if re.search(r"\b(empanada|empanadas|arepa|arepas)\b", combined_dish_text):
         meals.add("Empanadas & Arepas")
     if re.search(r"\b(falafel|hummus)\b", combined_dish_text):
         meals.add("Falafel & Hummus Bowls")
+    if re.search(r"\b(gyro|gyros|shawarma|kebab|kabob|plov|shashlik)\b", combined_dish_text):
+        meals.add("Gyros & Shawarma")
     if re.search(r"\b(jerk|jamaican)\b", combined_dish_text):
         meals.add("Jerk & Caribbean Stews")
     if re.search(r"\b(jollof|injera)\b", combined_dish_text):
         meals.add("Jollof & African Plates")
-    if re.search(r"\b(bratwurst|schnitzel|kielbasa|sausage)\b", combined_dish_text):
+
+    # -------------------------------------------------------------
+    # Sausage Disambiguation (German vs. Breakfast vs. Italian Pizza)
+    # -------------------------------------------------------------
+    # 1. Authentic German/European sausages:
+    if re.search(r"\b(bratwurst|brats|schnitzel|kielbasa|weisswurst|currywurst|knockwurst)\b", combined_dish_text):
         meals.add("Sausages, Brats & Schnitzel")
+    elif cuisine == "German/European" and re.search(r"\bsausage(s)?\b", combined_dish_text):
+        meals.add("Sausages, Brats & Schnitzel")
+
+    # 2. Breakfast sausage (links/patties/gravy/biscuits/diner):
+    if re.search(r"\b(biscuit|biscuits|gravy|pancake|pancakes|waffle|waffles|omelet|omelets|hash brown|hashbrowns|bacon and egg|breakfast sandwich)\b", combined_dish_text):
+        meals.add("Breakfast & Brunch")
+    elif cuisine in ["Breakfast", "Cafe"] and re.search(r"\bsausage(s)?\b", combined_dish_text):
+        meals.add("Breakfast & Brunch")
+
+    # Asian / Mexican
     if re.search(r"\b(bulgogi|kbbq)\b", combined_dish_text):
         meals.add("K-BBQ & Bulgogi")
     if re.search(r"\b(sushi|poke|sashimi|nigiri)\b", combined_dish_text):
         meals.add("Sushi & Poke")
-    if re.search(r"\b(ramen|pho|noodle|noodles|pad thai|lo mein)\b", combined_dish_text):
+    if re.search(r"\b(ramen|pho|noodle|noodles|pad thai|lo mein|chow mein)\b", combined_dish_text):
         meals.add("Noodles & Ramen")
-    if re.search(r"\b(taco|tacos|burrito|burritos|quesadilla)\b", combined_dish_text):
+    if re.search(r"\b(taco|tacos|burrito|burritos|quesadilla|fajita)\b", combined_dish_text):
         meals.add("Tacos & Burritos")
-    if re.search(r"\b(plov|shashlik|kebab|kabob|shawarma)\b", combined_dish_text):
-        meals.add("Gyros & Shawarma")
 
     # 8. Defaults Fallback
     if not cuisine:
@@ -365,14 +379,14 @@ def classify_restaurant(name, primary_type, types, editorial_summary="", reviews
 
     if not meals:
         defaults = {
+            "Pizza": ["Pizza & Calzones"],
+            "Italian": ["Pasta & Italian", "Pizza & Calzones"],
             "Latin American": ["Empanadas & Arepas", "Steak & Chops"],
             "African": ["Jollof & African Plates", "Curry & Rice"],
             "Caribbean": ["Jerk & Caribbean Stews", "Wings & Chicken"],
             "Korean": ["K-BBQ & Bulgogi", "Bowls & Salads"],
             "Middle Eastern": ["Gyros & Shawarma", "Falafel & Hummus Bowls"],
             "German/European": ["Sausages, Brats & Schnitzel", "Subs & Sandwiches"],
-            "Pizza": ["Pizza & Calzones"],
-            "Italian": ["Pasta & Italian", "Pizza & Calzones"],
             "Mexican": ["Tacos & Burritos"],
             "Japanese": ["Sushi & Poke", "Noodles & Ramen"],
             "Chinese": ["Noodles & Ramen", "Curry & Rice"],
@@ -480,7 +494,6 @@ def _fetch_single_query(api_key, query_text, lat, lng, query_intent=None):
             data = resp.json()
             places = data.get("places", [])
             for place in places:
-                # Attach Google's verified search provenance directly to the place object
                 place["_query_intent"] = query_intent
             collected.extend(places)
 
@@ -502,7 +515,6 @@ def fetch_places_cached(api_key, lat, lng, location_name=""):
     if not api_key:
         return []
 
-    # Targeted query list mapped to explicit cuisine intents
     queries = [
         ("restaurant", None),
         ("dining tavern pub", None),
