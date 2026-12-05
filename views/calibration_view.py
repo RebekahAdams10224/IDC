@@ -81,28 +81,29 @@ def render_calibration_screen():
         if editorial else ""
     )
 
-    st.markdown(
-        f"""
-        <div class="food-card" style="border: 2px solid #2563eb; margin-top: 10px; margin-bottom: 8px;">
-            <div style="display: flex; justify-content: space-between; align-items: center;">
-                <h3 style="margin: 0; color: #0f172a; font-weight: 800; font-size: 1.3rem;">{spot['name']}</h3>
-                <span style="font-size: 0.8rem; font-weight: 700; color: {badge_color}; background: #f8fafc; padding: 2px 8px; border-radius: 6px;">{verified_badge}</span>
-            </div>
-            <p style="color: #64748b; font-size: 0.85rem; font-weight: 500; margin-top: 4px; margin-bottom: 8px;">
-                ⭐ {spot['rating']} ({spot['reviews']} reviews) • 📍 {spot['address']}
-            </p>
-            <div style="margin-bottom: 6px;">
-                <span class="badge badge-primary">{spot.get('cuisine')}</span>
-                {rendered_badges}
-            </div>
-            {editorial_html}
-            <p style="font-size: 0.80rem; color: #64748b; font-style: italic; margin-bottom: 0px;">
-                Google Types: {spot.get('primary_type', '')} {', '.join(spot.get('types', [])[:4])}
-            </p>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    types_str = f"{spot.get('primary_type', '')} {', '.join(spot.get('types', [])[:4])}".strip()
+
+    # Formatted strictly without leading indentation so Streamlit does not trigger markdown code blocks
+    card_html = (
+        f'<div class="food-card" style="border: 2px solid #2563eb; margin-top: 10px; margin-bottom: 8px;">'
+        f'<div style="display: flex; justify-content: space-between; align-items: center;">'
+        f'<h3 style="margin: 0; color: #0f172a; font-weight: 800; font-size: 1.3rem;">{spot["name"]}</h3>'
+        f'<span style="font-size: 0.8rem; font-weight: 700; color: {badge_color}; background: #f8fafc; padding: 2px 8px; border-radius: 6px;">{verified_badge}</span>'
+        f'</div>'
+        f'<p style="color: #64748b; font-size: 0.85rem; font-weight: 500; margin-top: 4px; margin-bottom: 8px;">'
+        f'⭐ {spot["rating"]} ({spot["reviews"]} reviews) • 📍 {spot["address"]}'
+        f'</p>'
+        f'<div style="margin-bottom: 6px;">'
+        f'<span class="badge badge-primary">{spot.get("cuisine", "")}</span>'
+        f'{rendered_badges}'
+        f'</div>'
+        f'{editorial_html}'
+        f'<p style="font-size: 0.80rem; color: #64748b; font-style: italic; margin-top: 6px; margin-bottom: 0px;">'
+        f'Google Types: {types_str}'
+        f'</p>'
+        f'</div>'
     )
+    st.markdown(card_html, unsafe_allow_html=True)
 
     reviews = spot.get("reviews_list", [])
     if not reviews and spot.get("reviews_text"):
@@ -112,16 +113,14 @@ def render_calibration_screen():
         if reviews:
             for i, r in enumerate(reviews, 1):
                 clean_r = r.strip().replace('"', "'")
-                st.markdown(
-                    f"""
-                    <div style="background: #f8fafc; border-left: 3px solid #3b82f6; padding: 8px 12px; border-radius: 6px; margin-bottom: 6px;">
-                        <p style="font-size: 0.84rem; color: #334155; line-height: 1.4; margin: 0;">
-                            <b>Review #{i}:</b> "{clean_r}"
-                        </p>
-                    </div>
-                    """,
-                    unsafe_allow_html=True,
+                review_item_html = (
+                    f'<div style="background: #f8fafc; border-left: 3px solid #3b82f6; padding: 8px 12px; border-radius: 6px; margin-bottom: 6px;">'
+                    f'<p style="font-size: 0.84rem; color: #334155; line-height: 1.4; margin: 0;">'
+                    f'<b>Review #{i}:</b> "{clean_r}"'
+                    f'</p>'
+                    f'</div>'
                 )
+                st.markdown(review_item_html, unsafe_allow_html=True)
         else:
             st.caption("No text reviews returned by Google API for this location. Predictions relied on Google types and name.")
 
