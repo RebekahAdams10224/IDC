@@ -1,7 +1,7 @@
 """
-Interactive Classifier Trainer Screen.
-Provides a clear human-in-the-loop validation flow, uses genuine Google API
-editorial summaries and verified customer reviews for ML retraining.
+Global Model Calibration Screen.
+Reviews and fine-tunes classifications. Labels saved here improve
+the global machine learning model for all locations worldwide.
 """
 
 import streamlit as st
@@ -19,7 +19,7 @@ def render_calibration_screen():
         "<div style='text-align: center; margin-bottom: 12px;'>"
         "<h2>🎯 Model Calibration Trainer</h2>"
         "<p style='color: #6b7280; font-size: 0.9rem; margin-top: -6px;'>"
-        "Label and calibrate restaurants. Verified entries immediately retrain the underlying machine learning model using authentic reviews and API metadata.</p></div>",
+        "Fine-tune classifications. Labels saved here update the global model across all cities.</p></div>",
         unsafe_allow_html=True,
     )
 
@@ -75,7 +75,11 @@ def render_calibration_screen():
     )
 
     review_snippet = spot.get("reviews_text", "")
-    review_preview = f"<p style='font-size: 0.80rem; color: #64748b; font-style: italic; margin-top: 6px; margin-bottom: 0;'>💬 Review snippet: \"{review_snippet[:140]}...\"</p>" if review_snippet else ""
+    review_preview = (
+        f"<p style='font-size: 0.80rem; color: #64748b; font-style: italic; margin-top: 6px; margin-bottom: 0;'>"
+        f"💬 Review snippet: \"{review_snippet[:140]}...\"</p>"
+        if review_snippet else ""
+    )
 
     st.markdown(
         f"""
@@ -122,7 +126,6 @@ def render_calibration_screen():
         if btn_agree or btn_modify:
             final_meals = selected_meals if selected_meals else ["Burgers & Sliders"]
 
-            # Save with genuine Google API summary AND customer review text
             save_override(
                 spot["place_id"],
                 spot["name"],
@@ -134,7 +137,6 @@ def render_calibration_screen():
                 reviews_text=spot.get("reviews_text", ""),
             )
 
-            # Update cache entry in place
             clean_name = spot["name"].split("-")[0].split("#")[0].strip().lower()
             for r in restaurants:
                 r_clean = r["name"].split("-")[0].split("#")[0].strip().lower()
