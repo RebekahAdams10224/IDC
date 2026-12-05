@@ -247,40 +247,51 @@ def classify_restaurant(name, primary_type, types, editorial_summary="", reviews
     meals = set()
 
     # -------------------------------------------------------------
-    # STAGE 0: CORE AMERICAN BRAND ANCHORS (Highest Priority)
-    # Covers compound words (e.g., "tap house", "ale house", "beer house")
-    # A tap house, gastropub, or tavern with a weekend brunch is American!
+    # STAGE 0A: EXPLICIT BREAKFAST/BRUNCH BRAND OVERRIDE (Top Priority)
+    # If a restaurant explicitly names itself "The Brunch Pub", "Breakfast Club",
+    # or "Pancake House", its core concept is Breakfast, overriding generic pub words.
     # -------------------------------------------------------------
-    is_tavern_or_pub = bool(
-        re.search(
-            r"\b(tavern|pub|taphouse|tap house|alehouse|ale house|beerhouse|beer house|brewhouse|brew house|brewery|brewing|saloon|bar and grill|bar & grill|sports bar|draft house|beer hall|grille|gastropub|public house)\b",
-            name_clean
-        )
+    is_explicit_breakfast_name = bool(
+        re.search(r"\b(brunch|breakfast|pancake|pancakes|waffle|waffles|crepe|creperie|bagel|bagels|diner)\b", name_clean)
     )
-    is_wings_brand = bool(
-        re.search(r"\b(wings|wing|tender|tenders|fried chicken|hot chicken|wingstop|roosters|frickers|raising cane|buffalo wild)\b", name_clean)
-    )
-    is_burger_brand = bool(
-        re.search(r"\b(burger|burgers|slider|sliders|smashburger|cheeseburger)\b", name_clean)
-    )
+    if is_explicit_breakfast_name:
+        cuisine = "Breakfast"
+        meals.add("Breakfast & Brunch")
 
-    if is_tavern_or_pub:
-        # Check if explicitly European pub concept (Irish, British, Bavarian, Celtic)
-        if re.search(r"\b(irish|celtic|dublin|british|londoner|bavarian|german)\b", name_clean):
-            cuisine = "German/European"
-        else:
+    # -------------------------------------------------------------
+    # STAGE 0B: CORE AMERICAN BRAND ANCHORS
+    # Taverns, pubs, bars, wing joints, and burger houses are anchored as American.
+    # -------------------------------------------------------------
+    if not cuisine:
+        is_tavern_or_pub = bool(
+            re.search(
+                r"\b(tavern|pub|taphouse|tap house|alehouse|ale house|beerhouse|beer house|brewhouse|brew house|brewery|brewing|saloon|bar and grill|bar & grill|sports bar|draft house|beer hall|grille|gastropub|public house)\b",
+                name_clean
+            )
+        )
+        is_wings_brand = bool(
+            re.search(r"\b(wings|wing|tender|tenders|fried chicken|hot chicken|wingstop|roosters|frickers|raising cane|buffalo wild)\b", name_clean)
+        )
+        is_burger_brand = bool(
+            re.search(r"\b(burger|burgers|slider|sliders|smashburger|cheeseburger)\b", name_clean)
+        )
+
+        if is_tavern_or_pub:
+            if re.search(r"\b(irish|celtic|dublin|british|londoner|bavarian|german)\b", name_clean):
+                cuisine = "German/European"
+            else:
+                cuisine = "American"
+                meals.add("Burgers & Sliders")
+
+        elif is_wings_brand:
+            cuisine = "American"
+            meals.add("Wings & Chicken")
+            if re.search(r"\b(tender|tenders)\b", name_clean):
+                meals.add("Tenders & Fried Chicken")
+
+        elif is_burger_brand:
             cuisine = "American"
             meals.add("Burgers & Sliders")
-
-    elif is_wings_brand:
-        cuisine = "American"
-        meals.add("Wings & Chicken")
-        if re.search(r"\b(tender|tenders)\b", name_clean):
-            meals.add("Tenders & Fried Chicken")
-
-    elif is_burger_brand:
-        cuisine = "American"
-        meals.add("Burgers & Sliders")
 
     # -------------------------------------------------------------
     # STAGE 1: Direct Name Match via Brand Lexicon
@@ -349,7 +360,7 @@ def classify_restaurant(name, primary_type, types, editorial_summary="", reviews
     # -------------------------------------------------------------
     combined_dish_text = f"{name_clean} {reviews_clean}"
 
-    # Steak & Chops: Tagged as a DISH if ordered, but never overrides tavern/pub cuisine
+    # Steak & Chops
     if re.search(r"\b(steak|steaks|ribeye|prime rib|sirloin|filet mignon|chops|pork chop)\b", combined_dish_text):
         meals.add("Steak & Chops")
 
@@ -389,8 +400,8 @@ def classify_restaurant(name, primary_type, types, editorial_summary="", reviews
     if re.search(r"\b(pretzel|pretzels|beer cheese|mozzarella sticks|nacho|nachos|appetizer)\b", combined_dish_text):
         meals.add("Appetizers & Tapas")
 
-    # Breakfast & Brunch (Captured as a meal tag, e.g. for Mudlick's brunch, but does NOT override American cuisine)
-    if re.search(r"\b(brunch|biscuit|biscuits|gravy|pancake|pancakes|waffle|waffles|omelet|omelets|benedict|french toast|hash brown|hashbrowns)\b", combined_dish_text):
+    # Breakfast & Brunch
+    if re.search(r"\b(brunch|biscuit|biscuits|gravy|pancake|pancakes|waffle|waffles|omelet|omelets|benedict|french toast|hash brown|hashbrowns)\b", combined_dish_text) or cuisine == "Breakfast":
         meals.add("Breakfast & Brunch")
 
     # Latin / Middle Eastern
