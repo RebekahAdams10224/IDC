@@ -8,6 +8,7 @@ from streamlit_js_eval import get_geolocation
 from config import API_KEY
 from services.places import fetch_places_cached
 from services.routing import reverse_geocode_coords
+from state import navigate_to
 
 
 def render_setup_screen():
@@ -94,7 +95,7 @@ def render_setup_screen():
         if not loc_final or loc_final == "Finding location...":
             st.error("Please allow location access or switch to 'Type Address'.")
         else:
-            st.session_state.screen = "cuisine_grid"
+            navigate_to("cuisine_grid")
             st.rerun()
 
     c_dir, c_train = st.columns(2)
@@ -104,7 +105,7 @@ def render_setup_screen():
             if not loc_final or loc_final == "Finding location...":
                 st.error("Please allow location access or switch to 'Type Address'.")
             else:
-                st.session_state.screen = "list"
+                navigate_to("list")
                 st.rerun()
 
     with c_train:
@@ -113,5 +114,5 @@ def render_setup_screen():
             if not loc_final or loc_final == "Finding location...":
                 st.error("Please allow location access or switch to 'Type Address'.")
             else:
-                st.session_state.screen = "calibration"
+                navigate_to("calibration")
                 st.rerun()
