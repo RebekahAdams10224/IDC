@@ -107,6 +107,12 @@ GOOGLE_TYPE_TO_MEAL = {
 }
 
 BRAND_LEXICON = [
+    # Korean & Korean BBQ (Checked before American Barbecue)
+    (
+        r"\b(korean|seoul|kbbq|k-bbq|k\s+bbq|korean\s+bbq|korean\s+barbecue|bulgogi|bibimbap|kimchi|soondubu|galbi|samgyeopsal|k-pot|kpot)\b",
+        "Korean",
+        ["K-BBQ & Bulgogi", "Bowls & Salads"]
+    ),
     # Middle Eastern & Central Asian
     (
         r"\b(tashkent|samarkand|bukhara|uzbek|silk road|middle eastern|halal|shawarma|falafel|kebab|kabob|hummus|lebanese|turkish|persian|iranian|afghan|al-madina)\b",
@@ -130,12 +136,6 @@ BRAND_LEXICON = [
         r"\b(caribbean|jamaican|kingston|jerk chicken|jerk|haitian|puerto rican|mofongo|trinidadian|cubano)\b",
         "Caribbean",
         ["Jerk & Caribbean Stews", "Wings & Chicken"]
-    ),
-    # Korean
-    (
-        r"\b(korean|seoul|kbbq|bulgogi|bibimbap|kimchi|korean bbq|soondubu|galbi)\b",
-        "Korean",
-        ["K-BBQ & Bulgogi", "Bowls & Salads"]
     ),
     # Dedicated German / European
     (
@@ -197,9 +197,9 @@ BRAND_LEXICON = [
         "Mediterranean",
         ["Gyros & Shawarma", "Falafel & Hummus Bowls"]
     ),
-    # Barbecue
+    # American / Southern Barbecue (Negative lookbehind ensures Korean BBQ is never tagged here)
     (
-        r"\b(bbq|barbecue|barbeque|smokehouse|pitmaster|smoked meats|rib shack)\b",
+        r"\b(?<!korean\s)(?<!k-)(?<!k\s)(smokehouse|pitmaster|smoked meats|rib shack|brisket|pulled pork|barbecue|barbeque)\b",
         "Barbecue",
         ["BBQ & Smoked"]
     ),
@@ -247,20 +247,33 @@ def classify_restaurant(name, primary_type, types, editorial_summary="", reviews
     meals = set()
 
     # -------------------------------------------------------------
-    # STAGE 0A: EXPLICIT BREAKFAST/BRUNCH BRAND OVERRIDE (Top Priority)
-    # If a restaurant explicitly names itself "The Brunch Pub", "Breakfast Club",
-    # or "Pancake House", its core concept is Breakfast, overriding generic pub words.
+    # STAGE 0A: KOREAN BBQ & ASIAN ANCHOR CHECK (Highest Priority)
+    # If the business is named "K BBQ", "K-BBQ", "K-Pot", or has "korean" in name,
+    # immediately lock as Korean cuisine, NOT American smoked BBQ.
     # -------------------------------------------------------------
-    is_explicit_breakfast_name = bool(
-        re.search(r"\b(brunch|breakfast|pancake|pancakes|waffle|waffles|crepe|creperie|bagel|bagels|diner)\b", name_clean)
+    is_korean_brand = bool(
+        re.search(
+            r"\b(korean|k-bbq|kbbq|k\s+bbq|kpot|k-pot|seoul|bulgogi|bibimbap|galbi)\b",
+            name_clean
+        )
     )
-    if is_explicit_breakfast_name:
-        cuisine = "Breakfast"
-        meals.add("Breakfast & Brunch")
+    if is_korean_brand:
+        cuisine = "Korean"
+        meals.add("K-BBQ & Bulgogi")
 
     # -------------------------------------------------------------
-    # STAGE 0B: CORE AMERICAN BRAND ANCHORS
-    # Taverns, pubs, bars, wing joints, and burger houses are anchored as American.
+    # STAGE 0B: EXPLICIT BREAKFAST/BRUNCH BRAND OVERRIDE
+    # -------------------------------------------------------------
+    if not cuisine:
+        is_explicit_breakfast_name = bool(
+            re.search(r"\b(brunch|breakfast|pancake|pancakes|waffle|waffles|crepe|creperie|bagel|bagels|diner)\b", name_clean)
+        )
+        if is_explicit_breakfast_name:
+            cuisine = "Breakfast"
+            meals.add("Breakfast & Brunch")
+
+    # -------------------------------------------------------------
+    # STAGE 0C: CORE AMERICAN BRAND ANCHORS (Taverns, Pubs, Wings, Burgers)
     # -------------------------------------------------------------
     if not cuisine:
         is_tavern_or_pub = bool(
@@ -360,6 +373,14 @@ def classify_restaurant(name, primary_type, types, editorial_summary="", reviews
     # -------------------------------------------------------------
     combined_dish_text = f"{name_clean} {reviews_clean}"
 
+    # Korean BBQ & Bulgogi
+    if re.search(r"\b(bulgogi|kbbq|k-bbq|k\s+bbq|korean bbq|galbi|samgyeopsal)\b", combined_dish_text) or cuisine == "Korean":
+        meals.add("K-BBQ & Bulgogi")
+
+    # American BBQ & Smoked (Exclude if Korean)
+    if re.search(r"\b(?<!korean\s)(?<!k-)(?<!k\s)(brisket|pulled pork|smoked ribs|rib shack|bbq|barbecue)\b", combined_dish_text) and cuisine != "Korean":
+        meals.add("BBQ & Smoked")
+
     # Steak & Chops
     if re.search(r"\b(steak|steaks|ribeye|prime rib|sirloin|filet mignon|chops|pork chop)\b", combined_dish_text):
         meals.add("Steak & Chops")
@@ -416,9 +437,7 @@ def classify_restaurant(name, primary_type, types, editorial_summary="", reviews
     if re.search(r"\b(jollof|injera)\b", combined_dish_text):
         meals.add("Jollof & African Plates")
 
-    # Asian / Korean
-    if re.search(r"\b(bulgogi|kbbq)\b", combined_dish_text):
-        meals.add("K-BBQ & Bulgogi")
+    # Asian
     if re.search(r"\b(sushi|poke|sashimi|nigiri)\b", combined_dish_text):
         meals.add("Sushi & Poke")
     if re.search(r"\b(ramen|pho|noodle|noodles|pad thai|lo mein|chow mein)\b", combined_dish_text):
