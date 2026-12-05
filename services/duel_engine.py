@@ -46,21 +46,30 @@ def get_filtered_pool_for_duel():
             p for p in filtered
             if not p.get("dine_in", True)
             or p.get("price") == "$"
-            or any(w in p["name"].lower() for w in ["fast", "express", "drive-thru", "taco bell", "mcdonald", "wendy", "burger king", "kfc", "subway"])
+            or any(
+                w in p["name"].lower()
+                for w in [
+                    "fast", "express", "drive-thru", "taco bell", "mcdonald",
+                    "wendy", "burger king", "kfc", "subway", "popeyes", "chipotle"
+                ]
+            )
         ]
 
     # 4. Budget Filter
     if st.session_state.budget:
         filtered = [p for p in filtered if p.get("price") in st.session_state.budget]
 
-    # 5. Dish Filter (ANY matching tag in multi-value meal_types)
+    # 5. Dish / Meal Filter (Multi-tag matching)
     if st.session_state.selected_meals:
         filtered = [
             p for p in filtered
-            if any(m in p.get("meal_types", [p.get("meal_type")]) for m in st.session_state.selected_meals)
+            if any(
+                m in p.get("meal_types", [p.get("meal_type")])
+                for m in st.session_state.selected_meals
+            )
         ]
 
-    # 6. Tri-State Cuisine Moods
+    # 6. Tri-State Cuisine Moods (1 = Craving, -1 = Veto)
     green_cuisines = [
         c.strip().lower() 
         for c, state in st.session_state.cuisine_states.items() 
