@@ -83,8 +83,6 @@ SPECIFIC_GOOGLE_TYPE_TO_CUISINE = {
     "seafood_restaurant": "Seafood",
     "steak_house": "Steak",
     "barbecue_restaurant": "Barbecue",
-    "breakfast_restaurant": "Breakfast",
-    "brunch_restaurant": "Breakfast",
     "sandwich_shop": "Sandwiches",
     "bakery": "Cafe",
     "coffee_shop": "Cafe",
@@ -108,7 +106,6 @@ GOOGLE_TYPE_TO_MEAL = {
     "cafe": "Coffee & Smoothies",
 }
 
-# Dedicated Brand/Establishment Lexicon (Tested against restaurant titles)
 BRAND_LEXICON = [
     # Middle Eastern & Central Asian
     (
@@ -140,7 +137,7 @@ BRAND_LEXICON = [
         "Korean",
         ["K-BBQ & Bulgogi", "Bowls & Salads"]
     ),
-    # Dedicated German / European establishments
+    # Dedicated German / European
     (
         r"\b(biergarten|beer hall|bavarian|schnitzel house|german|bratwurst house|irish pub|british pub|celtic pub|dublin|londoner|creperie|french bistro|brasserie)\b",
         "German/European",
@@ -206,7 +203,7 @@ BRAND_LEXICON = [
         "Barbecue",
         ["BBQ & Smoked"]
     ),
-    # Dedicated Steakhouse (Requires steakhouse/chophouse in name, NOT just serving steak)
+    # Dedicated Steakhouse
     (
         r"\b(steakhouse|chophouse|prime rib house|butcher's cut)\b",
         "Steak",
@@ -224,9 +221,9 @@ BRAND_LEXICON = [
         "Sandwiches",
         ["Subs & Sandwiches"]
     ),
-    # Breakfast
+    # Dedicated Breakfast / Diner / Bagel Shops
     (
-        r"\b(pancake house|waffle house|pancakes|waffles|crepe|creperie|breakfast|brunch|bagels)\b",
+        r"\b(pancake house|waffle house|pancakes|waffles|breakfast club|diner|first watch|ihop|bob evans|bagel|bagels)\b",
         "Breakfast",
         ["Breakfast & Brunch"]
     ),
@@ -251,12 +248,14 @@ def classify_restaurant(name, primary_type, types, editorial_summary="", reviews
 
     # -------------------------------------------------------------
     # STAGE 0: CORE AMERICAN BRAND ANCHORS (Highest Priority)
-    # Taverns, pubs, bars, wing joints, and burger houses are anchored
-    # as American. An American tavern that serves steak, tacos, or Bavarian
-    # pretzels will NEVER be turned into a Steakhouse, Mexican, or German spot.
+    # Covers compound words (e.g., "tap house", "ale house", "beer house")
+    # A tap house, gastropub, or tavern with a weekend brunch is American!
     # -------------------------------------------------------------
     is_tavern_or_pub = bool(
-        re.search(r"\b(tavern|pub|taphouse|alehouse|brewhouse|brewery|saloon|bar and grill|bar & grill|sports bar|draft house|beer hall|grille)\b", name_clean)
+        re.search(
+            r"\b(tavern|pub|taphouse|tap house|alehouse|ale house|beerhouse|beer house|brewhouse|brew house|brewery|brewing|saloon|bar and grill|bar & grill|sports bar|draft house|beer hall|grille|gastropub|public house)\b",
+            name_clean
+        )
     )
     is_wings_brand = bool(
         re.search(r"\b(wings|wing|tender|tenders|fried chicken|hot chicken|wingstop|roosters|frickers|raising cane|buffalo wild)\b", name_clean)
@@ -384,14 +383,14 @@ def classify_restaurant(name, primary_type, types, editorial_summary="", reviews
     if re.search(r"\b(taco|tacos|burrito|burritos|carnitas|fajitas|quesadilla)\b", combined_dish_text):
         meals.add("Tacos & Burritos")
 
-    # German/European items (e.g. Bavarian pretzels, bratwurst at a pub -> Appetizers or Sausages)
+    # German/European items
     if re.search(r"\b(bratwurst|brats|schnitzel|kielbasa|weisswurst|currywurst)\b", combined_dish_text):
         meals.add("Sausages, Brats & Schnitzel")
     if re.search(r"\b(pretzel|pretzels|beer cheese|mozzarella sticks|nacho|nachos|appetizer)\b", combined_dish_text):
         meals.add("Appetizers & Tapas")
 
-    # Breakfast
-    if re.search(r"\b(biscuit|biscuits|gravy|pancake|pancakes|waffle|waffles|omelet|omelets|hash brown|hashbrowns|breakfast sandwich)\b", combined_dish_text):
+    # Breakfast & Brunch (Captured as a meal tag, e.g. for Mudlick's brunch, but does NOT override American cuisine)
+    if re.search(r"\b(brunch|biscuit|biscuits|gravy|pancake|pancakes|waffle|waffles|omelet|omelets|benedict|french toast|hash brown|hashbrowns)\b", combined_dish_text):
         meals.add("Breakfast & Brunch")
 
     # Latin / Middle Eastern
