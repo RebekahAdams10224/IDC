@@ -14,7 +14,7 @@ from state import navigate_to
 
 
 def render_mood_screen():
-    render_header_nav(key_prefix="nav_mood")
+    render_header_nav(key="nav_mood")
     st.markdown(
         "<div style='text-align: center; margin-top: 2px; margin-bottom: 16px;'>"
         "<h2>🍽️ What's the Mood?</h2></div>",
@@ -48,10 +48,18 @@ def render_mood_screen():
         placeholder="e.g. Burgers, Tacos, Sushi, Pasta...",
     )
 
+    # Direct, visual tri-state legend
     st.markdown(
-        "<div style='text-align: center; margin-top: 14px; margin-bottom: 8px;'>"
-        "<p style='color: #6b7280; font-size: 0.88rem;'>Tap <b>1x for Green</b> (Craving), "
-        "<b>2x for Red</b> (Veto), <b>3x to Clear</b>.</p></div>",
+        """
+        <div style="margin-top: 18px; margin-bottom: 10px; padding: 10px 14px; background: #f8fafc; border-radius: 12px; border: 1px solid #e2e8f0; text-align: center;">
+            <p style="font-size: 0.88rem; font-weight: 700; color: #1e293b; margin-bottom: 6px;">Tap any cuisine to set your preference:</p>
+            <div style="display: flex; justify-content: center; gap: 14px; font-size: 0.82rem; font-weight: 600; flex-wrap: wrap;">
+                <span style="color: #15803d; background: #dcfce7; padding: 3px 8px; border-radius: 6px;">1 tap = ✓ Craving</span>
+                <span style="color: #b91c1c; background: #fee2e2; padding: 3px 8px; border-radius: 6px;">2 taps = ✕ Veto</span>
+                <span style="color: #64748b; background: #f1f5f9; padding: 3px 8px; border-radius: 6px;">3 taps = Neutral</span>
+            </div>
+        </div>
+        """,
         unsafe_allow_html=True,
     )
 
@@ -68,7 +76,7 @@ def render_mood_screen():
         except Exception:
             pass
 
-    st.markdown("<div style='margin-top: 12px;'></div>", unsafe_allow_html=True)
+    st.markdown("<div style='margin-top: 14px;'></div>", unsafe_allow_html=True)
 
     # Row 1: Primary Duel Action
     if st.button("⚔️ Duel Selected!", type="primary", use_container_width=True):
@@ -82,7 +90,7 @@ def render_mood_screen():
             navigate_to("duel")
             st.rerun()
 
-    # Row 2: Roll the Dice & Skip to List (Uniformly sized)
+    # Row 2: Roll the Dice & Skip to List
     c_dice, c_list = st.columns(2)
     with c_dice:
         if st.button(
