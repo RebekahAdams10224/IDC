@@ -1,7 +1,8 @@
 """
 Dual Persistence & Scikit-Learn Machine Learning Engine.
 1. Exact Overrides: place_id and brand-normalized lookups.
-2. Machine Learning: TF-IDF + Logistic/SGD Online Model trained strictly on verified data.
+2. Machine Learning: TF-IDF + Logistic/SGD Online Model trained strictly on verified data,
+   including Google Editorial Summaries and authentic Google Customer Reviews.
 """
 
 import json
@@ -15,18 +16,17 @@ OVERRIDES_FILE = os.path.join(BASE_DIR, "overrides.json")
 SAMPLES_FILE = os.path.join(BASE_DIR, "verified_samples.json")
 MODEL_FILE = os.path.join(BASE_DIR, "cuisine_model.pkl")
 
-# Stop words tailored for restaurants
 STOP_WORDS = {
     "the", "and", "restaurant", "grill", "bar", "kitchen", "cafe", "house",
     "food", "co", "company", "llc", "inc", "of", "in", "at", "a", "an", "to",
-    "for", "on", "with", "by", "from", "is", "are", "dine", "local"
+    "for", "on", "with", "by", "from", "is", "are", "dine", "local", "place",
+    "good", "great", "ordered", "service", "friendly", "went", "always"
 }
 
 GENERIC_NAMES = {"corner", "main", "village", "market", "pub", "bar", "table", "eats"}
 
 
 def normalize_brand(name):
-    """Normalize restaurant name without over-collapsing generic words."""
     clean = re.sub(r"[#\-\d].*$", "", name).strip().lower()
     clean = re.sub(r"[^\w\s]", "", clean).strip()
     tokens = clean.split()
@@ -55,19 +55,23 @@ def load_samples():
         return []
 
 
-def build_feature_text(name, primary_type, types, summary=""):
+def build_feature_text(name, primary_type, types, summary="", reviews_text=""):
     """
-    Constructs clean, non-contaminated text corpus for ML classification.
-    Synthetic fallback text should NEVER be passed here.
+    Constructs clean feature text combining:
+    - Name tokens
+    - Google Place Types
+    - Google Editorial Summary
+    - Google Customer Reviews snippet (high-signal dish and cuisine cues)
     """
     name_tokens = [w for w in re.findall(r"\b[a-zA-Z]{2,}\b", (name or "").lower()) if w not in STOP_WORDS]
     cleaned_types = [t.replace("_", " ") for t in ([primary_type] + (types or [])) if t]
     summary_clean = summary.lower() if summary and summary.lower() != "nan" else ""
-    return f"{' '.join(name_tokens)} {' '.join(cleaned_types)} {summary_clean}".strip()
+    reviews_clean = re.sub(r"\s+", " ", (reviews_text or "").lower()).strip()
+
+    return f"{' '.join(name_tokens)} {' '.join(cleaned_types)} {summary_clean} {reviews_clean}".strip()
 
 
 def retrain_model_from_samples():
-    """Retrains or updates an incremental scikit-learn classifier."""
     samples = load_samples()
     if len(samples) < 5:
         return None
@@ -80,7 +84,6 @@ def retrain_model_from_samples():
         texts = [s["text"] for s in samples]
         y = [s["cuisine"] for s in samples]
 
-        # Require at least 2 distinct classes to fit
         if len(set(y)) < 2:
             return None
 
@@ -109,16 +112,24 @@ def get_model():
         return retrain_model_from_samples()
 
 
-def save_override(place_id, name, cuisine, meal_types, primary_type="", types=None, summary=""):
+def save_override(
+    place_id,
+    name,
+    cuisine,
+    meal_types,
+    primary_type="",
+    types=None,
+    summary="",
+    reviews_text=""
+):
     """
-    Saves verified ground truth and updates the machine learning model.
+    Saves verified ground truth and updates the machine learning model with real review context.
     """
     if isinstance(meal_types, str):
         meal_types = [meal_types]
 
     clean_brand = normalize_brand(name)
 
-    # 1. Update Overrides JSON
     overrides = load_overrides()
     entry = {
         "name": name,
@@ -133,8 +144,7 @@ def save_override(place_id, name, cuisine, meal_types, primary_type="", types=No
     with open(OVERRIDES_FILE, "w", encoding="utf-8") as f:
         json.dump(overrides, f, indent=2)
 
-    # 2. Add sample to training repository (only clean Google API text, no synthetic text)
-    feature_text = build_feature_text(name, primary_type, types, summary)
+    feature_text = build_feature_text(name, primary_type, types, summary, reviews_text)
     samples = load_samples()
     samples.append({
         "place_id": place_id,
@@ -147,7 +157,6 @@ def save_override(place_id, name, cuisine, meal_types, primary_type="", types=No
     with open(SAMPLES_FILE, "w", encoding="utf-8") as f:
         json.dump(samples, f, indent=2)
 
-    # 3. Retrain model
     retrain_model_from_samples()
 
 
@@ -170,15 +179,12 @@ def get_override(place_id, name):
     return None
 
 
-def predict_from_learned_rules(name, primary_type, types, summary=""):
-    """
-    Evaluates ML pipeline confidence. Returns predicted cuisine if confidence is high.
-    """
+def predict_from_learned_rules(name, primary_type, types, summary="", reviews_text=""):
     model = get_model()
     if not model:
         return None, []
 
-    feature_text = build_feature_text(name, primary_type, types, summary)
+    feature_text = build_feature_text(name, primary_type, types, summary, reviews_text)
     if not feature_text.strip():
         return None, []
 
@@ -189,8 +195,7 @@ def predict_from_learned_rules(name, primary_type, types, summary=""):
         top_prob = probs[max_idx]
         predicted_cuisine = classes[max_idx]
 
-        # Require a calibrated confidence score before applying
-        if top_prob >= 0.50:
+        if top_prob >= 0.45:
             return predicted_cuisine, []
     except Exception:
         pass
