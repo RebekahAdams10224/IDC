@@ -1,7 +1,7 @@
 """
 Dual Persistence & Scikit-Learn Machine Learning Engine.
-Pre-seeds global culinary knowledge so the model is accurate worldwide
-out-of-the-box without requiring per-city calibration.
+Pre-seeds global culinary knowledge and unifies brand lookups across chain branches
+dynamically worldwide without regional hardcoding.
 """
 
 import json
@@ -9,6 +9,7 @@ import os
 import re
 import pickle
 from config import ALL_CUISINES, ALL_MEAL_TYPES
+from services.routing import extract_core_brand_name
 
 BASE_DIR = os.path.dirname(os.path.dirname(__file__))
 OVERRIDES_FILE = os.path.join(BASE_DIR, "overrides.json")
@@ -21,8 +22,6 @@ STOP_WORDS = {
     "for", "on", "with", "by", "from", "is", "are", "dine", "local", "place",
     "good", "great", "ordered", "service", "friendly", "went", "always"
 }
-
-GENERIC_NAMES = {"corner", "main", "village", "market", "pub", "bar", "table", "eats"}
 
 # Baseline pre-seeded global training data across all 24 cuisines
 GLOBAL_SEED_SAMPLES = [
@@ -84,15 +83,6 @@ GLOBAL_SEED_SAMPLES = [
     # American
     {"name": "Tavern Burger & Tap", "cuisine": "American", "text": "american burgers sliders craft draft wings comfort bar grill"},
 ]
-
-
-def normalize_brand(name):
-    clean = re.sub(r"[#\-\d].*$", "", name).strip().lower()
-    clean = re.sub(r"[^\w\s]", "", clean).strip()
-    tokens = clean.split()
-    if len(tokens) == 1 and tokens[0] in GENERIC_NAMES:
-        return name.lower().strip()
-    return clean
 
 
 def load_overrides():
@@ -178,15 +168,13 @@ def save_override(
     primary_type="",
     types=None,
     summary="",
-    reviews_text=""
+    reviews_text="",
+    address=""
 ):
-    """
-    Saves verified ground truth and retrains the global machine learning pipeline.
-    """
     if isinstance(meal_types, str):
         meal_types = [meal_types]
 
-    clean_brand = normalize_brand(name)
+    clean_brand = extract_core_brand_name(name, formatted_address=address)
 
     overrides = load_overrides()
     entry = {
@@ -218,7 +206,7 @@ def save_override(
     retrain_model_from_samples()
 
 
-def get_override(place_id, name):
+def get_override(place_id, name, address=""):
     overrides = load_overrides()
     if place_id in overrides:
         entry = overrides[place_id]
@@ -226,7 +214,7 @@ def get_override(place_id, name):
             entry["meal_types"] = [entry["meal_type"]]
         return entry
 
-    clean_brand = normalize_brand(name)
+    clean_brand = extract_core_brand_name(name, formatted_address=address)
     brand_key = f"brand::{clean_brand}"
     if brand_key in overrides:
         entry = overrides[brand_key]
@@ -253,7 +241,6 @@ def predict_from_learned_rules(name, primary_type, types, summary="", reviews_te
         top_prob = probs[max_idx]
         predicted_cuisine = classes[max_idx]
 
-        # 40% confidence threshold on 24 classes is strong signal
         if top_prob >= 0.40:
             return predicted_cuisine, []
     except Exception:
