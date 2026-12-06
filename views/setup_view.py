@@ -1,6 +1,6 @@
 """
 Screen 1: Location & Initial Launch Parameters.
-Full GPS detection, auto-reverse geocoding, manual address entry, and entry gates.
+Defaults to GPS browser detection with reverse geocoding and fallback address entry.
 """
 
 import streamlit as st
@@ -20,10 +20,14 @@ def render_setup_screen():
         unsafe_allow_html=True,
     )
 
+    # Defaults to Current Device Location (index 0)
+    current_mode = st.session_state.get("location_mode", "📍 Current Device Location")
+    default_idx = 0 if current_mode == "📍 Current Device Location" else 1
+
     loc_mode = st.radio(
         "Location Mode",
         ["📍 Current Device Location", "✏️ Type Address"],
-        index=0 if st.session_state.location_mode == "📍 Current Device Location" else 1,
+        index=default_idx,
         key="loc_selector_radio",
         horizontal=True,
         label_visibility="collapsed",
@@ -49,7 +53,7 @@ def render_setup_screen():
         display_addr = (
             st.session_state.get("device_gps_address")
             or st.session_state.get("single_location_input")
-            or "Finding location..."
+            or "📍 Detecting your current location..."
         )
 
         st.text_input(
@@ -92,8 +96,8 @@ def render_setup_screen():
     # -------------------------------------------------------------
     if st.button("⚔️ Start Food Duel!", type="primary", use_container_width=True):
         loc_final = st.session_state.get("single_location_input", "").strip()
-        if not loc_final or loc_final == "Finding location...":
-            st.error("Please allow location access or switch to 'Type Address'.")
+        if not loc_final or "Detecting" in loc_final or loc_final == "Finding location...":
+            st.error("Please allow location access in your browser or switch to 'Type Address'.")
         else:
             navigate_to("cuisine_grid")
             st.rerun()
@@ -102,8 +106,8 @@ def render_setup_screen():
     with c_dir:
         if st.button("👀 Browse Directory", use_container_width=True):
             loc_final = st.session_state.get("single_location_input", "").strip()
-            if not loc_final or loc_final == "Finding location...":
-                st.error("Please allow location access or switch to 'Type Address'.")
+            if not loc_final or "Detecting" in loc_final or loc_final == "Finding location...":
+                st.error("Please allow location access in your browser or switch to 'Type Address'.")
             else:
                 navigate_to("list")
                 st.rerun()
@@ -111,8 +115,8 @@ def render_setup_screen():
     with c_train:
         if st.button("🎯 Train Classifications", use_container_width=True):
             loc_final = st.session_state.get("single_location_input", "").strip()
-            if not loc_final or loc_final == "Finding location...":
-                st.error("Please allow location access or switch to 'Type Address'.")
+            if not loc_final or "Detecting" in loc_final or loc_final == "Finding location...":
+                st.error("Please allow location access in your browser or switch to 'Type Address'.")
             else:
                 navigate_to("calibration")
                 st.rerun()
