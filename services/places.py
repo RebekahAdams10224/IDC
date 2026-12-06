@@ -1,8 +1,7 @@
 """
 Universal Restaurant Classifier & High-Speed Google Places Search.
 Hybrid Engine: Instant Brand/Name Rules + Batch LLM Classification + Local Fallback.
-Maps KPOT and KBBQ concepts to Korean, preserves complete titles,
-and pairs every cuisine with natural, multi-tag dish categories.
+Maps BIBIBOP, KPOT, and regional Asian bowl concepts accurately.
 """
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -27,7 +26,7 @@ CUISINE_DEFAULT_MEALS = {
     "Chinese": ["Noodles & Ramen", "Curry & Rice"],
     "Thai": ["Noodles & Ramen", "Curry & Rice"],
     "Vietnamese": ["Noodles & Ramen", "Subs & Sandwiches"],
-    "Asian": ["Noodles & Ramen", "Curry & Rice"],
+    "Asian": ["Bowls & Salads", "Noodles & Ramen"],
     "Korean": ["K-BBQ & Bulgogi", "Bowls & Salads"],
     "Indian": ["Curry & Rice"],
     "Mediterranean": ["Gyros & Shawarma", "Falafel & Hummus Bowls"],
@@ -48,8 +47,9 @@ CUISINE_DEFAULT_MEALS = {
 
 # Pre-compiled high-speed deterministic regexes
 NAME_LITERAL_PATTERNS = [
-    # Korean & K-Pot
-    (re.compile(r"\b(kpot|k-pot|kbbq|k-bbq|korean bbq|korean|bulgogi|bibimbap)\b", re.I), "Korean"),
+    # Asian Bowls & Korean
+    (re.compile(r"\b(bibibop|bibimbap)\b", re.I), "Asian"),
+    (re.compile(r"\b(kpot|k-pot|kbbq|k-bbq|korean bbq|korean|bulgogi)\b", re.I), "Korean"),
     # Chinese & East Asian Specialties
     (re.compile(r"\bkung fu noodle\b", re.I), "Chinese"),
     (re.compile(r"\bkung fu tea\b", re.I), "Cafe"),
@@ -84,11 +84,12 @@ NAME_LITERAL_PATTERNS = [
 ]
 
 CANONICAL_BRAND_CUISINES = {
-    # Korean BBQ & Hot Pot
+    # Asian Bowls & K-BBQ
+    "bibibop": ("Asian", ["Bowls & Salads", "Noodles & Ramen"]),
+    "bibibop asian grill": ("Asian", ["Bowls & Salads", "Noodles & Ramen"]),
     "kpot": ("Korean", ["K-BBQ & Bulgogi", "Bowls & Salads"]),
     "k-pot": ("Korean", ["K-BBQ & Bulgogi", "Bowls & Salads"]),
     "kpot korean": ("Korean", ["K-BBQ & Bulgogi", "Bowls & Salads"]),
-    # Asian
     "kung fu noodle": ("Chinese", ["Noodles & Ramen"]),
     "kung fu tea": ("Cafe", ["Coffee & Smoothies", "Dessert & Bakery"]),
     "panda express": ("Chinese", ["Noodles & Ramen", "Curry & Rice"]),
@@ -162,6 +163,7 @@ GOOGLE_TYPE_TO_CUISINE = {
 }
 
 # Pre-compiled dish regexes
+RE_BOWLS = re.compile(r"\b(grain bowl|rice bowl|salad bowl|bibimbap|bibibop|poke bowl|acai bowl)\b", re.I)
 RE_TACOS = re.compile(r"\b(taco|tacos|burrito|burritos|carnitas|fajita|fajitas|quesadilla|enchilada|enchiladas|birria|tortilla|tortillas|nacho|nachos|tamale|tamales|al pastor|asada|chimi)\b", re.I)
 RE_NOODLES = re.compile(r"\b(ramen|pho|noodle|noodles|hand-pulled|hand pulled|pad thai|lo mein|chow mein|dan dan|udon|soba)\b", re.I)
 RE_SUSHI = re.compile(r"\b(sushi|poke|sashimi|nigiri|maki)\b", re.I)
@@ -220,13 +222,8 @@ def determine_service_type(name, primary_type, types, delivery, takeout, dine_in
 
 
 def clean_display_brand_name(raw_name, formatted_address=""):
-    """
-    Cleans brand name without accidentally truncating meaningful title words like 'Noodle' or 'Tea'.
-    Strips store numbers, parentheses, and geographic suffixes.
-    """
     if not raw_name:
         return ""
-
     clean = re.sub(r"[\(\[\{].*?[\)\]\}]", "", raw_name).strip()
     clean = re.sub(r"\b(#|no\.?|store|unit|suite)\s*[\w\d\-]+", "", clean, flags=re.IGNORECASE).strip()
 
@@ -265,6 +262,8 @@ def local_fallback_classify(name, primary_type, editorial_summary=""):
     search_corpus = f"{name} {editorial_summary}"
     meals = set()
 
+    if RE_BOWLS.search(search_corpus) or cuisine in ["Asian", "Health-Conscious"]:
+        meals.add("Bowls & Salads")
     if RE_KBBQ.search(search_corpus) or cuisine == "Korean":
         meals.add("K-BBQ & Bulgogi")
         meals.add("Bowls & Salads")
@@ -393,6 +392,7 @@ def fetch_places_cached(api_key, lat, lng, location_name=""):
         editorial_summary = p.get("editorialSummary", {}).get("text", "")
         addr = p.get("formattedAddress", "nearby")
         display_name = clean_display_brand_name(raw_display_name, formatted_address=addr)
+        lower_name = display_name.lower()
 
         # 1. Check verified overrides
         override = get_override(place_id, display_name, address=addr)
@@ -401,9 +401,9 @@ def fetch_places_cached(api_key, lat, lng, location_name=""):
             meals = override.get("meal_types", [override.get("meal_type")])
             verified = True
         # 2. Check canonical chain brands
-        elif any(b in display_name.lower() for b in CANONICAL_BRAND_CUISINES):
+        elif any(b in lower_name for b in CANONICAL_BRAND_CUISINES):
             for b, (c, m) in CANONICAL_BRAND_CUISINES.items():
-                if b in display_name.lower():
+                if b in lower_name:
                     cuis, meals = c, m
                     break
             verified = False
@@ -413,8 +413,11 @@ def fetch_places_cached(api_key, lat, lng, location_name=""):
             meals = llm_cache[place_id]["meal_types"]
 
             # Auto-sanitize any past misclassifications in cache
-            lower_name = display_name.lower()
-            if "kpot" in lower_name or "k-pot" in lower_name:
+            if "bibibop" in lower_name:
+                cuis = "Asian"
+                meals = ["Bowls & Salads", "Noodles & Ramen"]
+                llm_cache[place_id] = {"cuisine": cuis, "meal_types": meals}
+            elif "kpot" in lower_name or "k-pot" in lower_name:
                 cuis = "Korean"
                 meals = ["K-BBQ & Bulgogi", "Bowls & Salads"]
                 llm_cache[place_id] = {"cuisine": cuis, "meal_types": meals}
