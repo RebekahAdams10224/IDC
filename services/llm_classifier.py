@@ -75,8 +75,8 @@ ALLOWED CUISINES:
 ALLOWED MEAL CATEGORIES:
 {json.dumps(ALL_MEAL_TYPES)}
 
-IMPORTANT DISAMBIGUATION RULES:
-1. "KPOT", "K-Pot", or any place with "Korean BBQ & Hot Pot" MUST be classified as "Korean" cuisine (with meal types: ["K-BBQ & Bulgogi", "Bowls & Salads"]).
+CRITICAL DISAMBIGUATION RULES:
+1. "KPOT", "K-Pot", or any restaurant offering "Korean BBQ & Hot Pot" MUST be classified as "Korean" cuisine with meal types: ["K-BBQ & Bulgogi", "Bowls & Salads"].
 2. Hand-pulled noodles, Lanzhou, or Ramen/Noodle spots: if Chinese origin (e.g. Kung Fu Noodle), use "Chinese"; if Japanese (Tonkotsu/Miso), use "Japanese".
 3. Taquerias, Cantinas, and Birria spots are strictly "Mexican" with ["Tacos & Burritos"].
 4. Central Asian or Silk Road spots (Uzbek, Kazakh, Halal shawarma/plov) should be "Middle Eastern" with ["Gyros & Shawarma"].
