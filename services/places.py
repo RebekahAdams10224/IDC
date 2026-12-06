@@ -1,15 +1,20 @@
 """
 Universal Restaurant Classifier & Google Places Search.
-Uses search-query provenance, Google Places taxonomy, Google Customer Reviews,
-and global culinary lexicons with brand-anchor priority and strict dish disambiguation.
+Features:
+- Multi-field term frequency review analyzer (avoids single-word false positives)
+- Google Places v1 amenity flags (servesBreakfast, servesBrunch, servesBeer)
+- Dish-to-Cuisine probabilistic binding (signature dishes automatically reinforce parent cuisine)
+- Universal dynamic brand normalization
 """
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import math
 import re
+from collections import Counter
 import requests
 import streamlit as st
 from services.classifier_store import get_override, predict_from_learned_rules
+from services.routing import extract_core_brand_name
 
 SEARCH_RADIUS_METERS = 45000.0
 MAX_STRAIGHT_LINE_MILES = 28.0
@@ -106,137 +111,118 @@ GOOGLE_TYPE_TO_MEAL = {
     "cafe": "Coffee & Smoothies",
 }
 
-BRAND_LEXICON = [
-    # Korean & Korean BBQ (Checked before American Barbecue)
-    (
-        r"\b(korean|seoul|kbbq|k-bbq|k\s+bbq|korean\s+bbq|korean\s+barbecue|bulgogi|bibimbap|kimchi|soondubu|galbi|samgyeopsal|k-pot|kpot)\b",
-        "Korean",
-        ["K-BBQ & Bulgogi", "Bowls & Salads"]
-    ),
-    # Middle Eastern & Central Asian
-    (
-        r"\b(tashkent|samarkand|bukhara|uzbek|silk road|middle eastern|halal|shawarma|falafel|kebab|kabob|hummus|lebanese|turkish|persian|iranian|afghan|al-madina)\b",
-        "Middle Eastern",
-        ["Gyros & Shawarma", "Falafel & Hummus Bowls"]
-    ),
-    # Latin American
-    (
-        r"\b(argentin|argentinean|argentinian|buenos aires|patagonia|pampa|empanada|empanadas|arepa|arepas|churrasco|asado|peruvian|ceviche|colombian|venezuelan|cuban|latin|latin american|brazilian|rodizio|churrascaria)\b",
-        "Latin American",
-        ["Empanadas & Arepas", "Steak & Chops"]
-    ),
-    # African
-    (
-        r"\b(african|ethiopian|injera|suya|jollof|moroccan|tagine|somali|senegalese|west african|east african|nigerian|ghanaian)\b",
-        "African",
-        ["Jollof & African Plates", "Curry & Rice"]
-    ),
-    # Caribbean
-    (
-        r"\b(caribbean|jamaican|kingston|jerk chicken|jerk|haitian|puerto rican|mofongo|trinidadian|cubano)\b",
-        "Caribbean",
-        ["Jerk & Caribbean Stews", "Wings & Chicken"]
-    ),
-    # Dedicated German / European
-    (
-        r"\b(biergarten|beer hall|bavarian|schnitzel house|german|bratwurst house|irish pub|british pub|celtic pub|dublin|londoner|creperie|french bistro|brasserie)\b",
-        "German/European",
-        ["Sausages, Brats & Schnitzel", "Appetizers & Tapas"]
-    ),
-    # Mexican
-    (
-        r"\b(taqueria|taco|tacos|burrito|burritos|cantina|fajitas|enchiladas|mexican|carnitas|tortilleria|guadalajara|oaxaca|birria)\b",
-        "Mexican",
-        ["Tacos & Burritos"]
-    ),
-    # Indian
-    (
-        r"\b(india|indian|curry house|curry|masala|tandoori|tikka|biryani|naan|dosa|samosa|paneer)\b",
-        "Indian",
-        ["Curry & Rice"]
-    ),
-    # Vietnamese
-    (
-        r"\b(pho|viet|vietnamese|banh mi|saigon|hanoi)\b",
-        "Vietnamese",
-        ["Noodles & Ramen", "Subs & Sandwiches"]
-    ),
-    # Thai
-    (
-        r"\b(thai|pad thai|siam|bangkok|curry puff)\b",
-        "Thai",
-        ["Noodles & Ramen", "Curry & Rice"]
-    ),
-    # Japanese
-    (
-        r"\b(sushi|ramen|japanese|teriyaki|hibachi|poke|sashimi|yakitori|udon|izakaya|tokyo)\b",
-        "Japanese",
-        ["Sushi & Poke", "Noodles & Ramen"]
-    ),
-    # Chinese
-    (
-        r"\b(chinese|dim sum|dumpling|dumplings|szechuan|cantonese|shanghai|mandarin|chow mein|lo mein|wok)\b",
-        "Chinese",
-        ["Noodles & Ramen", "Curry & Rice"]
-    ),
-    # Pizza
-    (
-        r"\b(pizzeria|pizza|pizzas|calzone|calzones|wood-fired)\b",
-        "Pizza",
-        ["Pizza & Calzones"]
-    ),
-    # Italian
-    (
-        r"\b(trattoria|ristorante|italian|italiano|pasta|lasagna|spaghetti|risotto)\b",
-        "Italian",
-        ["Pasta & Italian"]
-    ),
-    # Mediterranean
-    (
-        r"\b(gyro|gyros|mediterranean|greek|souvlaki|pita)\b",
-        "Mediterranean",
-        ["Gyros & Shawarma", "Falafel & Hummus Bowls"]
-    ),
-    # American / Southern Barbecue (Negative lookbehind ensures Korean BBQ is never tagged here)
-    (
-        r"\b(?<!korean\s)(?<!k-)(?<!k\s)(smokehouse|pitmaster|smoked meats|rib shack|brisket|pulled pork|barbecue|barbeque)\b",
-        "Barbecue",
-        ["BBQ & Smoked"]
-    ),
-    # Dedicated Steakhouse
-    (
-        r"\b(steakhouse|chophouse|prime rib house|butcher's cut)\b",
-        "Steak",
-        ["Steak & Chops"]
-    ),
-    # Seafood
-    (
-        r"\b(seafood|fish market|oyster bar|crab shack|lobster pot|crawfish boil)\b",
-        "Seafood",
-        ["Seafood & Fish"]
-    ),
-    # Deli / Sandwiches
-    (
-        r"\b(deli|sandwiches|sandwich|sub shop|subs|hoagies|panini|cheesesteak)\b",
-        "Sandwiches",
-        ["Subs & Sandwiches"]
-    ),
-    # Dedicated Breakfast / Diner / Bagel Shops
-    (
-        r"\b(pancake house|waffle house|pancakes|waffles|breakfast club|diner|first watch|ihop|bob evans|bagel|bagels)\b",
-        "Breakfast",
-        ["Breakfast & Brunch"]
-    ),
-    # Cafe
-    (
-        r"\b(cafe|coffee|roasters|espresso|bakery|patisserie|bakeshop)\b",
-        "Cafe",
-        ["Coffee & Smoothies", "Dessert & Bakery"]
-    ),
-]
+# High-Weight Culinary Lexicon
+CULINARY_LEXICON = {
+    "Middle Eastern": [
+        "tashkent", "samarkand", "bukhara", "uzbek", "silk road", "middle eastern",
+        "halal", "shawarma", "falafel", "kebab", "kabob", "hummus", "lebanese",
+        "turkish", "persian", "iranian", "afghan", "plov", "shashlik", "manti", "samsa"
+    ],
+    "Latin American": [
+        "argentin", "argentinean", "argentinian", "buenos aires", "patagonia", "empanada",
+        "empanadas", "arepa", "arepas", "churrasco", "asado", "chimichurri", "peruvian",
+        "ceviche", "colombian", "venezuelan", "cuban", "latin american", "brazilian", "rodizio"
+    ],
+    "African": [
+        "african", "ethiopian", "injera", "suya", "jollof", "moroccan", "tagine",
+        "somali", "senegalese", "west african", "east african", "nigerian", "doro wat"
+    ],
+    "Caribbean": [
+        "caribbean", "jamaican", "kingston", "jerk chicken", "jerk", "haitian",
+        "puerto rican", "mofongo", "trinidadian", "cubano", "plantain"
+    ],
+    "Korean": [
+        "korean", "seoul", "kbbq", "k-bbq", "k bbq", "korean bbq", "bulgogi",
+        "bibimbap", "kimchi", "soondubu", "galbi", "samgyeopsal", "kpot"
+    ],
+    "German/European": [
+        "biergarten", "beer hall", "bavarian", "schnitzel", "bratwurst", "brats",
+        "german", "irish pub", "british pub", "celtic pub", "creperie", "bistro", "pierogi"
+    ],
+    "Mexican": [
+        "taqueria", "taco", "tacos", "burrito", "burritos", "cantina", "fajita",
+        "fajitas", "enchilada", "enchiladas", "mexican", "carnitas", "tortilleria", "birria"
+    ],
+    "Indian": [
+        "india", "indian", "curry", "masala", "tandoori", "tikka", "biryani",
+        "naan", "dosa", "samosa", "paneer", "chaat"
+    ],
+    "Vietnamese": [
+        "pho", "viet", "vietnamese", "banh mi", "saigon", "hanoi", "spring roll"
+    ],
+    "Thai": [
+        "thai", "pad thai", "siam", "bangkok", "curry puff", "tom yum", "drunken noodles"
+    ],
+    "Japanese": [
+        "sushi", "ramen", "japanese", "teriyaki", "hibachi", "poke", "sashimi",
+        "yakitori", "udon", "izakaya", "tokyo", "tonkotsu"
+    ],
+    "Chinese": [
+        "chinese", "dim sum", "dumpling", "dumplings", "szechuan", "cantonese",
+        "shanghai", "mandarin", "chow mein", "lo mein", "wok"
+    ],
+    "Pizza": [
+        "pizzeria", "pizza", "pizzas", "calzone", "calzones", "wood-fired", "deep-dish"
+    ],
+    "Italian": [
+        "trattoria", "ristorante", "italian", "italiano", "pasta", "lasagna", "spaghetti", "risotto"
+    ],
+    "Mediterranean": [
+        "gyro", "gyros", "mediterranean", "greek", "souvlaki", "tzatziki", "pita"
+    ],
+    "Barbecue": [
+        "smokehouse", "pitmaster", "smoked meats", "rib shack", "brisket", "pulled pork", "barbecue", "bbq"
+    ],
+    "Steak": [
+        "steakhouse", "chophouse", "prime rib house", "filet mignon", "ribeye steak"
+    ],
+    "Seafood": [
+        "seafood", "fish market", "oyster bar", "crab shack", "lobster pot", "crawfish boil"
+    ],
+    "Sandwiches": [
+        "deli", "sandwiches", "sandwich", "sub shop", "subs", "hoagies", "panini", "cheesesteak"
+    ],
+    "Breakfast": [
+        "pancake house", "waffle house", "pancakes", "waffles", "breakfast club", "diner", "first watch", "bagel"
+    ],
+    "Cafe": [
+        "cafe", "coffee", "roasters", "espresso", "bakery", "patisserie", "pastries"
+    ],
+    "Health-Conscious": [
+        "salad", "salads", "smoothie", "smoothies", "acai", "grain bowl", "clean eatz", "organic", "juice bar"
+    ],
+}
 
 
-def classify_restaurant(name, primary_type, types, editorial_summary="", reviews_text="", query_intent=None):
+def score_text_frequency(corpus, lexicon):
+    """
+    Computes frequency scores across words in reviews and descriptions.
+    Multi-word terms carry 3x weight; single words carry 1x weight.
+    """
+    corpus_clean = f" {corpus.lower()} "
+    scores = Counter()
+    for category, terms in lexicon.items():
+        for term in terms:
+            # Word boundary regex search
+            count = len(re.findall(r"\b" + re.escape(term) + r"\b", corpus_clean))
+            if count > 0:
+                weight = 3 if " " in term or "-" in term else 1
+                scores[category] += count * weight
+    return scores
+
+
+def classify_restaurant(
+    name,
+    primary_type,
+    types,
+    editorial_summary="",
+    reviews_text="",
+    query_intent=None,
+    serves_breakfast=False,
+    serves_brunch=False,
+    serves_dinner=True,
+    serves_beer=False
+):
     name_clean = name.lower()
     summary_clean = (editorial_summary or "").lower()
     reviews_clean = (reviews_text or "").lower()
@@ -247,87 +233,53 @@ def classify_restaurant(name, primary_type, types, editorial_summary="", reviews
     meals = set()
 
     # -------------------------------------------------------------
-    # STAGE 0A: KOREAN BBQ & ASIAN ANCHOR CHECK (Highest Priority)
-    # If the business is named "K BBQ", "K-BBQ", "K-Pot", or has "korean" in name,
-    # immediately lock as Korean cuisine, NOT American smoked BBQ.
+    # STAGE 0A: EXPLICIT BRAND CONCEPTS IN RESTAURANT TITLE
+    # If the owner literally put "Brunch", "Korean BBQ", or "Pizza" in the name,
+    # that is the definitive identity of the restaurant.
     # -------------------------------------------------------------
-    is_korean_brand = bool(
-        re.search(
-            r"\b(korean|k-bbq|kbbq|k\s+bbq|kpot|k-pot|seoul|bulgogi|bibimbap|galbi)\b",
-            name_clean
-        )
-    )
-    if is_korean_brand:
+    is_korean_name = bool(re.search(r"\b(korean|k-bbq|kbbq|k\s+bbq|kpot|k-pot|seoul|bulgogi|bibimbap)\b", name_clean))
+    is_breakfast_name = bool(re.search(r"\b(brunch|breakfast|pancake|pancakes|waffle|waffles|crepe|creperie|bagel|bagels)\b", name_clean))
+    is_pizza_name = bool(re.search(r"\b(pizza|pizzeria|pizzas|calzone)\b", name_clean))
+    is_burger_name = bool(re.search(r"\b(burger|burgers|slider|sliders|smashburger)\b", name_clean))
+    is_wings_name = bool(re.search(r"\b(wings|wing|tender|tenders|fried chicken|hot chicken|wingstop|roosters|frickers|raising cane|buffalo wild)\b", name_clean))
+    is_tavern_name = bool(re.search(r"\b(tavern|pub|taphouse|tap house|alehouse|ale house|beer house|brewhouse|brewery|saloon|bar and grill|bar & grill|sports bar|draft house|beer hall|grille|gastropub)\b", name_clean))
+
+    if is_korean_name:
         cuisine = "Korean"
         meals.add("K-BBQ & Bulgogi")
-
-    # -------------------------------------------------------------
-    # STAGE 0B: EXPLICIT BREAKFAST/BRUNCH BRAND OVERRIDE
-    # -------------------------------------------------------------
-    if not cuisine:
-        is_explicit_breakfast_name = bool(
-            re.search(r"\b(brunch|breakfast|pancake|pancakes|waffle|waffles|crepe|creperie|bagel|bagels|diner)\b", name_clean)
-        )
-        if is_explicit_breakfast_name:
-            cuisine = "Breakfast"
-            meals.add("Breakfast & Brunch")
-
-    # -------------------------------------------------------------
-    # STAGE 0C: CORE AMERICAN BRAND ANCHORS (Taverns, Pubs, Wings, Burgers)
-    # -------------------------------------------------------------
-    if not cuisine:
-        is_tavern_or_pub = bool(
-            re.search(
-                r"\b(tavern|pub|taphouse|tap house|alehouse|ale house|beerhouse|beer house|brewhouse|brew house|brewery|brewing|saloon|bar and grill|bar & grill|sports bar|draft house|beer hall|grille|gastropub|public house)\b",
-                name_clean
-            )
-        )
-        is_wings_brand = bool(
-            re.search(r"\b(wings|wing|tender|tenders|fried chicken|hot chicken|wingstop|roosters|frickers|raising cane|buffalo wild)\b", name_clean)
-        )
-        is_burger_brand = bool(
-            re.search(r"\b(burger|burgers|slider|sliders|smashburger|cheeseburger)\b", name_clean)
-        )
-
-        if is_tavern_or_pub:
-            if re.search(r"\b(irish|celtic|dublin|british|londoner|bavarian|german)\b", name_clean):
-                cuisine = "German/European"
-            else:
-                cuisine = "American"
-                meals.add("Burgers & Sliders")
-
-        elif is_wings_brand:
-            cuisine = "American"
-            meals.add("Wings & Chicken")
-            if re.search(r"\b(tender|tenders)\b", name_clean):
-                meals.add("Tenders & Fried Chicken")
-
-        elif is_burger_brand:
+    elif is_breakfast_name:
+        cuisine = "Breakfast"
+        meals.add("Breakfast & Brunch")
+    elif is_pizza_name:
+        cuisine = "Pizza"
+        meals.add("Pizza & Calzones")
+    elif is_wings_name:
+        cuisine = "American"
+        meals.add("Wings & Chicken")
+        if re.search(r"\b(tender|tenders)\b", name_clean):
+            meals.add("Tenders & Fried Chicken")
+    elif is_burger_name:
+        cuisine = "American"
+        meals.add("Burgers & Sliders")
+    elif is_tavern_name:
+        if re.search(r"\b(irish|celtic|dublin|british|londoner|bavarian|german)\b", name_clean):
+            cuisine = "German/European"
+        else:
             cuisine = "American"
             meals.add("Burgers & Sliders")
 
     # -------------------------------------------------------------
-    # STAGE 1: Direct Name Match via Brand Lexicon
+    # STAGE 1: Brand Lexicon Name Search
     # -------------------------------------------------------------
     if not cuisine:
-        for pattern, matched_cuisine, matched_meals in BRAND_LEXICON:
-            if re.search(pattern, name_clean):
-                cuisine = matched_cuisine
-                meals.update(matched_meals)
-                break
+        name_scores = score_text_frequency(name_clean, CULINARY_LEXICON)
+        if name_scores:
+            top_c, top_score = name_scores.most_common(1)[0]
+            if top_score >= 1:
+                cuisine = top_c
 
     # -------------------------------------------------------------
-    # STAGE 2: Google Verified Editorial Summary
-    # -------------------------------------------------------------
-    if not cuisine and summary_clean and summary_clean != "nan":
-        for pattern, matched_cuisine, matched_meals in BRAND_LEXICON:
-            if re.search(pattern, summary_clean):
-                cuisine = matched_cuisine
-                meals.update(matched_meals)
-                break
-
-    # -------------------------------------------------------------
-    # STAGE 3: Specific Google Place Types
+    # STAGE 2: Specific Google Place Types
     # -------------------------------------------------------------
     if not cuisine:
         if primary_type in SPECIFIC_GOOGLE_TYPE_TO_CUISINE:
@@ -339,22 +291,35 @@ def classify_restaurant(name, primary_type, types, editorial_summary="", reviews
                     break
 
     # -------------------------------------------------------------
-    # STAGE 4: Search Discovery Provenance
+    # STAGE 3: Multi-Review Term Frequency Scoring
+    # If the name is generic, score the full text of customer reviews
+    # -------------------------------------------------------------
+    combined_text = f"{summary_clean} {reviews_clean}".strip()
+    if not cuisine and combined_text:
+        review_scores = score_text_frequency(combined_text, CULINARY_LEXICON)
+        if review_scores:
+            top_c, top_count = review_scores.most_common(1)[0]
+            # Requires at least 2 mentions across reviews to prevent isolated word false positives
+            if top_count >= 2:
+                cuisine = top_c
+
+    # -------------------------------------------------------------
+    # STAGE 4: Search Provenance
     # -------------------------------------------------------------
     if not cuisine and query_intent:
         cuisine = query_intent
 
     # -------------------------------------------------------------
-    # STAGE 5: Scikit-Learn Model Prediction
+    # STAGE 5: Machine Learning Model
     # -------------------------------------------------------------
     if not cuisine:
-        predicted_c, predicted_m = predict_from_learned_rules(
+        pred_c, pred_m = predict_from_learned_rules(
             name, primary_type, types, editorial_summary, reviews_text
         )
-        if predicted_c:
-            cuisine = predicted_c
-        if predicted_m:
-            meals.update(predicted_m)
+        if pred_c:
+            cuisine = pred_c
+        if pred_m:
+            meals.update(pred_m)
 
     # -------------------------------------------------------------
     # STAGE 6: Broad Google Place Types
@@ -364,90 +329,86 @@ def classify_restaurant(name, primary_type, types, editorial_summary="", reviews
             cuisine = "American"
             meals.add("Burgers & Sliders")
 
+    # Map Google place type to meal
     for t in types_clean:
         if t in GOOGLE_TYPE_TO_MEAL:
             meals.add(GOOGLE_TYPE_TO_MEAL[t])
 
     # -------------------------------------------------------------
-    # Explicit Meal Disambiguation (Reviews + Name)
+    # STAGE 7: Multi-Signal Dish Detection
     # -------------------------------------------------------------
-    combined_dish_text = f"{name_clean} {reviews_clean}"
+    full_corpus = f"{name_clean} {summary_clean} {reviews_clean}"
 
-    # Korean BBQ & Bulgogi
-    if re.search(r"\b(bulgogi|kbbq|k-bbq|k\s+bbq|korean bbq|galbi|samgyeopsal)\b", combined_dish_text) or cuisine == "Korean":
-        meals.add("K-BBQ & Bulgogi")
-
-    # American BBQ & Smoked (Exclude if Korean)
-    if re.search(r"\b(?<!korean\s)(?<!k-)(?<!k\s)(brisket|pulled pork|smoked ribs|rib shack|bbq|barbecue)\b", combined_dish_text) and cuisine != "Korean":
-        meals.add("BBQ & Smoked")
-
-    # Steak & Chops
-    if re.search(r"\b(steak|steaks|ribeye|prime rib|sirloin|filet mignon|chops|pork chop)\b", combined_dish_text):
-        meals.add("Steak & Chops")
-
-    # Pizza & Pasta
-    if re.search(r"\b(pizza|pizzas|calzone|calzones)\b", combined_dish_text) or cuisine == "Pizza":
+    if re.search(r"\b(pizza|pizzas|calzone|calzones)\b", full_corpus) or cuisine == "Pizza":
         meals.add("Pizza & Calzones")
 
-    has_explicit_pasta = bool(
-        re.search(r"\b(pasta|spaghetti|lasagna|fettuccine|ravioli|gnocchi|penne|ziti|tortellini)\b", combined_dish_text)
-        or re.search(r"\b(pasta|trattoria|ristorante)\b", name_clean)
-        or cuisine == "Italian"
-    )
-    if has_explicit_pasta:
+    # Pasta & Italian is ONLY added if pasta is explicitly mentioned or cuisine is Italian
+    if re.search(r"\b(pasta|spaghetti|lasagna|fettuccine|ravioli|gnocchi|penne|ziti|tortellini)\b", full_corpus) or cuisine == "Italian":
         meals.add("Pasta & Italian")
 
-    # Wings / Chicken
-    if re.search(r"\b(wing|wings|buffalo wings)\b", combined_dish_text):
+    if re.search(r"\b(wing|wings|buffalo wings)\b", full_corpus):
         meals.add("Wings & Chicken")
-    if re.search(r"\b(tender|tenders|fried chicken)\b", combined_dish_text):
+    if re.search(r"\b(tender|tenders|fried chicken)\b", full_corpus):
         meals.add("Tenders & Fried Chicken")
-
-    # Subs / Sandwiches
-    if re.search(r"\b(sub|subs|hoagie|hoagies|cheesesteak|panini|sandwich|sandwiches)\b", combined_dish_text):
+    if re.search(r"\b(sub|subs|hoagie|hoagies|cheesesteak|panini|sandwich|sandwiches)\b", full_corpus):
         meals.add("Subs & Sandwiches")
-
-    # Burgers / Sliders
-    if re.search(r"\b(burger|burgers|slider|sliders)\b", combined_dish_text):
+    if re.search(r"\b(burger|burgers|slider|sliders)\b", full_corpus):
         meals.add("Burgers & Sliders")
-
-    # Tacos & Burritos
-    if re.search(r"\b(taco|tacos|burrito|burritos|carnitas|fajitas|quesadilla)\b", combined_dish_text):
+    if re.search(r"\b(steak|steaks|ribeye|prime rib|sirloin|filet mignon|chops)\b", full_corpus):
+        meals.add("Steak & Chops")
+    if re.search(r"\b(taco|tacos|burrito|burritos|carnitas|fajitas)\b", full_corpus):
         meals.add("Tacos & Burritos")
+    if re.search(r"\b(sushi|poke|sashimi|nigiri)\b", full_corpus):
+        meals.add("Sushi & Poke")
+    if re.search(r"\b(ramen|pho|noodle|noodles|pad thai|lo mein)\b", full_corpus):
+        meals.add("Noodles & Ramen")
+    if re.search(r"\b(bulgogi|kbbq|k-bbq|korean bbq)\b", full_corpus):
+        meals.add("K-BBQ & Bulgogi")
+    if re.search(r"\b(falafel|hummus)\b", full_corpus):
+        meals.add("Falafel & Hummus Bowls")
+    if re.search(r"\b(gyro|gyros|shawarma|kebab|kabob|plov|shashlik)\b", full_corpus):
+        meals.add("Gyros & Shawarma")
+    if re.search(r"\b(jerk|jamaican)\b", full_corpus):
+        meals.add("Jerk & Caribbean Stews")
+    if re.search(r"\b(jollof|injera)\b", full_corpus):
+        meals.add("Jollof & African Plates")
+    if re.search(r"\b(empanada|empanadas|arepa|arepas)\b", full_corpus):
+        meals.add("Empanadas & Arepas")
 
-    # German/European items
-    if re.search(r"\b(bratwurst|brats|schnitzel|kielbasa|weisswurst|currywurst)\b", combined_dish_text):
-        meals.add("Sausages, Brats & Schnitzel")
-    if re.search(r"\b(pretzel|pretzels|beer cheese|mozzarella sticks|nacho|nachos|appetizer)\b", combined_dish_text):
-        meals.add("Appetizers & Tapas")
-
-    # Breakfast & Brunch
-    if re.search(r"\b(brunch|biscuit|biscuits|gravy|pancake|pancakes|waffle|waffles|omelet|omelets|benedict|french toast|hash brown|hashbrowns)\b", combined_dish_text) or cuisine == "Breakfast":
+    # Breakfast detection via reviews or Google amenity flag
+    if serves_breakfast or serves_brunch or re.search(r"\b(brunch|pancake|pancakes|waffle|waffles|omelet|omelets|benedict|french toast|hash brown|biscuit and gravy)\b", full_corpus):
         meals.add("Breakfast & Brunch")
 
-    # Latin / Middle Eastern
-    if re.search(r"\b(empanada|empanadas|arepa|arepas)\b", combined_dish_text):
-        meals.add("Empanadas & Arepas")
-    if re.search(r"\b(falafel|hummus)\b", combined_dish_text):
-        meals.add("Falafel & Hummus Bowls")
-    if re.search(r"\b(gyro|gyros|shawarma|kebab|kabob|plov|shashlik)\b", combined_dish_text):
-        meals.add("Gyros & Shawarma")
-    if re.search(r"\b(jerk|jamaican)\b", combined_dish_text):
-        meals.add("Jerk & Caribbean Stews")
-    if re.search(r"\b(jollof|injera)\b", combined_dish_text):
-        meals.add("Jollof & African Plates")
-
-    # Asian
-    if re.search(r"\b(sushi|poke|sashimi|nigiri)\b", combined_dish_text):
-        meals.add("Sushi & Poke")
-    if re.search(r"\b(ramen|pho|noodle|noodles|pad thai|lo mein|chow mein)\b", combined_dish_text):
-        meals.add("Noodles & Ramen")
+    # German/European Sausages:
+    if re.search(r"\b(bratwurst|brats|schnitzel|kielbasa|weisswurst|currywurst)\b", full_corpus):
+        meals.add("Sausages, Brats & Schnitzel")
 
     # -------------------------------------------------------------
-    # STAGE 7: Defaults Fallback
+    # STAGE 8: Bayesian Binding (Dishes reinforce Cuisine if unassigned)
     # -------------------------------------------------------------
     if not cuisine:
-        cuisine = "American"
+        if "Sushi & Poke" in meals:
+            cuisine = "Japanese"
+        elif "Tacos & Burritos" in meals:
+            cuisine = "Mexican"
+        elif "K-BBQ & Bulgogi" in meals:
+            cuisine = "Korean"
+        elif "Jerk & Caribbean Stews" in meals:
+            cuisine = "Caribbean"
+        elif "Jollof & African Plates" in meals:
+            cuisine = "African"
+        elif "Empanadas & Arepas" in meals:
+            cuisine = "Latin American"
+        elif "Pasta & Italian" in meals:
+            cuisine = "Italian"
+        elif "Pizza & Calzones" in meals:
+            cuisine = "Pizza"
+        elif "Gyros & Shawarma" in meals:
+            cuisine = "Mediterranean"
+        elif "BBQ & Smoked" in meals:
+            cuisine = "Barbecue"
+        else:
+            cuisine = "American"
 
     if not meals:
         defaults = {
@@ -539,7 +500,8 @@ def _fetch_single_query(api_key, query_text, lat, lng, query_intent=None):
             "places.id,places.displayName,places.formattedAddress,places.rating,"
             "places.userRatingCount,places.primaryType,places.types,places.editorialSummary,"
             "places.location,places.dineIn,places.takeout,places.delivery,places.businessStatus,"
-            "places.priceLevel,places.reviews,nextPageToken"
+            "places.priceLevel,places.reviews,places.servesBreakfast,places.servesBrunch,"
+            "places.servesDinner,places.servesBeer,nextPageToken"
         ),
     }
 
@@ -647,6 +609,11 @@ def fetch_places_cached(api_key, lat, lng, location_name=""):
         price_lvl = p.get("priceLevel", "")
         query_intent = p.get("_query_intent")
 
+        serves_breakfast = p.get("servesBreakfast", False)
+        serves_brunch = p.get("servesBrunch", False)
+        serves_dinner = p.get("servesDinner", True)
+        serves_beer = p.get("servesBeer", False)
+
         raw_reviews = p.get("reviews", [])
         reviews_snippets = []
         for r in raw_reviews:
@@ -655,7 +622,8 @@ def fetch_places_cached(api_key, lat, lng, location_name=""):
                 reviews_snippets.append(r_text)
         reviews_text = " ".join(reviews_snippets)
 
-        override = get_override(place_id, display_name)
+        addr = p.get("formattedAddress", loc_str)
+        override = get_override(place_id, display_name, address=addr)
         if override:
             cuisine = override["cuisine"]
             meal_types = override.get("meal_types", [override.get("meal_type")])
@@ -665,9 +633,13 @@ def fetch_places_cached(api_key, lat, lng, location_name=""):
                 display_name,
                 primary_type,
                 types,
-                editorial_summary,
-                reviews_text,
+                editorial_summary=editorial_summary,
+                reviews_text=reviews_text,
                 query_intent=query_intent,
+                serves_breakfast=serves_breakfast,
+                serves_brunch=serves_brunch,
+                serves_dinner=serves_dinner,
+                serves_beer=serves_beer,
             )
             is_verified = False
 
@@ -709,7 +681,7 @@ def fetch_places_cached(api_key, lat, lng, location_name=""):
             "editorial_summary": editorial_summary,
             "reviews_text": reviews_text,
             "reviews_list": reviews_snippets,
-            "address": p.get("formattedAddress", loc_str),
+            "address": addr,
             "phone": "",
             "lat": p_lat if p_lat is not None else lat,
             "lng": p_lng if p_lng is not None else lng,
