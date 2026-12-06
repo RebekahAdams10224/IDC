@@ -1,7 +1,8 @@
 """
 Universal Restaurant Classifier & High-Speed Google Places Search.
 Hybrid Engine: Instant Brand/Name Rules + Batch LLM Classification + Local Fallback.
-Maps BIBIBOP, KPOT, and regional Asian bowl concepts accurately.
+Fixes Asian cuisine extraction (e.g. Sky Asian Cuisine), maps pan-Asian titles,
+and auto-sanitizes previously misclassified cache entries.
 """
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -26,7 +27,7 @@ CUISINE_DEFAULT_MEALS = {
     "Chinese": ["Noodles & Ramen", "Curry & Rice"],
     "Thai": ["Noodles & Ramen", "Curry & Rice"],
     "Vietnamese": ["Noodles & Ramen", "Subs & Sandwiches"],
-    "Asian": ["Bowls & Salads", "Noodles & Ramen"],
+    "Asian": ["Sushi & Poke", "Noodles & Ramen", "Bowls & Salads"],
     "Korean": ["K-BBQ & Bulgogi", "Bowls & Salads"],
     "Indian": ["Curry & Rice"],
     "Mediterranean": ["Gyros & Shawarma", "Falafel & Hummus Bowls"],
@@ -47,18 +48,20 @@ CUISINE_DEFAULT_MEALS = {
 
 # Pre-compiled high-speed deterministic regexes
 NAME_LITERAL_PATTERNS = [
+    # Asian General & Pan-Asian (Catches "Sky Asian Cuisine", "Asian Grill", etc.)
+    (re.compile(r"\b(asian cuisine|asian bistro|asian kitchen|asian grill|asian garden|asian palace|pan-asian|asian|boba|bubble tea)\b", re.I), "Asian"),
     # Asian Bowls & Korean
     (re.compile(r"\b(bibibop|bibimbap)\b", re.I), "Asian"),
     (re.compile(r"\b(kpot|k-pot|kbbq|k-bbq|korean bbq|korean|bulgogi)\b", re.I), "Korean"),
+    # Japanese (Sushi, Ramen, Hibachi)
+    (re.compile(r"\b(japanese|sushi|ramen|hibachi|teppanyaki|izakaya|yakitori|poke)\b", re.I), "Japanese"),
     # Chinese & East Asian Specialties
     (re.compile(r"\bkung fu noodle\b", re.I), "Chinese"),
     (re.compile(r"\bkung fu tea\b", re.I), "Cafe"),
     (re.compile(r"\bkung fu\b", re.I), "Chinese"),
     (re.compile(r"\b(chinese|dim sum|dumpling|dumplings|szechuan|cantonese|shanghai|hot pot|hotpot|peking)\b", re.I), "Chinese"),
-    (re.compile(r"\b(japanese|sushi|ramen|hibachi|teppanyaki|izakaya|yakitori)\b", re.I), "Japanese"),
     (re.compile(r"\b(thai|pad thai|siam|bangkok)\b", re.I), "Thai"),
     (re.compile(r"\b(vietnamese|pho\b|banh mi|saigon)\b", re.I), "Vietnamese"),
-    (re.compile(r"\b(pan-asian|asian kitchen|asian bistro|boba|bubble tea)\b", re.I), "Asian"),
     # Mexican & Latin
     (re.compile(r"\b(mexican|taqueria|cantina)\b", re.I), "Mexican"),
     (re.compile(r"\b(arepa|empanada|churrascaria|latin)\b", re.I), "Latin American"),
@@ -84,7 +87,8 @@ NAME_LITERAL_PATTERNS = [
 ]
 
 CANONICAL_BRAND_CUISINES = {
-    # Asian Bowls & K-BBQ
+    # Asian Specialties
+    "sky asian cuisine": ("Asian", ["Sushi & Poke", "Noodles & Ramen"]),
     "bibibop": ("Asian", ["Bowls & Salads", "Noodles & Ramen"]),
     "bibibop asian grill": ("Asian", ["Bowls & Salads", "Noodles & Ramen"]),
     "kpot": ("Korean", ["K-BBQ & Bulgogi", "Bowls & Salads"]),
@@ -262,13 +266,15 @@ def local_fallback_classify(name, primary_type, editorial_summary=""):
     search_corpus = f"{name} {editorial_summary}"
     meals = set()
 
+    if RE_SUSHI.search(search_corpus) or cuisine == "Japanese":
+        meals.add("Sushi & Poke")
+    if RE_NOODLES.search(search_corpus) or cuisine in ["Chinese", "Japanese", "Thai", "Vietnamese", "Asian"]:
+        meals.add("Noodles & Ramen")
     if RE_BOWLS.search(search_corpus) or cuisine in ["Asian", "Health-Conscious"]:
         meals.add("Bowls & Salads")
     if RE_KBBQ.search(search_corpus) or cuisine == "Korean":
         meals.add("K-BBQ & Bulgogi")
         meals.add("Bowls & Salads")
-    if RE_NOODLES.search(search_corpus) or cuisine in ["Chinese", "Japanese", "Thai", "Vietnamese", "Asian"]:
-        meals.add("Noodles & Ramen")
     if RE_TACOS.search(search_corpus) or cuisine == "Mexican":
         meals.add("Tacos & Burritos")
     if RE_PIZZA.search(search_corpus) or cuisine == "Pizza":
@@ -293,8 +299,6 @@ def local_fallback_classify(name, primary_type, editorial_summary=""):
         meals.add("Falafel & Hummus Bowls")
     if RE_BBQ.search(search_corpus) or cuisine == "Barbecue":
         meals.add("BBQ & Smoked")
-    if RE_SUSHI.search(search_corpus) or cuisine == "Japanese":
-        meals.add("Sushi & Poke")
     if RE_BREAKFAST.search(search_corpus) or cuisine == "Breakfast":
         meals.add("Breakfast & Brunch")
 
@@ -413,7 +417,10 @@ def fetch_places_cached(api_key, lat, lng, location_name=""):
             meals = llm_cache[place_id]["meal_types"]
 
             # Auto-sanitize any past misclassifications in cache
-            if "bibibop" in lower_name:
+            if "asian" in lower_name and cuis == "American":
+                cuis = "Asian"
+                llm_cache[place_id] = {"cuisine": cuis, "meal_types": meals}
+            elif "bibibop" in lower_name:
                 cuis = "Asian"
                 meals = ["Bowls & Salads", "Noodles & Ramen"]
                 llm_cache[place_id] = {"cuisine": cuis, "meal_types": meals}
