@@ -1,5 +1,7 @@
 """
-Restaurant filtering, constraint matching, and bracket generation.
+Fast Restaurant filtering, constraint matching, and bracket generation.
+Calculates lightning-fast mathematical drive estimates for the initial pool,
+only pinging the Google Matrix API for the selected top bracket.
 """
 
 import streamlit as st
@@ -18,14 +20,9 @@ def get_filtered_pool_for_duel():
     lat, lng = get_active_origin()
     pool = fetch_places_cached(API_KEY, round(lat, 3), round(lng, 3))
 
-    dests = [{"lat": p["lat"], "lng": p["lng"]} for p in pool]
-    times = compute_routes(API_KEY, (lat, lng), dests)
-
-    for i, p in enumerate(pool):
-        if i in times:
-            p["drive_time"] = times[i]
-        else:
-            p["drive_time"] = estimate_drive_mins(lat, lng, p["lat"], p["lng"])
+    # Instant mathematical drive times (sub-millisecond)
+    for p in pool:
+        p["drive_time"] = estimate_drive_mins(lat, lng, p["lat"], p["lng"])
 
     # 1. Drive Time Filter
     filtered = [
@@ -59,7 +56,7 @@ def get_filtered_pool_for_duel():
     if st.session_state.budget:
         filtered = [p for p in filtered if p.get("price") in st.session_state.budget]
 
-    # 5. Dish / Meal Filter (Multi-tag matching)
+    # 5. Dish / Meal Filter
     if st.session_state.selected_meals:
         filtered = [
             p for p in filtered
@@ -69,7 +66,7 @@ def get_filtered_pool_for_duel():
             )
         ]
 
-    # 6. Tri-State Cuisine Moods (1 = Craving, -1 = Veto)
+    # 6. Tri-State Cuisine Moods
     green_cuisines = [
         c.strip().lower() 
         for c, state in st.session_state.cuisine_states.items() 
@@ -107,6 +104,15 @@ def start_duel_from_pool():
     st.session_state.pool = unique_brands
     t_pool = unique_brands[:6]
     random.shuffle(t_pool)
+
+    # Only call live traffic routing on the final 6 tournament contestants
+    lat, lng = get_active_origin()
+    dests = [{"lat": p["lat"], "lng": p["lng"]} for p in t_pool]
+    live_times = compute_routes(API_KEY, (lat, lng), dests)
+    for i, p in enumerate(t_pool):
+        if i in live_times:
+            p["drive_time"] = live_times[i]
+
     st.session_state.duel_champion = t_pool[0]
     st.session_state.duel_challenger = t_pool[1]
     st.session_state.duel_queue = t_pool[2:]
