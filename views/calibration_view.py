@@ -9,7 +9,7 @@ from components.nav import render_header_nav
 from config import ALL_CUISINES, ALL_MEAL_TYPES, API_KEY
 from services.classifier_store import save_override
 from services.places import fetch_places_cached
-from services.routing import consolidate_chains, get_active_origin
+from services.routing import consolidate_chains, get_active_origin, extract_core_brand_name
 
 
 def render_calibration_screen():
@@ -83,7 +83,6 @@ def render_calibration_screen():
 
     types_str = f"{spot.get('primary_type', '')} {', '.join(spot.get('types', [])[:4])}".strip()
 
-    # Formatted strictly without leading indentation so Streamlit does not trigger markdown code blocks
     card_html = (
         f'<div class="food-card" style="border: 2px solid #2563eb; margin-top: 10px; margin-bottom: 8px;">'
         f'<div style="display: flex; justify-content: space-between; align-items: center;">'
@@ -155,12 +154,13 @@ def render_calibration_screen():
                 types=spot.get("types", []),
                 summary=spot.get("editorial_summary", ""),
                 reviews_text=spot.get("reviews_text", ""),
+                address=spot.get("address", ""),
             )
 
-            clean_name = spot["name"].split("-")[0].split("#")[0].strip().lower()
+            spot_brand = extract_core_brand_name(spot["name"], formatted_address=spot.get("address", ""))
             for r in restaurants:
-                r_clean = r["name"].split("-")[0].split("#")[0].strip().lower()
-                if r["place_id"] == spot["place_id"] or r_clean == clean_name:
+                r_brand = extract_core_brand_name(r["name"], formatted_address=r.get("address", ""))
+                if r["place_id"] == spot["place_id"] or r_brand == spot_brand:
                     r["cuisine"] = selected_cuisine
                     r["meal_types"] = final_meals
                     r["meal_type"] = ", ".join(final_meals[:2])
