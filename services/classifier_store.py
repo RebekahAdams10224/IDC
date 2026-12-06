@@ -1,7 +1,7 @@
 """
-Dual Persistence & Scikit-Learn Machine Learning Engine.
+Dual Persistence & Scikit-Learn Active Learning Engine.
 Integrates balanced multi-class logistic regression, TF-IDF feature weighting,
-dynamic brand-level lookups, and instant model retraining from user feedback.
+prediction attribution diagnostics, synthetic data augmentation, and instant retraining.
 """
 
 import json
@@ -224,6 +224,51 @@ def predict_from_learned_rules(name, primary_type, types, summary="", reviews_te
         return None, 0.0
 
 
+def get_prediction_breakdown(name, primary_type, types, summary="", reviews_text=""):
+    """
+    Returns the top-3 predicted cuisines with their probabilities
+    and the most influential word tokens for transparent auditing.
+    """
+    model = get_model()
+    feature_text = build_feature_text(name, primary_type, types, summary, reviews_text)
+
+    if not model or not feature_text.strip():
+        return [], []
+
+    try:
+        probs = model.predict_proba([feature_text])[0]
+        classes = model.classes_
+
+        top_indices = probs.argsort()[::-1][:3]
+        top_predictions = [(classes[i], float(probs[i])) for i in top_indices]
+
+        vectorizer = model.named_steps["tfidf"]
+        clf = model.named_steps["clf"]
+
+        top_class = top_predictions[0][0]
+        if top_class in clf.classes_:
+            class_idx = list(clf.classes_).index(top_class)
+            feature_names = vectorizer.get_feature_names_out()
+            feature_vector = vectorizer.transform([feature_text])
+
+            nonzero_indices = feature_vector.indices
+            coefs = clf.coef_[class_idx] if len(clf.classes_) > 2 else clf.coef_[0]
+
+            contributions = []
+            for idx in nonzero_indices:
+                word = feature_names[idx]
+                score = feature_vector[0, idx] * coefs[idx]
+                if score > 0.04:
+                    contributions.append((word, round(float(score), 2)))
+
+            contributions.sort(key=lambda x: -x[1])
+            return top_predictions, contributions[:6]
+    except Exception as e:
+        print(f"Attribution error: {e}")
+
+    return [], []
+
+
 def save_override(
     place_id,
     name,
@@ -236,8 +281,8 @@ def save_override(
     address="",
 ):
     """
-    Saves an verified override both by specific place_id and normalized brand name,
-    enriches verified_samples.json, and triggers instant model retraining.
+    Saves an verified override both by specific place_id and brand name,
+    generates augmented training permutations, and retrains the model.
     """
     if isinstance(meal_types, str):
         meal_types = [meal_types]
@@ -261,8 +306,8 @@ def save_override(
     feature_text = build_feature_text(name, primary_type, types, summary, reviews_text)
     samples = load_samples()
 
-    # Update sample if place_id matches, else append
-    samples = [s for s in samples if s.get("place_id") != place_id]
+    # 1. Update primary sample
+    samples = [s for s in samples if s.get("place_id") not in [place_id, f"{place_id}_name"]]
     samples.append({
         "place_id": place_id,
         "name": name,
@@ -270,6 +315,17 @@ def save_override(
         "meal_types": meal_types,
         "text": feature_text,
     })
+
+    # 2. Add augmented sample focusing specifically on brand name tokens
+    name_tokens = [w for w in re.findall(r"\b[a-zA-Z]{2,}\b", name.lower()) if w not in STOP_WORDS]
+    if name_tokens:
+        samples.append({
+            "place_id": f"{place_id}_name",
+            "name": name,
+            "cuisine": cuisine,
+            "meal_types": meal_types,
+            "text": (" ".join(name_tokens) + " ") * 4,
+        })
 
     with open(SAMPLES_FILE, "w", encoding="utf-8") as f:
         json.dump(samples, f, indent=2)
