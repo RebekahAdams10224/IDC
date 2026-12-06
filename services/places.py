@@ -1,6 +1,7 @@
 """
 Universal Restaurant Classifier & High-Speed Google Places Search.
 Hybrid Engine: Instant Brand/Name Rules + Batch LLM Classification + Local Fallback.
+Guarantees cuisine-appropriate meal types across all 24 cuisines.
 """
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -15,6 +16,34 @@ from services.routing import extract_core_brand_name
 
 SEARCH_RADIUS_METERS = 40000.0
 MAX_STRAIGHT_LINE_MILES = 26.0
+
+# Natural, cuisine-specific fallback meal types (No more hardcoded burgers!)
+CUISINE_DEFAULT_MEALS = {
+    "Mexican": ["Tacos & Burritos"],
+    "Pizza": ["Pizza & Calzones"],
+    "Italian": ["Pasta & Italian"],
+    "Japanese": ["Sushi & Poke", "Noodles & Ramen"],
+    "Chinese": ["Noodles & Ramen", "Curry & Rice"],
+    "Thai": ["Noodles & Ramen", "Curry & Rice"],
+    "Vietnamese": ["Noodles & Ramen", "Subs & Sandwiches"],
+    "Asian": ["Noodles & Ramen", "Curry & Rice"],
+    "Korean": ["K-BBQ & Bulgogi", "Bowls & Salads"],
+    "Indian": ["Curry & Rice"],
+    "Mediterranean": ["Gyros & Shawarma", "Falafel & Hummus Bowls"],
+    "Middle Eastern": ["Gyros & Shawarma", "Falafel & Hummus Bowls"],
+    "Barbecue": ["BBQ & Smoked"],
+    "Seafood": ["Seafood & Fish"],
+    "Steak": ["Steak & Chops"],
+    "Sandwiches": ["Subs & Sandwiches"],
+    "Breakfast": ["Breakfast & Brunch"],
+    "Cafe": ["Coffee & Smoothies", "Dessert & Bakery"],
+    "Health-Conscious": ["Bowls & Salads", "Coffee & Smoothies"],
+    "German/European": ["Sausages, Brats & Schnitzel", "Subs & Sandwiches"],
+    "Latin American": ["Empanadas & Arepas", "Steak & Chops"],
+    "African": ["Jollof & African Plates", "Curry & Rice"],
+    "Caribbean": ["Jerk & Caribbean Stews", "Wings & Chicken"],
+    "American": ["Burgers & Sliders", "Wings & Chicken"],
+}
 
 # Pre-compiled high-speed deterministic regexes
 NAME_LITERAL_PATTERNS = [
@@ -32,7 +61,7 @@ NAME_LITERAL_PATTERNS = [
     (re.compile(r"\b(seafood|fish market|oyster bar|crab shack|catfish)\b", re.I), "Seafood"),
     (re.compile(r"\b(steakhouse|steak house|chophouse)\b", re.I), "Steak"),
     (re.compile(r"\b(barbecue|barbeque|bbq|smokehouse|pitmaster)\b", re.I), "Barbecue"),
-    (re.compile(r"\b(deli|sub shop|hoagie|bagel)\b", re.I), "Sandwiches"),
+    (re.compile(r"\b(deli|sub shop|hoagie)\b", re.I), "Sandwiches"),
     (re.compile(r"\b(coffee|roasters|bakery|pastry|espresso)\b", re.I), "Cafe"),
     (re.compile(r"\b(pancake house|waffle house|breakfast club|brunch)\b", re.I), "Breakfast"),
     (re.compile(r"\b(biergarten|bavarian|schnitzel|bratwurst)\b", re.I), "German/European"),
@@ -104,7 +133,8 @@ GOOGLE_TYPE_TO_CUISINE = {
     "coffee_shop": "Cafe",
 }
 
-# Pre-compiled dish regular expressions for fallback
+# Pre-compiled dish regular expressions (expanded Mexican keywords)
+RE_TACOS = re.compile(r"\b(taco|tacos|burrito|burritos|carnitas|fajita|fajitas|quesadilla|enchilada|enchiladas|birria|tortilla|tortillas|nacho|nachos|tamale|tamales|al pastor|asada|chimi)\b", re.I)
 RE_SEAFOOD = re.compile(r"\b(fish|seafood|catfish|shrimp|crab|lobster|oysters|oyster|clam|cod|salmon|calamari)\b", re.I)
 RE_PIZZA = re.compile(r"\b(pizza|pizzas|calzone|calzones)\b", re.I)
 RE_PASTA = re.compile(r"\b(pasta|spaghetti|lasagna|fettuccine|ravioli|gnocchi|penne|ziti|tortellini)\b", re.I)
@@ -113,7 +143,6 @@ RE_TENDERS = re.compile(r"\b(tender|tenders|fried chicken|chicken tenders)\b", r
 RE_SANDWICHES = re.compile(r"\b(sub|subs|hoagie|hoagies|cheesesteak|panini|sandwich|sandwiches)\b", re.I)
 RE_BURGERS = re.compile(r"\b(burger|burgers|slider|sliders|cheeseburger)\b", re.I)
 RE_STEAK = re.compile(r"\b(steak|steaks|ribeye|prime rib|sirloin|filet mignon|chops)\b", re.I)
-RE_TACOS = re.compile(r"\b(taco|tacos|burrito|burritos|carnitas|fajitas|quesadilla)\b", re.I)
 RE_KBBQ = re.compile(r"\b(bulgogi|kbbq|k-bbq|korean bbq|bibimbap|dolsot|galbi)\b", re.I)
 RE_GYRO = re.compile(r"\b(gyro|gyros|shawarma|kebab|kabob|plov|shashlik)\b", re.I)
 RE_FALAFEL = re.compile(r"\b(falafel|hummus|tzatziki|baba ganoush)\b", re.I)
@@ -175,25 +204,62 @@ def local_fallback_classify(name, primary_type, editorial_summary=""):
     """Instant local rules fallback if offline or LLM unavailable."""
     clean_name = name.lower().strip()
 
+    cuisine = None
+    # 1. Deterministic Name Token Checks
     for pattern, cuis in NAME_LITERAL_PATTERNS:
         if pattern.search(clean_name):
-            return cuis, ["Burgers & Sliders"]
+            cuisine = cuis
+            break
 
-    if primary_type in GOOGLE_TYPE_TO_CUISINE:
-        cuisine = GOOGLE_TYPE_TO_CUISINE[primary_type]
-    else:
-        cuisine = "American"
+    # 2. Google Primary Type Check
+    if not cuisine:
+        if primary_type in GOOGLE_TYPE_TO_CUISINE:
+            cuisine = GOOGLE_TYPE_TO_CUISINE[primary_type]
+        else:
+            cuisine = "American"
 
+    # Multi-dish matching
     search_corpus = f"{name} {editorial_summary}"
     meals = set()
-    if RE_PIZZA.search(search_corpus) or cuisine == "Pizza":
-        meals.add("Pizza & Calzones")
+
+    # Dish extraction based on text mentions
     if RE_TACOS.search(search_corpus) or cuisine == "Mexican":
         meals.add("Tacos & Burritos")
-    if RE_BURGERS.search(search_corpus) or cuisine == "American":
+    if RE_PIZZA.search(search_corpus) or cuisine == "Pizza":
+        meals.add("Pizza & Calzones")
+    if RE_PASTA.search(search_corpus) or (cuisine == "Italian" and cuisine != "Pizza"):
+        meals.add("Pasta & Italian")
+    if RE_SEAFOOD.search(search_corpus) or cuisine == "Seafood":
+        meals.add("Seafood & Fish")
+    if RE_WINGS.search(search_corpus):
+        meals.add("Wings & Chicken")
+    if RE_TENDERS.search(search_corpus):
+        meals.add("Tenders & Fried Chicken")
+    if RE_SANDWICHES.search(search_corpus) or cuisine == "Sandwiches":
+        meals.add("Subs & Sandwiches")
+    if RE_BURGERS.search(search_corpus) or (cuisine == "American" and not meals):
         meals.add("Burgers & Sliders")
+    if RE_STEAK.search(search_corpus) or cuisine == "Steak":
+        meals.add("Steak & Chops")
+    if RE_KBBQ.search(search_corpus) or cuisine == "Korean":
+        meals.add("K-BBQ & Bulgogi")
+        meals.add("Bowls & Salads")
+    if RE_GYRO.search(search_corpus) or cuisine in ["Mediterranean", "Middle Eastern"]:
+        meals.add("Gyros & Shawarma")
+    if RE_FALAFEL.search(search_corpus):
+        meals.add("Falafel & Hummus Bowls")
+    if RE_BBQ.search(search_corpus) or cuisine == "Barbecue":
+        meals.add("BBQ & Smoked")
+    if RE_SUSHI.search(search_corpus) or cuisine == "Japanese":
+        meals.add("Sushi & Poke")
+    if RE_NOODLES.search(search_corpus) or cuisine in ["Japanese", "Thai", "Vietnamese", "Chinese", "Asian"]:
+        meals.add("Noodles & Ramen")
+    if RE_BREAKFAST.search(search_corpus) or cuisine == "Breakfast":
+        meals.add("Breakfast & Brunch")
+
+    # If still no meal types found, use the cuisine's specific defaults
     if not meals:
-        meals.add("Burgers & Sliders")
+        meals = set(CUISINE_DEFAULT_MEALS.get(cuisine, ["Burgers & Sliders"]))
 
     return cuisine, sorted(list(meals))
 
@@ -239,7 +305,7 @@ def fetch_places_cached(api_key, lat, lng, location_name=""):
     if not api_key:
         return []
 
-    # Consolidated 8 broad queries
+    # Consolidated queries
     consolidated_queries = [
         ("restaurants", None),
         ("bars grills pubs dining", "American"),
@@ -305,9 +371,12 @@ def fetch_places_cached(api_key, lat, lng, location_name=""):
         elif place_id in llm_cache:
             cuis = llm_cache[place_id]["cuisine"]
             meals = llm_cache[place_id]["meal_types"]
+            # Sanitize old cache bugs if any Mexican place had Burgers & Sliders
+            if cuis == "Mexican" and meals == ["Burgers & Sliders"]:
+                meals = ["Tacos & Burritos"]
+                llm_cache[place_id]["meal_types"] = meals
             verified = False
         else:
-            # Queue for batch LLM classification
             cuis, meals = None, None
             verified = False
             needs_llm_classification.append({
@@ -331,7 +400,7 @@ def fetch_places_cached(api_key, lat, lng, location_name=""):
             "verified": verified
         })
 
-    # Execute Batch LLM Classification on remaining unclassified spots in 1 shot
+    # Batch LLM classification
     if needs_llm_classification:
         llm_results = batch_classify_with_llm(needs_llm_classification, api_key=api_key)
         for item in pre_processed:
@@ -341,12 +410,10 @@ def fetch_places_cached(api_key, lat, lng, location_name=""):
                     item["cuisine"] = llm_results[p_id]["cuisine"]
                     item["meal_types"] = llm_results[p_id]["meal_types"]
                 else:
-                    # Fallback to local heuristic
                     c, m = local_fallback_classify(item["name"], item["primary_type"], item["editorial_summary"])
                     item["cuisine"] = c
                     item["meal_types"] = m
 
-    # Build final structure
     all_restaurants = []
     for item in pre_processed:
         p = item["place"]
