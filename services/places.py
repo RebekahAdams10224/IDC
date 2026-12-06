@@ -1,7 +1,6 @@
 """
 Universal Restaurant Classifier & High-Speed Google Places Search.
-Fast multi-query batching with lean FieldMask payloads,
-pre-compiled regex patterns, and deterministic pre-filters.
+Hybrid Engine: Instant Brand/Name Rules + Batch LLM Classification + Local Fallback.
 """
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -10,7 +9,8 @@ import re
 from collections import Counter
 import requests
 import streamlit as st
-from services.classifier_store import get_override, predict_from_learned_rules
+from services.classifier_store import get_override
+from services.llm_classifier import load_llm_cache, batch_classify_with_llm
 from services.routing import extract_core_brand_name
 
 SEARCH_RADIUS_METERS = 40000.0
@@ -104,7 +104,7 @@ GOOGLE_TYPE_TO_CUISINE = {
     "coffee_shop": "Cafe",
 }
 
-# Pre-compiled multi-tag dish regular expressions
+# Pre-compiled dish regular expressions for fallback
 RE_SEAFOOD = re.compile(r"\b(fish|seafood|catfish|shrimp|crab|lobster|oysters|oyster|clam|cod|salmon|calamari)\b", re.I)
 RE_PIZZA = re.compile(r"\b(pizza|pizzas|calzone|calzones)\b", re.I)
 RE_PASTA = re.compile(r"\b(pasta|spaghetti|lasagna|fettuccine|ravioli|gnocchi|penne|ziti|tortellini)\b", re.I)
@@ -171,94 +171,35 @@ def clean_display_brand_name(raw_name, formatted_address=""):
     return clean if clean else raw_name
 
 
-def classify_restaurant(
-    name,
-    primary_type,
-    types,
-    editorial_summary="",
-    reviews_text="",
-    query_intent=None,
-):
+def local_fallback_classify(name, primary_type, editorial_summary=""):
+    """Instant local rules fallback if offline or LLM unavailable."""
     clean_name = name.lower().strip()
 
-    # 1. Deterministic Brand Checks
-    for brand, (b_cuis, b_meals) in CANONICAL_BRAND_CUISINES.items():
-        if brand in clean_name:
-            return b_cuis, b_meals
-
-    # 2. Deterministic Name Token Checks
     for pattern, cuis in NAME_LITERAL_PATTERNS:
         if pattern.search(clean_name):
             return cuis, ["Burgers & Sliders"]
 
-    # 3. Primary Google Types
     if primary_type in GOOGLE_TYPE_TO_CUISINE:
         cuisine = GOOGLE_TYPE_TO_CUISINE[primary_type]
     else:
-        # 4. Fast ML Inference
-        ml_cuisine, ml_conf = predict_from_learned_rules(
-            name, primary_type, types, summary=editorial_summary, reviews_text=reviews_text
-        )
-        if ml_cuisine and ml_conf >= 0.40:
-            cuisine = ml_cuisine
-        elif query_intent:
-            cuisine = query_intent
-        else:
-            cuisine = "American"
+        cuisine = "American"
 
-    # Multi-dish matching
-    search_corpus = f"{name} {editorial_summary} {reviews_text}"
+    search_corpus = f"{name} {editorial_summary}"
     meals = set()
-
-    if RE_SEAFOOD.search(search_corpus) or cuisine == "Seafood":
-        meals.add("Seafood & Fish")
     if RE_PIZZA.search(search_corpus) or cuisine == "Pizza":
         meals.add("Pizza & Calzones")
-    if RE_PASTA.search(search_corpus) or (cuisine == "Italian" and cuisine != "Pizza"):
-        meals.add("Pasta & Italian")
-    if RE_WINGS.search(search_corpus):
-        meals.add("Wings & Chicken")
-    if RE_TENDERS.search(search_corpus):
-        meals.add("Tenders & Fried Chicken")
-    if RE_SANDWICHES.search(search_corpus) or cuisine == "Sandwiches":
-        meals.add("Subs & Sandwiches")
-    if RE_BURGERS.search(search_corpus) or cuisine == "American":
-        meals.add("Burgers & Sliders")
-    if RE_STEAK.search(search_corpus) or cuisine == "Steak":
-        meals.add("Steak & Chops")
     if RE_TACOS.search(search_corpus) or cuisine == "Mexican":
         meals.add("Tacos & Burritos")
-    if RE_KBBQ.search(search_corpus) or cuisine == "Korean":
-        meals.add("K-BBQ & Bulgogi")
-        meals.add("Bowls & Salads")
-    if RE_GYRO.search(search_corpus) or cuisine in ["Mediterranean", "Middle Eastern"]:
-        meals.add("Gyros & Shawarma")
-    if RE_FALAFEL.search(search_corpus):
-        meals.add("Falafel & Hummus Bowls")
-    if RE_BBQ.search(search_corpus) or cuisine == "Barbecue":
-        meals.add("BBQ & Smoked")
-    if RE_SUSHI.search(search_corpus) or cuisine == "Japanese":
-        meals.add("Sushi & Poke")
-    if RE_NOODLES.search(search_corpus) or cuisine in ["Japanese", "Thai", "Vietnamese", "Chinese", "Asian"]:
-        meals.add("Noodles & Ramen")
-    if RE_BREAKFAST.search(search_corpus) or cuisine == "Breakfast":
-        meals.add("Breakfast & Brunch")
-
+    if RE_BURGERS.search(search_corpus) or cuisine == "American":
+        meals.add("Burgers & Sliders")
     if not meals:
         meals.add("Burgers & Sliders")
 
     return cuisine, sorted(list(meals))
 
 
-def generate_smart_description(name, cuisine, service_type, rating, reviews, editorial_summary):
-    if editorial_summary and str(editorial_summary).strip() and str(editorial_summary).strip().lower() != "nan":
-        return editorial_summary.strip()
-    return f"Popular local spot serving signature {cuisine} specialties and delicious neighborhood favorites."
-
-
 def _fetch_single_query(api_key, query_text, lat, lng, query_intent=None):
     url = "https://places.googleapis.com/v1/places:searchText"
-    # Lean FieldMask: excludes massive text reviews during batch search for 5x speedup
     headers = {
         "Content-Type": "application/json",
         "X-Goog-Api-Key": api_key,
@@ -298,7 +239,7 @@ def fetch_places_cached(api_key, lat, lng, location_name=""):
     if not api_key:
         return []
 
-    # Consolidated high-yield queries (reduced from 20 to 8 broad sweeps)
+    # Consolidated 8 broad queries
     consolidated_queries = [
         ("restaurants", None),
         ("bars grills pubs dining", "American"),
@@ -320,8 +261,9 @@ def fetch_places_cached(api_key, lat, lng, location_name=""):
             raw_places.extend(future.result())
 
     seen_place_ids = set()
-    all_restaurants = []
-    loc_str = location_name.strip() if location_name else "nearby"
+    pre_processed = []
+    needs_llm_classification = []
+    llm_cache = load_llm_cache()
 
     for p in raw_places:
         place_id = p.get("id")
@@ -342,65 +284,102 @@ def fetch_places_cached(api_key, lat, lng, location_name=""):
         seen_place_ids.add(place_id)
         raw_display_name = p.get("displayName", {}).get("text", "Unknown")
         primary_type = p.get("primaryType", "")
-        types = p.get("types", [])
         editorial_summary = p.get("editorialSummary", {}).get("text", "")
-        price_lvl = p.get("priceLevel", "")
-        query_intent = p.get("_query_intent")
-
-        addr = p.get("formattedAddress", loc_str)
+        addr = p.get("formattedAddress", "nearby")
         display_name = clean_display_brand_name(raw_display_name, formatted_address=addr)
 
+        # 1. Check verified overrides
         override = get_override(place_id, display_name, address=addr)
         if override:
-            cuisine = override["cuisine"]
-            meal_types = override.get("meal_types", [override.get("meal_type")])
-            is_verified = True
+            cuis = override["cuisine"]
+            meals = override.get("meal_types", [override.get("meal_type")])
+            verified = True
+        # 2. Check canonical chain brands
+        elif any(b in display_name.lower() for b in CANONICAL_BRAND_CUISINES):
+            for b, (c, m) in CANONICAL_BRAND_CUISINES.items():
+                if b in display_name.lower():
+                    cuis, meals = c, m
+                    break
+            verified = False
+        # 3. Check persistent LLM cache
+        elif place_id in llm_cache:
+            cuis = llm_cache[place_id]["cuisine"]
+            meals = llm_cache[place_id]["meal_types"]
+            verified = False
         else:
-            cuisine, meal_types = classify_restaurant(
-                raw_display_name,
-                primary_type,
-                types,
-                editorial_summary=editorial_summary,
-                query_intent=query_intent,
-            )
-            is_verified = False
+            # Queue for batch LLM classification
+            cuis, meals = None, None
+            verified = False
+            needs_llm_classification.append({
+                "place_id": place_id,
+                "name": display_name,
+                "primary_type": primary_type,
+                "editorial_summary": editorial_summary
+            })
 
+        pre_processed.append({
+            "place": p,
+            "place_id": place_id,
+            "name": display_name,
+            "cuisine": cuis,
+            "meal_types": meals,
+            "primary_type": primary_type,
+            "editorial_summary": editorial_summary,
+            "address": addr,
+            "p_lat": p_lat,
+            "p_lng": p_lng,
+            "verified": verified
+        })
+
+    # Execute Batch LLM Classification on remaining unclassified spots in 1 shot
+    if needs_llm_classification:
+        llm_results = batch_classify_with_llm(needs_llm_classification, api_key=api_key)
+        for item in pre_processed:
+            if item["cuisine"] is None:
+                p_id = item["place_id"]
+                if p_id in llm_results:
+                    item["cuisine"] = llm_results[p_id]["cuisine"]
+                    item["meal_types"] = llm_results[p_id]["meal_types"]
+                else:
+                    # Fallback to local heuristic
+                    c, m = local_fallback_classify(item["name"], item["primary_type"], item["editorial_summary"])
+                    item["cuisine"] = c
+                    item["meal_types"] = m
+
+    # Build final structure
+    all_restaurants = []
+    for item in pre_processed:
+        p = item["place"]
+        price_lvl = p.get("priceLevel", "")
         service_type = determine_service_type(
-            display_name,
-            primary_type,
-            types,
-            p.get("delivery"),
-            p.get("takeout"),
-            p.get("dineIn"),
+            item["name"], item["primary_type"], p.get("types", []),
+            p.get("delivery"), p.get("takeout"), p.get("dineIn")
         )
-
         rating = p.get("rating", 4.3)
         reviews_count = p.get("userRatingCount", 100)
         price = parse_price_level(price_lvl)
 
         all_restaurants.append({
-            "place_id": place_id,
-            "name": display_name,
-            "cuisine": cuisine,
-            "meal_types": meal_types,
-            "meal_type": ", ".join(meal_types[:2]),
-            "primary_type": primary_type,
-            "types": types,
+            "place_id": item["place_id"],
+            "name": item["name"],
+            "cuisine": item["cuisine"],
+            "meal_types": item["meal_types"],
+            "meal_type": ", ".join(item["meal_types"][:2]),
+            "primary_type": item["primary_type"],
+            "types": p.get("types", []),
             "service_type": service_type,
             "price": price,
             "rating": rating,
             "reviews": reviews_count,
-            "desc": generate_smart_description(display_name, cuisine, service_type, rating, reviews_count, editorial_summary),
-            "editorial_summary": editorial_summary,
-            "reviews_text": "",
-            "reviews_list": [],
-            "address": addr,
+            "desc": item["editorial_summary"] or f"Local favorite serving signature {item['cuisine']} specialties.",
+            "editorial_summary": item["editorial_summary"],
+            "address": item["address"],
             "phone": "",
-            "lat": p_lat if p_lat is not None else lat,
-            "lng": p_lng if p_lng is not None else lng,
+            "lat": item["p_lat"] if item["p_lat"] is not None else lat,
+            "lng": item["p_lng"] if item["p_lng"] is not None else lng,
             "open_now": True,
             "dine_in": "Dine-in" in service_type,
-            "verified": is_verified,
+            "verified": item["verified"],
         })
 
     return all_restaurants
