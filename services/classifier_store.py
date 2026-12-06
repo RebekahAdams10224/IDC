@@ -1,7 +1,7 @@
-"""Dual Persistence & Machine Learning Classifier Engine.
-
-Supports high-confidence fallback, verified override lookups, and dynamic
-retraining.
+"""
+Dual Persistence & Scikit-Learn Machine Learning Engine.
+Integrates balanced multi-class logistic regression, TF-IDF feature weighting,
+dynamic brand-level lookups, and instant model retraining from user feedback.
 """
 
 import json
@@ -17,191 +17,211 @@ SAMPLES_FILE = os.path.join(BASE_DIR, "verified_samples.json")
 MODEL_FILE = os.path.join(BASE_DIR, "cuisine_model.pkl")
 
 STOP_WORDS = {
-    "the",
-    "and",
-    "restaurant",
-    "grill",
-    "bar",
-    "kitchen",
-    "cafe",
-    "house",
-    "food",
-    "co",
-    "company",
-    "llc",
-    "inc",
-    "of",
-    "in",
-    "at",
-    "a",
-    "an",
-    "to",
-    "for",
-    "on",
-    "with",
-    "by",
-    "from",
-    "is",
-    "are",
-    "dine",
-    "local",
-    "place",
-    "good",
-    "great",
-    "ordered",
-    "service",
-    "friendly",
-    "went",
-    "always",
+    "the", "and", "restaurant", "grill", "bar", "kitchen", "cafe", "house",
+    "food", "co", "company", "llc", "inc", "of", "in", "at", "a", "an", "to",
+    "for", "on", "with", "by", "from", "is", "are", "dine", "local", "place",
+    "good", "great", "ordered", "service", "friendly", "went", "always"
 }
+
+# Pre-seeded training baseline covering all 24 cuisines
+GLOBAL_SEED_SAMPLES = [
+    # Middle Eastern & Central Asian
+    {"name": "Restaurant Tashkent", "cuisine": "Middle Eastern", "text": "tashkent uzbek samarkand plov shashlik samsa lagman halal central asian middle eastern"},
+    {"name": "Beirut Halal Grill", "cuisine": "Middle Eastern", "text": "beirut shawarma gyro falafel hummus kebab kabob halal lebanese arabic pita middle eastern"},
+    {"name": "Istanbul Kebab House", "cuisine": "Middle Eastern", "text": "istanbul turkish doner kebab baklava middle eastern mediterranean halal"},
+    # Mediterranean
+    {"name": "Santorini Greek Taverna", "cuisine": "Mediterranean", "text": "greek taverna gyros souvlaki tzatziki pita spanakopita mediterranean kalamata"},
+    {"name": "Pita Olive Grill", "cuisine": "Mediterranean", "text": "mediterranean falafel hummus gyro platter greek salad olive oil shawarma"},
+    # Latin American
+    {"name": "Buenos Aires Artisan Grill", "cuisine": "Latin American", "text": "buenos aires argentinean argentinian empanadas asado chimichurri churrasco steak pampa latin"},
+    {"name": "El Rincon Arepas", "cuisine": "Latin American", "text": "arepas empanadas tequenos venezuelan colombian ceviche peruvian latin american"},
+    {"name": "Fogo Churrascaria", "cuisine": "Latin American", "text": "brazilian rodizio churrasco picanha steakhouse latin american"},
+    # African
+    {"name": "Addis Ababa Ethiopian", "cuisine": "African", "text": "ethiopian injera tibs doro wat african stew lentils berbere"},
+    {"name": "Lagos Jollof Spot", "cuisine": "African", "text": "jollof rice suya egusi fufu nigerian ghanaian west african"},
+    {"name": "Marrakech Moroccan Tagine", "cuisine": "African", "text": "moroccan tagine couscous harira lamb north african"},
+    # Caribbean
+    {"name": "Kingston Jerk Island", "cuisine": "Caribbean", "text": "jamaican jerk chicken oxtail curry goat plantains caribbean roti"},
+    {"name": "San Juan Mofongo", "cuisine": "Caribbean", "text": "puerto rican mofongo tostones pernil caribbean cuban"},
+    # Korean
+    {"name": "Seoul KBBQ House", "cuisine": "Korean", "text": "korean bbq kbbq bulgogi bibimbap kimchi soondubu galbi seoul dolsot"},
+    {"name": "K-Town Crispy Chicken", "cuisine": "Korean", "text": "korean fried chicken tteokbokki kimchi spicy gochujang"},
+    # German / European
+    {"name": "Bavarian Beer Hall", "cuisine": "German/European", "text": "bavarian schnitzel bratwurst pretzel sauerkraut biergarten german european"},
+    {"name": "Warsaw Pierogi Kitchen", "cuisine": "German/European", "text": "polish pierogi kielbasa cabbage roll european strudel"},
+    # Asian
+    {"name": "Golden Dragon Pan-Asian", "cuisine": "Asian", "text": "asian wok stir fry lo mein fried rice pan asian noodle bowl"},
+    {"name": "Boba Tea & Street Bites", "cuisine": "Asian", "text": "boba bubble tea milk tea asian street food dumplings"},
+    # Japanese
+    {"name": "Tokyo Sushi & Ramen", "cuisine": "Japanese", "text": "japanese sushi ramen tonkotsu sashimi poke tempura udon tokyo nigiri"},
+    {"name": "Kyoto Hibachi Steakhouse", "cuisine": "Japanese", "text": "hibachi teppanyaki teriyaki japanese steakhouse miso"},
+    # Thai
+    {"name": "Bangkok Thai Kitchen", "cuisine": "Thai", "text": "thai pad thai green curry tom yum bangkok drunken noodles panang"},
+    {"name": "Siam Orchid Thai", "cuisine": "Thai", "text": "thai curry pad see ew massaman spring roll satay bangkok"},
+    # Vietnamese
+    {"name": "Saigon Pho Noodle House", "cuisine": "Vietnamese", "text": "vietnamese pho banh mi spring rolls saigon hanoi broth vermicelli"},
+    # Chinese
+    {"name": "Shanghai Dim Sum & Dumpling", "cuisine": "Chinese", "text": "chinese dim sum dumplings szechuan kung pao wonton shanghai cantonese"},
+    {"name": "Szechuan Gourmet", "cuisine": "Chinese", "text": "szechuan chinese mapo tofu dan dan noodles wok fiery spicy"},
+    # Indian
+    {"name": "Taj Mahal Curry House", "cuisine": "Indian", "text": "indian curry tikka masala tandoori naan biryani samosa paneer vindaloo"},
+    # Mexican
+    {"name": "Taqueria El Sol", "cuisine": "Mexican", "text": "taqueria tacos burrito carnitas enchiladas fajitas cantina mexican birria"},
+    # Italian
+    {"name": "Trattoria Roma", "cuisine": "Italian", "text": "italian pasta lasagna spaghetti risotto parmigiana trattoria bolognese fettuccine"},
+    # Pizza
+    {"name": "Neapolitan Wood-Fired Pizzeria", "cuisine": "Pizza", "text": "pizza pizzeria calzone crust wood fired slice pie marinara mozzarella"},
+    # Barbecue
+    {"name": "Smoked Pitmaster BBQ", "cuisine": "Barbecue", "text": "bbq barbecue smokehouse brisket pulled pork smoked ribs pitmaster burnt ends"},
+    # Seafood
+    {"name": "Harbor Seafood & Crab Shack", "cuisine": "Seafood", "text": "seafood fresh fish crab lobster oysters shrimp clam chowder boil catfish"},
+    # Steak
+    {"name": "Prime Cut Chophouse", "cuisine": "Steak", "text": "steakhouse steak chophouse prime rib ribeye filet mignon butcher sirloin"},
+    # Sandwiches
+    {"name": "Metro Deli & Subs", "cuisine": "Sandwiches", "text": "deli sandwiches subs hoagies paninis pastrami reuben cheesesteak club"},
+    # Breakfast
+    {"name": "Sunny Day Pancake Diner", "cuisine": "Breakfast", "text": "breakfast pancakes waffles omelet brunch diner french toast eggs benedict"},
+    # Cafe
+    {"name": "Roastery Coffee & Pastry Lab", "cuisine": "Cafe", "text": "cafe coffee roasters espresso bakery pastries latte croissant cappuccino"},
+    # Health-Conscious
+    {"name": "Green Vitality Bowls & Salads", "cuisine": "Health-Conscious", "text": "salad grain bowl acai smoothie clean organic healthy cold pressed protein"},
+    # American
+    {"name": "Tavern Burger & Taphouse", "cuisine": "American", "text": "american burgers sliders craft draft wings comfort bar grill pub gastropub"},
+]
 
 
 def load_overrides():
-  if not os.path.exists(OVERRIDES_FILE):
-    return {}
-  try:
-    with open(OVERRIDES_FILE, "r", encoding="utf-8") as f:
-      return json.load(f)
-  except Exception:
-    return {}
+    if not os.path.exists(OVERRIDES_FILE):
+        return {}
+    try:
+        with open(OVERRIDES_FILE, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return {}
 
 
 def load_samples():
-  if not os.path.exists(SAMPLES_FILE):
+    if not os.path.exists(SAMPLES_FILE):
+        try:
+            with open(SAMPLES_FILE, "w", encoding="utf-8") as f:
+                json.dump(GLOBAL_SEED_SAMPLES, f, indent=2)
+            return GLOBAL_SEED_SAMPLES
+        except Exception:
+            return GLOBAL_SEED_SAMPLES
     try:
-      with open(SAMPLES_FILE, "w", encoding="utf-8") as f:
-        json.dump(GLOBAL_SEED_SAMPLES, f, indent=2)
-      return GLOBAL_SEED_SAMPLES
+        with open(SAMPLES_FILE, "r", encoding="utf-8") as f:
+            data = json.load(f)
+            return data if data else GLOBAL_SEED_SAMPLES
     except Exception:
-      return GLOBAL_SEED_SAMPLES
-  try:
-    with open(SAMPLES_FILE, "r", encoding="utf-8") as f:
-      data = json.load(f)
-      return data if data else GLOBAL_SEED_SAMPLES
-  except Exception:
-    return GLOBAL_SEED_SAMPLES
+        return GLOBAL_SEED_SAMPLES
 
 
 def build_feature_text(name, primary_type, types, summary="", reviews_text=""):
-  """Synthesizes text giving highest weight to brand name and primary types."""
-  name_tokens = [
-      w
-      for w in re.findall(r"\b[a-zA-Z]{2,}\b", (name or "").lower())
-      if w not in STOP_WORDS
-  ]
-  name_rep = (" " + " ".join(name_tokens)) * 3
+    """
+    Synthesizes training text giving highest token weight to brand name and primary types,
+    followed by editorial summaries and cleaned customer reviews.
+    """
+    name_tokens = [w for w in re.findall(r"\b[a-zA-Z]{2,}\b", (name or "").lower()) if w not in STOP_WORDS]
+    name_rep = (" " + " ".join(name_tokens)) * 3
 
-  cleaned_primary = (
-      primary_type.replace("_", " ").lower() if primary_type else ""
-  )
-  primary_rep = (" " + cleaned_primary) * 3
+    primary_clean = primary_type.replace("_", " ").lower() if primary_type else ""
+    primary_rep = (" " + primary_clean) * 3
 
-  cleaned_types = " ".join(
-      [t.replace("_", " ").lower() for t in (types or []) if t]
-  )
-  summary_clean = (
-      summary.lower() if summary and str(summary).lower() != "nan" else ""
-  )
-  reviews_clean = re.sub(r"\s+", " ", (reviews_text or "").lower()).strip()
+    cleaned_types = " ".join([t.replace("_", " ").lower() for t in (types or []) if t])
+    summary_clean = summary.lower() if summary and str(summary).lower() != "nan" else ""
+    reviews_clean = re.sub(r"\s+", " ", (reviews_text or "").lower()).strip()
 
-  return (
-      f"{name_rep} {primary_rep} {cleaned_types} {summary_clean}"
-      f" {reviews_clean}".strip()
-  )
+    return f"{name_rep} {primary_rep} {cleaned_types} {summary_clean} {reviews_clean}".strip()
 
 
 def retrain_model_from_samples():
-  samples = load_samples()
-  if len(samples) < 5:
-    return None
+    """
+    Trains a balanced Logistic Regression pipeline with sublinear TF-IDF scaling.
+    Recalibrates probability outputs across all active cuisines.
+    """
+    samples = load_samples()
+    if len(samples) < 5:
+        return None
 
-  try:
-    from sklearn.calibration import CalibratedClassifierCV
-    from sklearn.feature_extraction.text import TfidfVectorizer
-    from sklearn.linear_model import LogisticRegression
-    from sklearn.pipeline import Pipeline
+    try:
+        from sklearn.feature_extraction.text import TfidfVectorizer
+        from sklearn.linear_model import LogisticRegression
+        from sklearn.pipeline import Pipeline
 
-    texts = [s["text"] for s in samples]
-    y = [s["cuisine"] for s in samples]
+        texts = [s["text"] for s in samples]
+        y = [s["cuisine"] for s in samples]
 
-    if len(set(y)) < 2:
-      return None
+        if len(set(y)) < 2:
+            return None
 
-    # Use TF-IDF with unigrams & bigrams + balanced Logistic Regression
-    pipeline = Pipeline([
-        (
-            "tfidf",
-            TfidfVectorizer(
-                ngram_range=(1, 2),
-                min_df=1,
-                sublinear_tf=True,
-                stop_words="english",
+        pipeline = Pipeline([
+            (
+                "tfidf",
+                TfidfVectorizer(
+                    ngram_range=(1, 2),
+                    min_df=1,
+                    sublinear_tf=True,
+                    stop_words="english",
+                ),
             ),
-        ),
-        (
-            "clf",
-            LogisticRegression(
-                C=1.5,
-                max_iter=1000,
-                class_weight="balanced",
-                solver="liblinear",
-                random_state=42,
+            (
+                "clf",
+                LogisticRegression(
+                    C=2.0,
+                    max_iter=1000,
+                    class_weight="balanced",
+                    solver="liblinear",
+                    random_state=42,
+                ),
             ),
-        ),
-    ])
+        ])
 
-    pipeline.fit(texts, y)
+        pipeline.fit(texts, y)
 
-    with open(MODEL_FILE, "wb") as f:
-      pickle.dump(pipeline, f)
-    return pipeline
-  except Exception as e:
-    print(f"Error training model: {e}")
-    return None
+        with open(MODEL_FILE, "wb") as f:
+            pickle.dump(pipeline, f)
+        return pipeline
+    except Exception as e:
+        print(f"Error training cuisine model: {e}")
+        return None
 
 
 def get_model():
-  if not os.path.exists(MODEL_FILE):
-    return retrain_model_from_samples()
-  try:
-    with open(MODEL_FILE, "rb") as f:
-      return pickle.load(f)
-  except Exception:
-    return retrain_model_from_samples()
+    if not os.path.exists(MODEL_FILE):
+        return retrain_model_from_samples()
+    try:
+        with open(MODEL_FILE, "rb") as f:
+            return pickle.load(f)
+    except Exception:
+        return retrain_model_from_samples()
 
 
-def predict_from_learned_rules(
-    name,
-    primary_type,
-    types,
-    summary="",
-    reviews_text="",
-    confidence_threshold=0.38,
-):
-  """Predicts cuisine if confidence exceeds the threshold; returns (cuisine, score)."""
-  model = get_model()
-  if not model:
-    return None, 0.0
+def predict_from_learned_rules(name, primary_type, types, summary="", reviews_text="", confidence_threshold=0.35):
+    """
+    Returns (predicted_cuisine, confidence_score) if confidence exceeds threshold,
+    or (None, 0.0) if uncertain.
+    """
+    model = get_model()
+    if not model:
+        return None, 0.0
 
-  feature_text = build_feature_text(
-      name, primary_type, types, summary, reviews_text
-  )
-  if not feature_text.strip():
-    return None, 0.0
+    feature_text = build_feature_text(name, primary_type, types, summary, reviews_text)
+    if not feature_text.strip():
+        return None, 0.0
 
-  try:
-    probs = model.predict_proba([feature_text])[0]
-    classes = model.classes_
-    max_idx = probs.argmax()
-    top_prob = float(probs[max_idx])
-    predicted_cuisine = classes[max_idx]
+    try:
+        probs = model.predict_proba([feature_text])[0]
+        classes = model.classes_
+        max_idx = probs.argmax()
+        top_prob = float(probs[max_idx])
+        predicted_cuisine = classes[max_idx]
 
-    if top_prob >= confidence_threshold:
-      return predicted_cuisine, top_prob
-    return None, top_prob
-  except Exception as e:
-    print(f"Prediction error: {e}")
-    return None, 0.0
+        if top_prob >= confidence_threshold:
+            return predicted_cuisine, top_prob
+        return None, top_prob
+    except Exception as e:
+        print(f"Prediction error: {e}")
+        return None, 0.0
 
 
 def save_override(
@@ -215,60 +235,62 @@ def save_override(
     reviews_text="",
     address="",
 ):
-  if isinstance(meal_types, str):
-    meal_types = [meal_types]
+    """
+    Saves an verified override both by specific place_id and normalized brand name,
+    enriches verified_samples.json, and triggers instant model retraining.
+    """
+    if isinstance(meal_types, str):
+        meal_types = [meal_types]
 
-  clean_brand = extract_core_brand_name(name, formatted_address=address)
+    clean_brand = extract_core_brand_name(name, formatted_address=address)
 
-  overrides = load_overrides()
-  entry = {
-      "name": name,
-      "clean_name": clean_brand,
-      "cuisine": cuisine,
-      "meal_types": meal_types,
-      "verified": True,
-  }
-  overrides[place_id] = entry
-  overrides[f"brand::{clean_brand}"] = entry
+    overrides = load_overrides()
+    entry = {
+        "name": name,
+        "clean_name": clean_brand,
+        "cuisine": cuisine,
+        "meal_types": meal_types,
+        "verified": True,
+    }
+    overrides[place_id] = entry
+    overrides[f"brand::{clean_brand}"] = entry
 
-  with open(OVERRIDES_FILE, "w", encoding="utf-8") as f:
-    json.dump(overrides, f, indent=2)
+    with open(OVERRIDES_FILE, "w", encoding="utf-8") as f:
+        json.dump(overrides, f, indent=2)
 
-  feature_text = build_feature_text(
-      name, primary_type, types, summary, reviews_text
-  )
-  samples = load_samples()
+    feature_text = build_feature_text(name, primary_type, types, summary, reviews_text)
+    samples = load_samples()
 
-  # Replace if place_id exists, else append
-  samples = [s for s in samples if s.get("place_id") != place_id]
-  samples.append({
-      "place_id": place_id,
-      "name": name,
-      "cuisine": cuisine,
-      "meal_types": meal_types,
-      "text": feature_text,
-  })
+    # Update sample if place_id matches, else append
+    samples = [s for s in samples if s.get("place_id") != place_id]
+    samples.append({
+        "place_id": place_id,
+        "name": name,
+        "cuisine": cuisine,
+        "meal_types": meal_types,
+        "text": feature_text,
+    })
 
-  with open(SAMPLES_FILE, "w", encoding="utf-8") as f:
-    json.dump(samples, f, indent=2)
+    with open(SAMPLES_FILE, "w", encoding="utf-8") as f:
+        json.dump(samples, f, indent=2)
 
-  retrain_model_from_samples()
+    retrain_model_from_samples()
 
 
 def get_override(place_id, name, address=""):
-  overrides = load_overrides()
-  if place_id in overrides:
-    entry = overrides[place_id]
-    if "meal_type" in entry and "meal_types" not in entry:
-      entry["meal_types"] = [entry["meal_type"]]
-    return entry
+    overrides = load_overrides()
+    if place_id in overrides:
+        entry = overrides[place_id]
+        if "meal_type" in entry and "meal_types" not in entry:
+            entry["meal_types"] = [entry["meal_type"]]
+        return entry
 
-  clean_brand = extract_core_brand_name(name, formatted_address=address)
-  brand_key = f"brand::{clean_brand}"
-  if brand_key in overrides:
-    entry = overrides[brand_key]
-    if "meal_type" in entry and "meal_types" not in entry:
-      entry["meal_types"] = [entry["meal_type"]]
-    return entry
+    clean_brand = extract_core_brand_name(name, formatted_address=address)
+    brand_key = f"brand::{clean_brand}"
+    if brand_key in overrides:
+        entry = overrides[brand_key]
+        if "meal_type" in entry and "meal_types" not in entry:
+            entry["meal_types"] = [entry["meal_type"]]
+        return entry
 
-  return None
+    return None
