@@ -1,11 +1,11 @@
 """
 Universal Restaurant Classifier & Google Places Search.
 Features:
+- Strict Breakfast Guard (taverns/pubs ignore generic Google servesBrunch booleans)
 - Clean Brand Name Display (strips location suffixes from card titles)
 - Disambiguation of Middle Eastern Grills (e.g., QBarbeQ -> Mediterranean/Halal)
 - Brand Anchor Priority (Fish & Chicken / Seafood / Burgers / Taverns / Wings)
 - Multi-field review frequency analysis with side-item disambiguation
-- Google Places v1 amenity flags with concept validation
 - Complete dish-to-cuisine probabilistic binding
 """
 
@@ -69,25 +69,13 @@ def determine_service_type(name, primary_type, types, delivery, takeout, dine_in
 
 
 def clean_display_brand_name(raw_name, formatted_address=""):
-    """
-    Cleans raw Google Places titles for card display, converting
-    "Fricker's Centerville" -> "Fricker's"
-    "The Blue Berry Cafe - Bellbrook" -> "The Blue Berry Cafe"
-    while preserving original casing.
-    """
     if not raw_name:
         return ""
 
-    # Strip content in parentheses/brackets: e.g. "Fricker's (Centerville)" -> "Fricker's"
     clean = re.sub(r"[\(\[\{].*?[\)\]\}]", "", raw_name)
-
-    # Split on standard branch delimiters: -, –, —, :, |, /, comma
     clean = re.split(r"[-–—:|/,]", clean)[0].strip()
-
-    # Strip branch store numbers: #12, No. 5, Store 43
     clean = re.sub(r"\b(#|no\.?|store|unit|suite)\s*[\w\d\-]+", "", clean, flags=re.IGNORECASE).strip()
 
-    # Extract geographic words from address to strip trailing city names
     if formatted_address:
         addr_clean = re.sub(r"[^\w\s]", " ", formatted_address.lower())
         geo_tokens = {t for t in addr_clean.split() if len(t) >= 3 and not t.isdigit()}
@@ -278,10 +266,18 @@ def classify_restaurant(
     is_fish_and_chicken = bool(re.search(r"\bfish\s*(&|and|\+)\s*(chicken|grill|chips)\b", name_clean))
     is_seafood_brand = bool(re.search(r"\b(seafood|fish market|crab|lobster|oyster|crawfish|catfish|shrimp)\b", name_clean))
     is_korean_name = bool(re.search(r"\b(korean|k-bbq|kbbq|k\s+bbq|kpot|k-pot|seoul|bulgogi|bibimbap)\b", name_clean))
-    is_breakfast_name = bool(re.search(r"\b(brunch|breakfast|pancake|pancakes|waffle|waffles|crepe|creperie|bagel|bagels)\b", name_clean))
+    
+    # Dedicated Breakfast Concept in Title (e.g. The Brunch Pub, First Watch, Pancake House)
+    is_explicit_breakfast_name = bool(
+        re.search(r"\b(brunch pub|breakfast club|pancake house|waffle house|pancakes|waffles|crepe|creperie|bagel|bagels)\b", name_clean)
+        or (re.search(r"\b(brunch|breakfast)\b", name_clean) and not re.search(r"\b(tavern|taphouse|tap house|alehouse|ale house|sports bar)\b", name_clean))
+    )
+    
     is_pizza_name = bool(re.search(r"\b(pizza|pizzeria|pizzas|calzone)\b", name_clean))
     is_wings_name = bool(re.search(r"\b(wings|wing|tender|tenders|fried chicken|hot chicken|wingstop|roosters|frickers|raising cane|buffalo wild)\b", name_clean))
     is_burger_name = bool(re.search(r"\b(burger|burgers|slider|sliders|smashburger)\b", name_clean))
+    
+    # Tavern / Pub Detection (e.g., Olde Village Tavern, Archer's Tavern, Stone House Tavern)
     is_tavern_name = bool(re.search(r"\b(tavern|pub|taphouse|tap house|alehouse|ale house|beer house|brewhouse|brewery|saloon|bar and grill|bar & grill|sports bar|draft house|beer hall|grille|gastropub)\b", name_clean))
 
     if is_qbarbeq or is_mediterranean_brand:
@@ -302,7 +298,7 @@ def classify_restaurant(
     elif is_korean_name:
         cuisine = "Korean"
         meals.add("K-BBQ & Bulgogi")
-    elif is_breakfast_name:
+    elif is_explicit_breakfast_name:
         cuisine = "Breakfast"
         meals.add("Breakfast & Brunch")
     elif is_pizza_name:
@@ -384,6 +380,9 @@ def classify_restaurant(
 
     for t in types_clean:
         if t in GOOGLE_TYPE_TO_MEAL:
+            # Prevent generic types from polluting taverns with breakfast
+            if GOOGLE_TYPE_TO_MEAL[t] == "Breakfast & Brunch" and is_tavern_name:
+                continue
             meals.add(GOOGLE_TYPE_TO_MEAL[t])
 
     # -------------------------------------------------------------
@@ -433,18 +432,26 @@ def classify_restaurant(
     if re.search(r"\b(empanada|empanadas|arepa|arepas)\b", full_corpus):
         meals.add("Empanadas & Arepas")
 
-    has_genuine_breakfast_items = bool(
-        re.search(r"\b(pancake|pancakes|waffle|waffles|omelet|omelets|eggs benedict|french toast|breakfast sandwich|hash brown|hashbrowns)\b", full_corpus)
-    )
-    is_dedicated_breakfast = cuisine in ["Breakfast", "Cafe"] or serves_breakfast or serves_brunch
+    # -------------------------------------------------------------
+    # STRICT BREAKFAST GUARD:
+    # A tavern, pub, sports bar, or smokehouse NEVER gets "Breakfast & Brunch"
+    # just because Google reports servesBrunch=True or someone mentions a brunch drink.
+    # It requires actual morning foods (pancakes, waffles, omelets, benedict) mentioned in reviews.
+    # -------------------------------------------------------------
+    count_morning_items = len(re.findall(r"\b(pancake|pancakes|waffle|waffles|omelet|omelets|eggs benedict|french toast)\b", full_corpus))
+    is_dedicated_breakfast_concept = cuisine in ["Breakfast", "Cafe"] or is_explicit_breakfast_name
 
-    if cuisine in ["Barbecue", "Steak", "Seafood", "Mediterranean", "Middle Eastern"]:
-        if has_genuine_breakfast_items:
+    if is_dedicated_breakfast_concept:
+        meals.add("Breakfast & Brunch")
+    elif is_tavern_name or cuisine in ["Barbecue", "Steak", "Seafood"]:
+        # Only add if actual morning breakfast foods are repeatedly reviewed
+        if count_morning_items >= 2:
             meals.add("Breakfast & Brunch")
     else:
-        if has_genuine_breakfast_items or (is_dedicated_breakfast and re.search(r"\b(brunch|breakfast|biscuit and gravy)\b", full_corpus)):
+        if count_morning_items >= 1 or ((serves_breakfast or serves_brunch) and re.search(r"\b(breakfast|brunch)\b", full_corpus)):
             meals.add("Breakfast & Brunch")
 
+    # German/European Sausages:
     if re.search(r"\b(bratwurst|brats|schnitzel|kielbasa|weisswurst|currywurst)\b", full_corpus):
         meals.add("Sausages, Brats & Schnitzel")
 
@@ -690,8 +697,6 @@ def fetch_places_cached(api_key, lat, lng, location_name=""):
         reviews_text = " ".join(reviews_snippets)
 
         addr = p.get("formattedAddress", loc_str)
-
-        # Clean display name dynamically: e.g. "Fricker's Centerville" -> "Fricker's"
         clean_name = clean_display_brand_name(raw_display_name, formatted_address=addr)
 
         override = get_override(place_id, clean_name, address=addr)
@@ -738,7 +743,7 @@ def fetch_places_cached(api_key, lat, lng, location_name=""):
 
         all_restaurants.append({
             "place_id": place_id,
-            "name": clean_name,  # Cleaned brand title for card rendering
+            "name": clean_name,
             "cuisine": cuisine,
             "meal_types": meal_types,
             "meal_type": ", ".join(meal_types[:2]),
