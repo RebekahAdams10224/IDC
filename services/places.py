@@ -1,9 +1,10 @@
 """
 Universal Restaurant Classifier & Google Places Search.
 Features:
-- Brand Anchor Priority (Fish & Chicken / Seafood / Burgers / Taverns / Wings)
+- Brand Anchor Priority (BBQ / Fish & Chicken / Seafood / Burgers / Taverns / Wings)
+- Strict context-aware dish disambiguation (e.g. Southern BBQ biscuits != Breakfast)
 - Multi-field review frequency analysis with side-item disambiguation
-- Google Places v1 amenity flags (servesBreakfast, servesBrunch, servesBeer)
+- Google Places v1 amenity flags with concept validation
 - Complete dish-to-cuisine probabilistic binding
 """
 
@@ -170,7 +171,8 @@ CULINARY_LEXICON = {
         "gyro", "gyros", "mediterranean", "greek", "souvlaki", "tzatziki", "pita"
     ],
     "Barbecue": [
-        "smokehouse", "pitmaster", "smoked meats", "rib shack", "brisket", "pulled pork", "barbecue", "bbq"
+        "qbarbeq", "qbarbeque", "smokehouse", "pitmaster", "smoked meats", "rib shack",
+        "brisket", "pulled pork", "barbecue", "barbeque", "bbq", "city barbecue"
     ],
     "Steak": [
         "steakhouse", "chophouse", "prime rib house", "filet mignon", "ribeye steak"
@@ -228,31 +230,39 @@ def classify_restaurant(
 
     # -------------------------------------------------------------
     # STAGE 0: CORE BRAND ANCHORS (Highest Priority)
-    # The official name of the business establishes its anchor identity.
     # -------------------------------------------------------------
-    # 1. Seafood / Fish & Chicken Brands (e.g., Hook Fish and Grill, Shark's Fish & Chicken)
+    # 1. Barbecue / Smokehouse (e.g., QBarbeQ, City Barbeque, Smokin' Jack's)
+    is_bbq_brand = bool(
+        re.search(r"\b(barbeque|barbecue|bbq|smokehouse|pitmaster|rib shack|qbarbeq|qbarbeque)\b", name_clean)
+        and not re.search(r"\b(korean|k-bbq|kbbq|k\s+bbq)\b", name_clean)
+    )
+
+    # 2. Seafood / Fish & Chicken
     is_fish_and_chicken = bool(re.search(r"\bfish\s*(&|and|\+)\s*(chicken|grill|chips)\b", name_clean))
     is_seafood_brand = bool(re.search(r"\b(seafood|fish market|crab|lobster|oyster|crawfish|catfish|shrimp)\b", name_clean))
     
-    # 2. Korean BBQ
+    # 3. Korean BBQ
     is_korean_name = bool(re.search(r"\b(korean|k-bbq|kbbq|k\s+bbq|kpot|k-pot|seoul|bulgogi|bibimbap)\b", name_clean))
     
-    # 3. Dedicated Breakfast / Brunch
+    # 4. Dedicated Breakfast / Brunch
     is_breakfast_name = bool(re.search(r"\b(brunch|breakfast|pancake|pancakes|waffle|waffles|crepe|creperie|bagel|bagels)\b", name_clean))
     
-    # 4. Pizza
+    # 5. Pizza
     is_pizza_name = bool(re.search(r"\b(pizza|pizzeria|pizzas|calzone)\b", name_clean))
     
-    # 5. Wings & Tenders
+    # 6. Wings & Tenders
     is_wings_name = bool(re.search(r"\b(wings|wing|tender|tenders|fried chicken|hot chicken|wingstop|roosters|frickers|raising cane|buffalo wild)\b", name_clean))
     
-    # 6. Burgers
+    # 7. Burgers
     is_burger_name = bool(re.search(r"\b(burger|burgers|slider|sliders|smashburger)\b", name_clean))
     
-    # 7. Taverns, Pubs, Tap Houses
+    # 8. Taverns, Pubs, Tap Houses
     is_tavern_name = bool(re.search(r"\b(tavern|pub|taphouse|tap house|alehouse|ale house|beer house|brewhouse|brewery|saloon|bar and grill|bar & grill|sports bar|draft house|beer hall|grille|gastropub)\b", name_clean))
 
-    if is_fish_and_chicken:
+    if is_bbq_brand:
+        cuisine = "Barbecue"
+        meals.add("BBQ & Smoked")
+    elif is_fish_and_chicken:
         cuisine = "Seafood"
         meals.add("Seafood & Fish")
         meals.add("Wings & Chicken")
@@ -352,7 +362,11 @@ def classify_restaurant(
     # -------------------------------------------------------------
     full_corpus = f"{name_clean} {summary_clean} {reviews_clean}"
 
-    # Seafood & Fish (Explicit, multi-word matching)
+    # Barbecue Smoked Meats
+    if re.search(r"\b(brisket|pulled pork|smoked ribs|rib rack|pork ribs|burnt ends|smokehouse|barbecue|barbeque)\b", full_corpus) or cuisine == "Barbecue":
+        meals.add("BBQ & Smoked")
+
+    # Seafood & Fish
     if re.search(r"\b(fish|seafood|catfish|shrimp|crab|lobster|oysters|oyster|clam|whiting|perch|cod|salmon|calamari|fish and chips|fish sandwich)\b", full_corpus) or cuisine == "Seafood":
         meals.add("Seafood & Fish")
 
@@ -360,7 +374,7 @@ def classify_restaurant(
     if re.search(r"\b(pizza|pizzas|calzone|calzones)\b", full_corpus) or cuisine == "Pizza":
         meals.add("Pizza & Calzones")
 
-    # Pasta & Italian (Strictly only if pasta is mentioned or cuisine is Italian)
+    # Pasta & Italian
     if re.search(r"\b(pasta|spaghetti|lasagna|fettuccine|ravioli|gnocchi|penne|ziti|tortellini)\b", full_corpus) or cuisine == "Italian":
         meals.add("Pasta & Italian")
 
@@ -393,9 +407,23 @@ def classify_restaurant(
     if re.search(r"\b(empanada|empanadas|arepa|arepas)\b", full_corpus):
         meals.add("Empanadas & Arepas")
 
-    # Breakfast
-    if serves_breakfast or serves_brunch or re.search(r"\b(brunch|pancake|pancakes|waffle|waffles|omelet|omelets|benedict|french toast|hash brown|biscuit and gravy)\b", full_corpus):
-        meals.add("Breakfast & Brunch")
+    # -------------------------------------------------------------
+    # Context-Aware Breakfast Detection (Strict)
+    # Exclude Southern BBQ joints from breakfast just because they serve dinner biscuits!
+    # -------------------------------------------------------------
+    has_genuine_breakfast_items = bool(
+        re.search(r"\b(pancake|pancakes|waffle|waffles|omelet|omelets|eggs benedict|french toast|breakfast sandwich|hash brown|hashbrowns)\b", full_corpus)
+    )
+    is_dedicated_breakfast = cuisine in ["Breakfast", "Cafe"] or serves_breakfast or serves_brunch
+
+    # If it's a dedicated BBQ smokehouse, steakhouse, or seafood shack, do NOT tag breakfast
+    # unless they explicitly offer pancakes/waffles/omelets
+    if cuisine in ["Barbecue", "Steak", "Seafood"]:
+        if has_genuine_breakfast_items:
+            meals.add("Breakfast & Brunch")
+    else:
+        if has_genuine_breakfast_items or (is_dedicated_breakfast and re.search(r"\b(brunch|breakfast|biscuit and gravy)\b", full_corpus)):
+            meals.add("Breakfast & Brunch")
 
     # German/European Sausages:
     if re.search(r"\b(bratwurst|brats|schnitzel|kielbasa|weisswurst|currywurst)\b", full_corpus):
@@ -405,7 +433,9 @@ def classify_restaurant(
     # STAGE 8: Bayesian Binding (Dishes reinforce Cuisine if unassigned)
     # -------------------------------------------------------------
     if not cuisine:
-        if "Seafood & Fish" in meals:
+        if "BBQ & Smoked" in meals:
+            cuisine = "Barbecue"
+        elif "Seafood & Fish" in meals:
             cuisine = "Seafood"
         elif "Sushi & Poke" in meals:
             cuisine = "Japanese"
@@ -425,13 +455,12 @@ def classify_restaurant(
             cuisine = "Pizza"
         elif "Gyros & Shawarma" in meals:
             cuisine = "Mediterranean"
-        elif "BBQ & Smoked" in meals:
-            cuisine = "Barbecue"
         else:
             cuisine = "American"
 
     if not meals:
         defaults = {
+            "Barbecue": ["BBQ & Smoked", "Burgers & Sliders"],
             "Seafood": ["Seafood & Fish"],
             "Pizza": ["Pizza & Calzones"],
             "Italian": ["Pasta & Italian"],
@@ -448,7 +477,6 @@ def classify_restaurant(
             "Vietnamese": ["Noodles & Ramen", "Subs & Sandwiches"],
             "Asian": ["Noodles & Ramen", "Curry & Rice"],
             "Mediterranean": ["Gyros & Shawarma", "Falafel & Hummus Bowls"],
-            "Barbecue": ["BBQ & Smoked", "Burgers & Sliders"],
             "Sandwiches": ["Subs & Sandwiches"],
             "Health-Conscious": ["Bowls & Salads", "Coffee & Smoothies"],
             "Steak": ["Steak & Chops"],
