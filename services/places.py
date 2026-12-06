@@ -1,10 +1,10 @@
 """
 Universal Restaurant Classifier & Google Places Search.
 Features:
-- Multi-field term frequency review analyzer (avoids single-word false positives)
+- Brand Anchor Priority (Fish & Chicken / Seafood / Burgers / Taverns / Wings)
+- Multi-field review frequency analysis with side-item disambiguation
 - Google Places v1 amenity flags (servesBreakfast, servesBrunch, servesBeer)
-- Dish-to-Cuisine probabilistic binding (signature dishes automatically reinforce parent cuisine)
-- Universal dynamic brand normalization
+- Complete dish-to-cuisine probabilistic binding
 """
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -111,7 +111,6 @@ GOOGLE_TYPE_TO_MEAL = {
     "cafe": "Coffee & Smoothies",
 }
 
-# High-Weight Culinary Lexicon
 CULINARY_LEXICON = {
     "Middle Eastern": [
         "tashkent", "samarkand", "bukhara", "uzbek", "silk road", "middle eastern",
@@ -177,7 +176,7 @@ CULINARY_LEXICON = {
         "steakhouse", "chophouse", "prime rib house", "filet mignon", "ribeye steak"
     ],
     "Seafood": [
-        "seafood", "fish market", "oyster bar", "crab shack", "lobster pot", "crawfish boil"
+        "seafood", "fish market", "oyster bar", "crab shack", "lobster pot", "crawfish boil", "fried catfish", "fried fish"
     ],
     "Sandwiches": [
         "deli", "sandwiches", "sandwich", "sub shop", "subs", "hoagies", "panini", "cheesesteak"
@@ -195,15 +194,10 @@ CULINARY_LEXICON = {
 
 
 def score_text_frequency(corpus, lexicon):
-    """
-    Computes frequency scores across words in reviews and descriptions.
-    Multi-word terms carry 3x weight; single words carry 1x weight.
-    """
     corpus_clean = f" {corpus.lower()} "
     scores = Counter()
     for category, terms in lexicon.items():
         for term in terms:
-            # Word boundary regex search
             count = len(re.findall(r"\b" + re.escape(term) + r"\b", corpus_clean))
             if count > 0:
                 weight = 3 if " " in term or "-" in term else 1
@@ -233,18 +227,40 @@ def classify_restaurant(
     meals = set()
 
     # -------------------------------------------------------------
-    # STAGE 0A: EXPLICIT BRAND CONCEPTS IN RESTAURANT TITLE
-    # If the owner literally put "Brunch", "Korean BBQ", or "Pizza" in the name,
-    # that is the definitive identity of the restaurant.
+    # STAGE 0: CORE BRAND ANCHORS (Highest Priority)
+    # The official name of the business establishes its anchor identity.
     # -------------------------------------------------------------
+    # 1. Seafood / Fish & Chicken Brands (e.g., Hook Fish and Grill, Shark's Fish & Chicken)
+    is_fish_and_chicken = bool(re.search(r"\bfish\s*(&|and|\+)\s*(chicken|grill|chips)\b", name_clean))
+    is_seafood_brand = bool(re.search(r"\b(seafood|fish market|crab|lobster|oyster|crawfish|catfish|shrimp)\b", name_clean))
+    
+    # 2. Korean BBQ
     is_korean_name = bool(re.search(r"\b(korean|k-bbq|kbbq|k\s+bbq|kpot|k-pot|seoul|bulgogi|bibimbap)\b", name_clean))
+    
+    # 3. Dedicated Breakfast / Brunch
     is_breakfast_name = bool(re.search(r"\b(brunch|breakfast|pancake|pancakes|waffle|waffles|crepe|creperie|bagel|bagels)\b", name_clean))
+    
+    # 4. Pizza
     is_pizza_name = bool(re.search(r"\b(pizza|pizzeria|pizzas|calzone)\b", name_clean))
-    is_burger_name = bool(re.search(r"\b(burger|burgers|slider|sliders|smashburger)\b", name_clean))
+    
+    # 5. Wings & Tenders
     is_wings_name = bool(re.search(r"\b(wings|wing|tender|tenders|fried chicken|hot chicken|wingstop|roosters|frickers|raising cane|buffalo wild)\b", name_clean))
+    
+    # 6. Burgers
+    is_burger_name = bool(re.search(r"\b(burger|burgers|slider|sliders|smashburger)\b", name_clean))
+    
+    # 7. Taverns, Pubs, Tap Houses
     is_tavern_name = bool(re.search(r"\b(tavern|pub|taphouse|tap house|alehouse|ale house|beer house|brewhouse|brewery|saloon|bar and grill|bar & grill|sports bar|draft house|beer hall|grille|gastropub)\b", name_clean))
 
-    if is_korean_name:
+    if is_fish_and_chicken:
+        cuisine = "Seafood"
+        meals.add("Seafood & Fish")
+        meals.add("Wings & Chicken")
+        meals.add("Tenders & Fried Chicken")
+    elif is_seafood_brand:
+        cuisine = "Seafood"
+        meals.add("Seafood & Fish")
+    elif is_korean_name:
         cuisine = "Korean"
         meals.add("K-BBQ & Bulgogi")
     elif is_breakfast_name:
@@ -292,14 +308,12 @@ def classify_restaurant(
 
     # -------------------------------------------------------------
     # STAGE 3: Multi-Review Term Frequency Scoring
-    # If the name is generic, score the full text of customer reviews
     # -------------------------------------------------------------
     combined_text = f"{summary_clean} {reviews_clean}".strip()
     if not cuisine and combined_text:
         review_scores = score_text_frequency(combined_text, CULINARY_LEXICON)
         if review_scores:
             top_c, top_count = review_scores.most_common(1)[0]
-            # Requires at least 2 mentions across reviews to prevent isolated word false positives
             if top_count >= 2:
                 cuisine = top_c
 
@@ -329,7 +343,6 @@ def classify_restaurant(
             cuisine = "American"
             meals.add("Burgers & Sliders")
 
-    # Map Google place type to meal
     for t in types_clean:
         if t in GOOGLE_TYPE_TO_MEAL:
             meals.add(GOOGLE_TYPE_TO_MEAL[t])
@@ -339,22 +352,27 @@ def classify_restaurant(
     # -------------------------------------------------------------
     full_corpus = f"{name_clean} {summary_clean} {reviews_clean}"
 
+    # Seafood & Fish (Explicit, multi-word matching)
+    if re.search(r"\b(fish|seafood|catfish|shrimp|crab|lobster|oysters|oyster|clam|whiting|perch|cod|salmon|calamari|fish and chips|fish sandwich)\b", full_corpus) or cuisine == "Seafood":
+        meals.add("Seafood & Fish")
+
+    # Pizza & Calzones
     if re.search(r"\b(pizza|pizzas|calzone|calzones)\b", full_corpus) or cuisine == "Pizza":
         meals.add("Pizza & Calzones")
 
-    # Pasta & Italian is ONLY added if pasta is explicitly mentioned or cuisine is Italian
+    # Pasta & Italian (Strictly only if pasta is mentioned or cuisine is Italian)
     if re.search(r"\b(pasta|spaghetti|lasagna|fettuccine|ravioli|gnocchi|penne|ziti|tortellini)\b", full_corpus) or cuisine == "Italian":
         meals.add("Pasta & Italian")
 
     if re.search(r"\b(wing|wings|buffalo wings)\b", full_corpus):
         meals.add("Wings & Chicken")
-    if re.search(r"\b(tender|tenders|fried chicken)\b", full_corpus):
+    if re.search(r"\b(tender|tenders|fried chicken|chicken tenders)\b", full_corpus):
         meals.add("Tenders & Fried Chicken")
     if re.search(r"\b(sub|subs|hoagie|hoagies|cheesesteak|panini|sandwich|sandwiches)\b", full_corpus):
         meals.add("Subs & Sandwiches")
-    if re.search(r"\b(burger|burgers|slider|sliders)\b", full_corpus):
+    if re.search(r"\b(burger|burgers|slider|sliders|cheeseburger)\b", full_corpus):
         meals.add("Burgers & Sliders")
-    if re.search(r"\b(steak|steaks|ribeye|prime rib|sirloin|filet mignon|chops)\b", full_corpus):
+    if re.search(r"\b(steak|steaks|ribeye|prime rib|sirloin|filet mignon|chops|pork chops)\b", full_corpus):
         meals.add("Steak & Chops")
     if re.search(r"\b(taco|tacos|burrito|burritos|carnitas|fajitas)\b", full_corpus):
         meals.add("Tacos & Burritos")
@@ -375,7 +393,7 @@ def classify_restaurant(
     if re.search(r"\b(empanada|empanadas|arepa|arepas)\b", full_corpus):
         meals.add("Empanadas & Arepas")
 
-    # Breakfast detection via reviews or Google amenity flag
+    # Breakfast
     if serves_breakfast or serves_brunch or re.search(r"\b(brunch|pancake|pancakes|waffle|waffles|omelet|omelets|benedict|french toast|hash brown|biscuit and gravy)\b", full_corpus):
         meals.add("Breakfast & Brunch")
 
@@ -387,7 +405,9 @@ def classify_restaurant(
     # STAGE 8: Bayesian Binding (Dishes reinforce Cuisine if unassigned)
     # -------------------------------------------------------------
     if not cuisine:
-        if "Sushi & Poke" in meals:
+        if "Seafood & Fish" in meals:
+            cuisine = "Seafood"
+        elif "Sushi & Poke" in meals:
             cuisine = "Japanese"
         elif "Tacos & Burritos" in meals:
             cuisine = "Mexican"
@@ -412,6 +432,7 @@ def classify_restaurant(
 
     if not meals:
         defaults = {
+            "Seafood": ["Seafood & Fish"],
             "Pizza": ["Pizza & Calzones"],
             "Italian": ["Pasta & Italian"],
             "Latin American": ["Empanadas & Arepas", "Steak & Chops"],
@@ -431,7 +452,6 @@ def classify_restaurant(
             "Sandwiches": ["Subs & Sandwiches"],
             "Health-Conscious": ["Bowls & Salads", "Coffee & Smoothies"],
             "Steak": ["Steak & Chops"],
-            "Seafood": ["Seafood & Fish"],
             "Breakfast": ["Breakfast & Brunch"],
             "American": ["Burgers & Sliders", "Wings & Chicken"],
             "Cafe": ["Coffee & Smoothies", "Dessert & Bakery"],
