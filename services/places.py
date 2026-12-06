@@ -1,8 +1,7 @@
 """
 Universal Restaurant Classifier & Google Places Search.
-Combines Scikit-Learn Model Predictions with Inverse-Specificity Lexicons,
-Weighted Evidence Fusion across Restaurant Names (10x), Google Types (8x),
-Editorial Summaries (4x), and Customer Reviews (1x).
+Applies Deterministic Name & Chain Rules first, then cascades to
+Scikit-Learn Model Predictions, Google Types, and Inverse-Specificity Lexicons.
 """
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -17,6 +16,123 @@ from services.routing import extract_core_brand_name
 
 SEARCH_RADIUS_METERS = 45000.0
 MAX_STRAIGHT_LINE_MILES = 28.0
+
+# --------------------------------------------------------------------------
+# 1. HARD DETERMINISTIC RULES (Run before heuristics)
+# --------------------------------------------------------------------------
+
+# Literal cuisine tokens appearing directly in the restaurant's name
+NAME_LITERAL_CUISINES = {
+    r"\bmexican\b": "Mexican",
+    r"\btaqueria\b": "Mexican",
+    r"\bcantina\b": "Mexican",
+    r"\bitalian\b": "Italian",
+    r"\bitaliano\b": "Italian",
+    r"\btrattoria\b": "Italian",
+    r"\bristorante\b": "Italian",
+    r"\bpizzeria\b": "Pizza",
+    r"\bpizza\b": "Pizza",
+    r"\bchinese\b": "Chinese",
+    r"\bdim sum\b": "Chinese",
+    r"\bjapanese\b": "Japanese",
+    r"\bsushi\b": "Japanese",
+    r"\bramen\b": "Japanese",
+    r"\bhibachi\b": "Japanese",
+    r"\bkorean\b": "Korean",
+    r"\bkbbq\b": "Korean",
+    r"\bk-bbq\b": "Korean",
+    r"\bthai\b": "Thai",
+    r"\bvietnamese\b": "Vietnamese",
+    r"\bpho\b": "Vietnamese",
+    r"\bindian\b": "Indian",
+    r"\bcurry house\b": "Indian",
+    r"\bmediterranean\b": "Mediterranean",
+    r"\bgreek\b": "Mediterranean",
+    r"\bmiddle eastern\b": "Middle Eastern",
+    r"\blebanese\b": "Middle Eastern",
+    r"\bturkish\b": "Middle Eastern",
+    r"\bpersian\b": "Middle Eastern",
+    r"\bafghan\b": "Middle Eastern",
+    r"\bseafood\b": "Seafood",
+    r"\bfish market\b": "Seafood",
+    r"\boyster bar\b": "Seafood",
+    r"\bcrab shack\b": "Seafood",
+    r"\bsteakhouse\b": "Steak",
+    r"\bchophouse\b": "Steak",
+    r"\bbarbecue\b": "Barbecue",
+    r"\bbarbeque\b": "Barbecue",
+    r"\bbbq\b": "Barbecue",
+    r"\bsmokehouse\b": "Barbecue",
+    r"\bpitmaster\b": "Barbecue",
+    r"\bdeli\b": "Sandwiches",
+    r"\bsub shop\b": "Sandwiches",
+    r"\bhoagie\b": "Sandwiches",
+    r"\bcoffee\b": "Cafe",
+    r"\broasters\b": "Cafe",
+    r"\bbakery\b": "Cafe",
+    r"\bpancake house\b": "Breakfast",
+    r"\bwaffle house\b": "Breakfast",
+    r"\bbagel\b": "Breakfast",
+    r"\bbiergarten\b": "German/European",
+    r"\bbavarian\b": "German/European",
+    r"\bschnitzel\b": "German/European",
+    r"\bethiopian\b": "African",
+    r"\bjollof\b": "African",
+    r"\bjamaican\b": "Caribbean",
+    r"\bjerk\b": "Caribbean",
+    r"\barepa\b": "Latin American",
+    r"\bempanada\b": "Latin American",
+    r"\bchurrascaria\b": "Latin American",
+}
+
+# Universal National Chains (Worldwide instant classification)
+CANONICAL_BRAND_CUISINES = {
+    # Mexican
+    "taco bell": ("Mexican", ["Tacos & Burritos"]),
+    "chipotle": ("Mexican", ["Tacos & Burritos", "Bowls & Salads"]),
+    "qdoba": ("Mexican", ["Tacos & Burritos", "Bowls & Salads"]),
+    "moe's southwest grill": ("Mexican", ["Tacos & Burritos"]),
+    # Pizza
+    "domino's": ("Pizza", ["Pizza & Calzones"]),
+    "pizza hut": ("Pizza", ["Pizza & Calzones", "Wings & Chicken"]),
+    "little caesars": ("Pizza", ["Pizza & Calzones"]),
+    "papa john's": ("Pizza", ["Pizza & Calzones"]),
+    "marcos pizza": ("Pizza", ["Pizza & Calzones"]),
+    # Sandwiches
+    "subway": ("Sandwiches", ["Subs & Sandwiches"]),
+    "jersey mike's": ("Sandwiches", ["Subs & Sandwiches"]),
+    "jimmy john's": ("Sandwiches", ["Subs & Sandwiches"]),
+    "firehouse subs": ("Sandwiches", ["Subs & Sandwiches"]),
+    "penn station": ("Sandwiches", ["Subs & Sandwiches"]),
+    "charleys cheesesteaks": ("Sandwiches", ["Subs & Sandwiches"]),
+    # Asian / Chinese / Japanese
+    "panda express": ("Chinese", ["Noodles & Ramen", "Curry & Rice"]),
+    # Chicken / Wings (American)
+    "buffalo wild wings": ("American", ["Wings & Chicken", "Burgers & Sliders"]),
+    "wingstop": ("American", ["Wings & Chicken"]),
+    "chick-fil-a": ("American", ["Tenders & Fried Chicken", "Burgers & Sliders"]),
+    "popeyes": ("American", ["Tenders & Fried Chicken", "Wings & Chicken"]),
+    "raising cane's": ("American", ["Tenders & Fried Chicken"]),
+    # Burgers (American)
+    "mcdonald's": ("American", ["Burgers & Sliders"]),
+    "wendy's": ("American", ["Burgers & Sliders"]),
+    "burger king": ("American", ["Burgers & Sliders"]),
+    "five guys": ("American", ["Burgers & Sliders"]),
+    "culver's": ("American", ["Burgers & Sliders"]),
+    # Breakfast & Cafe
+    "starbucks": ("Cafe", ["Coffee & Smoothies", "Dessert & Bakery"]),
+    "dunkin'": ("Cafe", ["Coffee & Smoothies", "Dessert & Bakery"]),
+    "first watch": ("Breakfast", ["Breakfast & Brunch"]),
+    "waffle house": ("Breakfast", ["Breakfast & Brunch"]),
+    "ihop": ("Breakfast", ["Breakfast & Brunch"]),
+    # Steak & Seafood
+    "longhorn steakhouse": ("Steak", ["Steak & Chops"]),
+    "outback steakhouse": ("Steak", ["Steak & Chops"]),
+    "texas roadhouse": ("Steak", ["Steak & Chops"]),
+    "red lobster": ("Seafood", ["Seafood & Fish"]),
+    # Italian
+    "olive garden": ("Italian", ["Pasta & Italian", "Bowls & Salads"]),
+}
 
 
 def haversine_miles(lat1, lon1, lat2, lon2):
@@ -66,7 +182,6 @@ def determine_service_type(name, primary_type, types, delivery, takeout, dine_in
 
 
 def clean_display_brand_name(raw_name, formatted_address=""):
-    """Strips location suffixes from card titles so 'Fricker's Centerville' -> 'Fricker's'."""
     if not raw_name:
         return ""
     clean = re.sub(r"[\(\[\{].*?[\)\]\}]", "", raw_name)
@@ -110,24 +225,6 @@ GOOGLE_TYPE_TO_CUISINE = {
     "sandwich_shop": "Sandwiches",
     "bakery": "Cafe",
     "coffee_shop": "Cafe",
-}
-
-GOOGLE_TYPE_TO_MEAL = {
-    "hamburger_restaurant": "Burgers & Sliders",
-    "pizza_restaurant": "Pizza & Calzones",
-    "sushi_restaurant": "Sushi & Poke",
-    "ramen_restaurant": "Noodles & Ramen",
-    "taco_restaurant": "Tacos & Burritos",
-    "steak_house": "Steak & Chops",
-    "seafood_restaurant": "Seafood & Fish",
-    "sandwich_shop": "Subs & Sandwiches",
-    "barbecue_restaurant": "BBQ & Smoked",
-    "breakfast_restaurant": "Breakfast & Brunch",
-    "brunch_restaurant": "Breakfast & Brunch",
-    "diner": "Breakfast & Brunch",
-    "bakery": "Dessert & Bakery",
-    "coffee_shop": "Coffee & Smoothies",
-    "cafe": "Coffee & Smoothies",
 }
 
 # --------------------------------------------------------------------------
@@ -244,7 +341,6 @@ CUISINE_LEXICON = {
 
 
 def score_text(text, field_multiplier):
-    """Calculates weighted score for text given its field importance."""
     scores = Counter()
     if not text:
         return scores
@@ -255,6 +351,30 @@ def score_text(text, field_multiplier):
             if matches > 0:
                 scores[cuisine] += matches * specificity * field_multiplier
     return scores
+
+
+def apply_deterministic_rules(name, primary_type, types):
+    """
+    Checks explicit, unambiguous rules (brand lookups, name-inclusion,
+    and monoculture Google categories) before running probabilistic checks.
+    """
+    clean_name = name.lower().strip()
+
+    # Rule A: Canonical National / Global Brand Dictionary
+    for brand, (b_cuis, b_meals) in CANONICAL_BRAND_CUISINES.items():
+        if brand in clean_name:
+            return b_cuis, b_meals
+
+    # Rule B: Explicit Cuisine Literal in Restaurant Name
+    for pattern, cuisine_label in NAME_LITERAL_CUISINES.items():
+        if re.search(pattern, clean_name):
+            return cuisine_label, None
+
+    # Rule C: Monoculture Primary Google Types
+    if primary_type == "bakery" or primary_type == "coffee_shop":
+        return "Cafe", ["Coffee & Smoothies", "Dessert & Bakery"]
+
+    return None, None
 
 
 def classify_restaurant(
@@ -270,64 +390,69 @@ def classify_restaurant(
     serves_beer=False
 ):
     """
-    Cascading Ensemble Classifier:
-    1. ML Model Probability Score (Weight: up to 12.0)
-    2. Name Matches (Weight: 10.0)
-    3. Google Primary & Secondary Types (Weight: 8.0 & 4.0)
-    4. Search Intent Provenance (Weight: 6.0)
-    5. Editorial Summaries (Weight: 4.0)
-    6. Customer Reviews (Weight: 1.0)
+    Multi-Tiered Classification Engine:
+    Tier 1: Deterministic Brand & Name-Inclusion Rules
+    Tier 2: ML Model Probability Score (Weight: up to 12.0)
+    Tier 3: Name Matches (Weight: 10.0)
+    Tier 4: Google Primary & Secondary Types (Weight: 8.0 & 4.0)
+    Tier 5: Search Intent Provenance (Weight: 6.0)
+    Tier 6: Editorial Summaries & Customer Reviews
     """
-    evidence = Counter()
-
-    # 1. Scikit-Learn Model Prediction
-    ml_cuisine, ml_conf = predict_from_learned_rules(
-        name,
-        primary_type,
-        types,
-        summary=editorial_summary,
-        reviews_text=reviews_text,
-    )
-    if ml_cuisine:
-        evidence[ml_cuisine] += ml_conf * 12.0
-
-    # 2. Score Restaurant Name
-    evidence.update(score_text(name, field_multiplier=10.0))
-
-    # 3. Score Google Types
-    primary_clean = (primary_type or "").lower()
-    if primary_clean in GOOGLE_TYPE_TO_CUISINE:
-        evidence[GOOGLE_TYPE_TO_CUISINE[primary_clean]] += 8.0
-
-    for t in (types or []):
-        t_clean = t.lower()
-        if t_clean in GOOGLE_TYPE_TO_CUISINE:
-            evidence[GOOGLE_TYPE_TO_CUISINE[t_clean]] += 4.0
-
-    # 4. Search Query Provenance Boost
-    if query_intent:
-        evidence[query_intent] += 6.0
-
-    # 5. Score Google Editorial Summary
-    if editorial_summary and editorial_summary.lower() != "nan":
-        evidence.update(score_text(editorial_summary, field_multiplier=4.0))
-
-    # 6. Score Customer Reviews
-    if reviews_text:
-        evidence.update(score_text(reviews_text, field_multiplier=1.0))
-
-    # Determine Top Scoring Cuisine
-    if evidence:
-        top_cuisine, top_score = evidence.most_common(1)[0]
-        cuisine = top_cuisine if top_score >= 4.0 else "American"
+    # Tier 1: Check Deterministic Rules First
+    det_cuisine, det_meals = apply_deterministic_rules(name, primary_type, types)
+    if det_cuisine:
+        cuisine = det_cuisine
     else:
-        cuisine = "American"
+        # Tier 2 - 6: Cascading Evidence Scoring
+        evidence = Counter()
+
+        # ML Model Prediction
+        ml_cuisine, ml_conf = predict_from_learned_rules(
+            name,
+            primary_type,
+            types,
+            summary=editorial_summary,
+            reviews_text=reviews_text,
+        )
+        if ml_cuisine:
+            evidence[ml_cuisine] += ml_conf * 12.0
+
+        # Score Restaurant Name
+        evidence.update(score_text(name, field_multiplier=10.0))
+
+        # Score Google Types
+        primary_clean = (primary_type or "").lower()
+        if primary_clean in GOOGLE_TYPE_TO_CUISINE:
+            evidence[GOOGLE_TYPE_TO_CUISINE[primary_clean]] += 8.0
+
+        for t in (types or []):
+            t_clean = t.lower()
+            if t_clean in GOOGLE_TYPE_TO_CUISINE:
+                evidence[GOOGLE_TYPE_TO_CUISINE[t_clean]] += 4.0
+
+        # Search Query Provenance Boost
+        if query_intent:
+            evidence[query_intent] += 6.0
+
+        # Score Google Editorial Summary
+        if editorial_summary and editorial_summary.lower() != "nan":
+            evidence.update(score_text(editorial_summary, field_multiplier=4.0))
+
+        # Score Customer Reviews
+        if reviews_text:
+            evidence.update(score_text(reviews_text, field_multiplier=1.0))
+
+        if evidence:
+            top_cuisine, top_score = evidence.most_common(1)[0]
+            cuisine = top_cuisine if top_score >= 4.0 else "American"
+        else:
+            cuisine = "American"
 
     # -------------------------------------------------------------
     # MULTI-TAG DISH EXTRACTION (Independent of Cuisine)
     # -------------------------------------------------------------
     full_text = f" {name.lower()} {(editorial_summary or '').lower()} {(reviews_text or '').lower()} "
-    meals = set()
+    meals = set(det_meals) if det_meals else set()
 
     # Seafood & Fish
     if re.search(r"\b(fish|seafood|catfish|shrimp|crab|lobster|oysters|oyster|clam|whiting|perch|cod|salmon|calamari|fish and chips)\b", full_text) or cuisine == "Seafood":
@@ -401,7 +526,7 @@ def classify_restaurant(
     if cuisine == "Breakfast" or breakfast_words_count >= 2 or (re.search(r"\b(brunch pub|breakfast club|pancake house)\b", name.lower())):
         meals.add("Breakfast & Brunch")
 
-    # Sensible fallbacks if no specific meal parsed
+    # Fallbacks if no specific dishes parsed
     if not meals:
         defaults = {
             "Korean": ["K-BBQ & Bulgogi", "Bowls & Salads"],
