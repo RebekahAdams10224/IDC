@@ -1,6 +1,7 @@
 """
 High-Speed LLM Batch Classification Service.
 Uses structured JSON batching to classify 20-30 restaurants in under a second.
+Includes domain-specific disambiguation rules (e.g. KPOT / Hot Pot -> Korean).
 """
 
 import json
@@ -44,15 +45,9 @@ def save_llm_cache():
 
 
 def batch_classify_with_llm(unclassified_spots, api_key=None):
-    """
-    Takes a list of dicts: [{"id": ..., "name": ..., "type": ..., "summary": ...}]
-    Calls Gemini Flash via REST (no SDK required) with strict JSON output schema.
-    Returns: dict mapping place_id -> {"cuisine": ..., "meal_types": [...]}
-    """
     if not unclassified_spots:
         return {}
 
-    # Prefer GEMINI_API_KEY, fallback to Google Maps key if enabled for Gemini
     key = (
         st.secrets.get("GEMINI_API_KEY")
         or st.secrets.get("GOOGLE_MAPS_API_KEY")
@@ -62,9 +57,8 @@ def batch_classify_with_llm(unclassified_spots, api_key=None):
     if not key:
         return {}
 
-    # Prepare mini payload (keep token count minimal)
     prompt_items = []
-    for s in unclassified_spots[:30]:  # Up to 30 spots per batch
+    for s in unclassified_spots[:30]:
         prompt_items.append({
             "id": s["place_id"],
             "name": s["name"],
@@ -73,7 +67,7 @@ def batch_classify_with_llm(unclassified_spots, api_key=None):
         })
 
     prompt_text = f"""
-You are an expert culinary classifier. Classify each of the following restaurants into exactly ONE cuisine and one or more dish/meal categories.
+You are an expert culinary classifier. Classify each of the following restaurants into exactly ONE cuisine and 1-3 dish/meal categories.
 
 ALLOWED CUISINES:
 {json.dumps(ALL_CUISINES)}
@@ -81,10 +75,16 @@ ALLOWED CUISINES:
 ALLOWED MEAL CATEGORIES:
 {json.dumps(ALL_MEAL_TYPES)}
 
+IMPORTANT DISAMBIGUATION RULES:
+1. "KPOT", "K-Pot", or any place with "Korean BBQ & Hot Pot" MUST be classified as "Korean" cuisine (with meal types: ["K-BBQ & Bulgogi", "Bowls & Salads"]).
+2. Hand-pulled noodles, Lanzhou, or Ramen/Noodle spots: if Chinese origin (e.g. Kung Fu Noodle), use "Chinese"; if Japanese (Tonkotsu/Miso), use "Japanese".
+3. Taquerias, Cantinas, and Birria spots are strictly "Mexican" with ["Tacos & Burritos"].
+4. Central Asian or Silk Road spots (Uzbek, Kazakh, Halal shawarma/plov) should be "Middle Eastern" with ["Gyros & Shawarma"].
+
 Restaurants to classify:
 {json.dumps(prompt_items)}
 
-Respond with a JSON array of objects with the exact schema:
+Respond strictly with a JSON array of objects with the exact schema:
 [
   {{
     "id": "place_id",
@@ -109,15 +109,14 @@ Respond with a JSON array of objects with the exact schema:
         if resp.status_code == 200:
             raw_json = resp.json()["candidates"][0]["content"]["parts"][0]["text"]
             parsed = json.loads(raw_json)
-            
+
             cache = load_llm_cache()
             result_map = {}
             for item in parsed:
                 p_id = item.get("id")
                 cuis = item.get("cuisine")
                 meals = item.get("meal_types", [])
-                
-                # Sanitize against canonical lists
+
                 if cuis in ALL_CUISINES:
                     valid_meals = [m for m in meals if m in ALL_MEAL_TYPES] or ["Burgers & Sliders"]
                     cache[p_id] = {
@@ -125,7 +124,7 @@ Respond with a JSON array of objects with the exact schema:
                         "meal_types": valid_meals
                     }
                     result_map[p_id] = cache[p_id]
-            
+
             save_llm_cache()
             return result_map
     except Exception as e:
