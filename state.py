@@ -1,5 +1,6 @@
 """
 Session state initialization, default values, and navigation history.
+Defaults location mode to '📍 Current Device Location'.
 """
 
 import streamlit as st
@@ -15,8 +16,9 @@ def init_session_state():
     if "history" not in st.session_state:
         st.session_state.history = []
 
+    # Default directly to device GPS
     if "location_mode" not in st.session_state:
-        st.session_state.location_mode = "✏️ Type Address"
+        st.session_state.location_mode = "📍 Current Device Location"
 
     if "single_location_input" not in st.session_state:
         st.session_state.single_location_input = ""
