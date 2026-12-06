@@ -1,7 +1,7 @@
 """
 High-Speed LLM Batch Classification Service.
 Uses structured JSON batching to classify 20-30 restaurants in under a second.
-Includes domain-specific disambiguation rules (e.g. KPOT / Hot Pot -> Korean).
+Includes domain-specific disambiguation rules (e.g. KPOT -> Korean, BIBIBOP -> Asian).
 """
 
 import json
@@ -76,10 +76,11 @@ ALLOWED MEAL CATEGORIES:
 {json.dumps(ALL_MEAL_TYPES)}
 
 CRITICAL DISAMBIGUATION RULES:
-1. "KPOT", "K-Pot", or any restaurant offering "Korean BBQ & Hot Pot" MUST be classified as "Korean" cuisine with meal types: ["K-BBQ & Bulgogi", "Bowls & Salads"].
-2. Hand-pulled noodles, Lanzhou, or Ramen/Noodle spots: if Chinese origin (e.g. Kung Fu Noodle), use "Chinese"; if Japanese (Tonkotsu/Miso), use "Japanese".
-3. Taquerias, Cantinas, and Birria spots are strictly "Mexican" with ["Tacos & Burritos"].
-4. Central Asian or Silk Road spots (Uzbek, Kazakh, Halal shawarma/plov) should be "Middle Eastern" with ["Gyros & Shawarma"].
+1. "BIBIBOP", "BIBIBOP Asian Grill", or bibimbap bowl concepts MUST be classified as "Asian" (or "Korean") with meal types: ["Bowls & Salads", "Noodles & Ramen"]. Never "American".
+2. "KPOT", "K-Pot", or restaurants offering "Korean BBQ & Hot Pot" MUST be classified as "Korean" cuisine with meal types: ["K-BBQ & Bulgogi", "Bowls & Salads"].
+3. Hand-pulled noodles, Lanzhou, or Ramen/Noodle spots: if Chinese origin (e.g. Kung Fu Noodle), use "Chinese"; if Japanese (Tonkotsu/Miso), use "Japanese".
+4. Taquerias, Cantinas, and Birria spots are strictly "Mexican" with ["Tacos & Burritos"].
+5. Central Asian or Silk Road spots (Uzbek, Kazakh, Halal shawarma/plov) should be "Middle Eastern" with ["Gyros & Shawarma"].
 
 Restaurants to classify:
 {json.dumps(prompt_items)}
@@ -118,7 +119,7 @@ Respond strictly with a JSON array of objects with the exact schema:
                 meals = item.get("meal_types", [])
 
                 if cuis in ALL_CUISINES:
-                    valid_meals = [m for m in meals if m in ALL_MEAL_TYPES] or ["Burgers & Sliders"]
+                    valid_meals = [m for m in meals if m in ALL_MEAL_TYPES] or ["Bowls & Salads"]
                     cache[p_id] = {
                         "cuisine": cuis,
                         "meal_types": valid_meals
