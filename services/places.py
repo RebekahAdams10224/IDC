@@ -1,8 +1,8 @@
 """
 Universal Restaurant Classifier & Google Places Search.
 Features:
-- Brand Anchor Priority (BBQ / Fish & Chicken / Seafood / Burgers / Taverns / Wings)
-- Strict context-aware dish disambiguation (e.g. Southern BBQ biscuits != Breakfast)
+- Disambiguation of Middle Eastern Grills (e.g., QBarbeQ -> Mediterranean/Halal)
+- Brand Anchor Priority (Fish & Chicken / Seafood / Burgers / Taverns / Wings)
 - Multi-field review frequency analysis with side-item disambiguation
 - Google Places v1 amenity flags with concept validation
 - Complete dish-to-cuisine probabilistic binding
@@ -113,6 +113,10 @@ GOOGLE_TYPE_TO_MEAL = {
 }
 
 CULINARY_LEXICON = {
+    "Mediterranean": [
+        "gyro", "gyros", "mediterranean", "greek", "souvlaki", "tzatziki", "pita",
+        "falafel", "hummus", "shawarma", "kebab", "kabob", "qbarbeq", "qbarbeque", "q-barbe-q"
+    ],
     "Middle Eastern": [
         "tashkent", "samarkand", "bukhara", "uzbek", "silk road", "middle eastern",
         "halal", "shawarma", "falafel", "kebab", "kabob", "hummus", "lebanese",
@@ -167,11 +171,8 @@ CULINARY_LEXICON = {
     "Italian": [
         "trattoria", "ristorante", "italian", "italiano", "pasta", "lasagna", "spaghetti", "risotto"
     ],
-    "Mediterranean": [
-        "gyro", "gyros", "mediterranean", "greek", "souvlaki", "tzatziki", "pita"
-    ],
     "Barbecue": [
-        "qbarbeq", "qbarbeque", "smokehouse", "pitmaster", "smoked meats", "rib shack",
+        "smokehouse", "pitmaster", "smoked meats", "rib shack",
         "brisket", "pulled pork", "barbecue", "barbeque", "bbq", "city barbecue"
     ],
     "Steak": [
@@ -231,35 +232,47 @@ def classify_restaurant(
     # -------------------------------------------------------------
     # STAGE 0: CORE BRAND ANCHORS (Highest Priority)
     # -------------------------------------------------------------
-    # 1. Barbecue / Smokehouse (e.g., QBarbeQ, City Barbeque, Smokin' Jack's)
+    # 1. Mediterranean / Middle Eastern Barbecue (e.g. QBarbeQ, Q-Barbe-Q, Halal Grills)
+    is_qbarbeq = bool(re.search(r"\b(qbarbeq|qbarbeque|q\s*-\s*barbe\s*-\s*q|q\s+barbe\s+q)\b", name_clean))
+    is_mediterranean_brand = bool(
+        re.search(r"\b(gyro|gyros|mediterranean|greek|souvlaki|pita house|falafel|shawarma)\b", name_clean)
+        or is_qbarbeq
+    )
+
+    # 2. American Barbecue / Smokehouse (Exclude Mediterranean and Korean grills)
     is_bbq_brand = bool(
-        re.search(r"\b(barbeque|barbecue|bbq|smokehouse|pitmaster|rib shack|qbarbeq|qbarbeque)\b", name_clean)
+        re.search(r"\b(barbeque|barbecue|bbq|smokehouse|pitmaster|rib shack|city barbecue)\b", name_clean)
+        and not is_qbarbeq
         and not re.search(r"\b(korean|k-bbq|kbbq|k\s+bbq)\b", name_clean)
     )
 
-    # 2. Seafood / Fish & Chicken
+    # 3. Seafood / Fish & Chicken
     is_fish_and_chicken = bool(re.search(r"\bfish\s*(&|and|\+)\s*(chicken|grill|chips)\b", name_clean))
     is_seafood_brand = bool(re.search(r"\b(seafood|fish market|crab|lobster|oyster|crawfish|catfish|shrimp)\b", name_clean))
     
-    # 3. Korean BBQ
+    # 4. Korean BBQ
     is_korean_name = bool(re.search(r"\b(korean|k-bbq|kbbq|k\s+bbq|kpot|k-pot|seoul|bulgogi|bibimbap)\b", name_clean))
     
-    # 4. Dedicated Breakfast / Brunch
+    # 5. Dedicated Breakfast / Brunch
     is_breakfast_name = bool(re.search(r"\b(brunch|breakfast|pancake|pancakes|waffle|waffles|crepe|creperie|bagel|bagels)\b", name_clean))
     
-    # 5. Pizza
+    # 6. Pizza
     is_pizza_name = bool(re.search(r"\b(pizza|pizzeria|pizzas|calzone)\b", name_clean))
     
-    # 6. Wings & Tenders
+    # 7. Wings & Tenders
     is_wings_name = bool(re.search(r"\b(wings|wing|tender|tenders|fried chicken|hot chicken|wingstop|roosters|frickers|raising cane|buffalo wild)\b", name_clean))
     
-    # 7. Burgers
+    # 8. Burgers
     is_burger_name = bool(re.search(r"\b(burger|burgers|slider|sliders|smashburger)\b", name_clean))
     
-    # 8. Taverns, Pubs, Tap Houses
+    # 9. Taverns, Pubs, Tap Houses
     is_tavern_name = bool(re.search(r"\b(tavern|pub|taphouse|tap house|alehouse|ale house|beer house|brewhouse|brewery|saloon|bar and grill|bar & grill|sports bar|draft house|beer hall|grille|gastropub)\b", name_clean))
 
-    if is_bbq_brand:
+    if is_qbarbeq or is_mediterranean_brand:
+        cuisine = "Mediterranean"
+        meals.add("Gyros & Shawarma")
+        meals.add("Falafel & Hummus Bowls")
+    elif is_bbq_brand:
         cuisine = "Barbecue"
         meals.add("BBQ & Smoked")
     elif is_fish_and_chicken:
@@ -362,8 +375,14 @@ def classify_restaurant(
     # -------------------------------------------------------------
     full_corpus = f"{name_clean} {summary_clean} {reviews_clean}"
 
-    # Barbecue Smoked Meats
-    if re.search(r"\b(brisket|pulled pork|smoked ribs|rib rack|pork ribs|burnt ends|smokehouse|barbecue|barbeque)\b", full_corpus) or cuisine == "Barbecue":
+    # Mediterranean & Middle Eastern Skewers / Gyros / Falafel
+    if re.search(r"\b(gyro|gyros|shawarma|kebab|kabobs|kebab|skewer|skewers|plov|shashlik)\b", full_corpus) or cuisine in ["Mediterranean", "Middle Eastern"]:
+        meals.add("Gyros & Shawarma")
+    if re.search(r"\b(falafel|hummus|tzatziki|baba ganoush|tabbouleh)\b", full_corpus):
+        meals.add("Falafel & Hummus Bowls")
+
+    # Barbecue Smoked Meats (Only if actual smoked meats or BBQ cuisine, not Mediterranean skewers)
+    if (re.search(r"\b(brisket|pulled pork|smoked ribs|rib rack|pork ribs|burnt ends|smokehouse)\b", full_corpus) or cuisine == "Barbecue") and cuisine not in ["Mediterranean", "Middle Eastern"]:
         meals.add("BBQ & Smoked")
 
     # Seafood & Fish
@@ -396,10 +415,6 @@ def classify_restaurant(
         meals.add("Noodles & Ramen")
     if re.search(r"\b(bulgogi|kbbq|k-bbq|korean bbq)\b", full_corpus):
         meals.add("K-BBQ & Bulgogi")
-    if re.search(r"\b(falafel|hummus)\b", full_corpus):
-        meals.add("Falafel & Hummus Bowls")
-    if re.search(r"\b(gyro|gyros|shawarma|kebab|kabob|plov|shashlik)\b", full_corpus):
-        meals.add("Gyros & Shawarma")
     if re.search(r"\b(jerk|jamaican)\b", full_corpus):
         meals.add("Jerk & Caribbean Stews")
     if re.search(r"\b(jollof|injera)\b", full_corpus):
@@ -407,18 +422,13 @@ def classify_restaurant(
     if re.search(r"\b(empanada|empanadas|arepa|arepas)\b", full_corpus):
         meals.add("Empanadas & Arepas")
 
-    # -------------------------------------------------------------
-    # Context-Aware Breakfast Detection (Strict)
-    # Exclude Southern BBQ joints from breakfast just because they serve dinner biscuits!
-    # -------------------------------------------------------------
+    # Breakfast detection:
     has_genuine_breakfast_items = bool(
         re.search(r"\b(pancake|pancakes|waffle|waffles|omelet|omelets|eggs benedict|french toast|breakfast sandwich|hash brown|hashbrowns)\b", full_corpus)
     )
     is_dedicated_breakfast = cuisine in ["Breakfast", "Cafe"] or serves_breakfast or serves_brunch
 
-    # If it's a dedicated BBQ smokehouse, steakhouse, or seafood shack, do NOT tag breakfast
-    # unless they explicitly offer pancakes/waffles/omelets
-    if cuisine in ["Barbecue", "Steak", "Seafood"]:
+    if cuisine in ["Barbecue", "Steak", "Seafood", "Mediterranean", "Middle Eastern"]:
         if has_genuine_breakfast_items:
             meals.add("Breakfast & Brunch")
     else:
@@ -433,7 +443,9 @@ def classify_restaurant(
     # STAGE 8: Bayesian Binding (Dishes reinforce Cuisine if unassigned)
     # -------------------------------------------------------------
     if not cuisine:
-        if "BBQ & Smoked" in meals:
+        if "Gyros & Shawarma" in meals or "Falafel & Hummus Bowls" in meals:
+            cuisine = "Mediterranean"
+        elif "BBQ & Smoked" in meals:
             cuisine = "Barbecue"
         elif "Seafood & Fish" in meals:
             cuisine = "Seafood"
@@ -453,13 +465,13 @@ def classify_restaurant(
             cuisine = "Italian"
         elif "Pizza & Calzones" in meals:
             cuisine = "Pizza"
-        elif "Gyros & Shawarma" in meals:
-            cuisine = "Mediterranean"
         else:
             cuisine = "American"
 
     if not meals:
         defaults = {
+            "Mediterranean": ["Gyros & Shawarma", "Falafel & Hummus Bowls"],
+            "Middle Eastern": ["Gyros & Shawarma", "Falafel & Hummus Bowls"],
             "Barbecue": ["BBQ & Smoked", "Burgers & Sliders"],
             "Seafood": ["Seafood & Fish"],
             "Pizza": ["Pizza & Calzones"],
@@ -468,7 +480,6 @@ def classify_restaurant(
             "African": ["Jollof & African Plates", "Curry & Rice"],
             "Caribbean": ["Jerk & Caribbean Stews", "Wings & Chicken"],
             "Korean": ["K-BBQ & Bulgogi", "Bowls & Salads"],
-            "Middle Eastern": ["Gyros & Shawarma", "Falafel & Hummus Bowls"],
             "German/European": ["Sausages, Brats & Schnitzel", "Subs & Sandwiches"],
             "Mexican": ["Tacos & Burritos"],
             "Japanese": ["Sushi & Poke", "Noodles & Ramen"],
@@ -476,7 +487,6 @@ def classify_restaurant(
             "Thai": ["Noodles & Ramen", "Curry & Rice"],
             "Vietnamese": ["Noodles & Ramen", "Subs & Sandwiches"],
             "Asian": ["Noodles & Ramen", "Curry & Rice"],
-            "Mediterranean": ["Gyros & Shawarma", "Falafel & Hummus Bowls"],
             "Sandwiches": ["Subs & Sandwiches"],
             "Health-Conscious": ["Bowls & Salads", "Coffee & Smoothies"],
             "Steak": ["Steak & Chops"],
@@ -506,11 +516,12 @@ def generate_smart_description(name, cuisine, service_type, rating, reviews, edi
         vibe = "Comfortable, welcoming gathering spot"
 
     specialties = {
+        "Mediterranean": "offering rotisserie shawarma, crisp falafel, gyro platters, and warm pita.",
+        "Middle Eastern": "serving tender rotisserie shawarma, freshly fried falafel, and savory regional plates.",
         "Latin American": "serving authentic regional cuts, savory empanadas, and vibrant South American specialties.",
         "African": "serving fragrant stews, rich jollof rice, and traditional spiced entrees.",
         "Caribbean": "cooking up authentic jerk spices, tender slow-cooked curries, and tropical island flavors.",
         "Korean": "famous for sizzling table barbecue, rich kimchi stews, and savory bibimbap bowls.",
-        "Middle Eastern": "serving tender rotisserie shawarma, freshly fried falafel, and savory regional plates.",
         "German/European": "serving traditional hearty specialties, artisan sausages, and comforting European classics.",
         "Indian": "featuring aromatic curries, clay-oven tandoori classics, and freshly baked naan.",
         "Asian": "serving up bold wok specialties, traditional noodle dishes, and fresh regional plates.",
@@ -519,7 +530,6 @@ def generate_smart_description(name, cuisine, service_type, rating, reviews, edi
         "Thai": "turning out vibrant stir-fries, coconut curries, and authentic pad Thai.",
         "Vietnamese": "famous for fragrant pho noodle soups, crispy spring rolls, and banh mi.",
         "Mexican": "serving sizzled fajitas, street-style tacos, and house-made salsas.",
-        "Mediterranean": "offering rotisserie shawarma, crisp falafel, gyro platters, and warm pita.",
         "Pizza": "firing up crispy thin-crust and hand-tossed specialty pies with premium toppings.",
         "Italian": "crafting house-made pasta sauces, baked entrees, and rustic Italian favorites.",
         "Barbecue": "slow-smoking tender ribs, pulled pork, and hearty homemade barbecue sides.",
@@ -606,7 +616,7 @@ def fetch_places_cached(api_key, lat, lng, location_name=""):
         ("mexican tacos cantina", "Mexican"),
         ("asian sushi ramen thai chinese vietnamese", "Asian"),
         ("korean bbq bulgogi", "Korean"),
-        ("mediterranean gyro greek", "Mediterranean"),
+        ("mediterranean gyro greek falafel shawarma", "Mediterranean"),
         ("middle eastern halal shawarma kebab", "Middle Eastern"),
         ("latin american empanadas arepas", "Latin American"),
         ("african jollof ethiopian", "African"),
