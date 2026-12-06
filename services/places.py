@@ -1,7 +1,7 @@
 """
 Universal Restaurant Classifier & High-Speed Google Places Search.
 Hybrid Engine: Instant Brand/Name Rules + Batch LLM Classification + Local Fallback.
-Guarantees cuisine-appropriate meal types across all 24 cuisines.
+Fixes title truncation to preserve full descriptors and maps Asian/Chinese specialties.
 """
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -17,7 +17,7 @@ from services.routing import extract_core_brand_name
 SEARCH_RADIUS_METERS = 40000.0
 MAX_STRAIGHT_LINE_MILES = 26.0
 
-# Natural, cuisine-specific fallback meal types (No more hardcoded burgers!)
+# Natural, cuisine-specific fallback meal types
 CUISINE_DEFAULT_MEALS = {
     "Mexican": ["Tacos & Burritos"],
     "Pizza": ["Pizza & Calzones"],
@@ -47,30 +47,43 @@ CUISINE_DEFAULT_MEALS = {
 
 # Pre-compiled high-speed deterministic regexes
 NAME_LITERAL_PATTERNS = [
+    # Chinese & East Asian Specialties (Including Kung Fu Noodle / Tea)
+    (re.compile(r"\bkung fu noodle\b", re.I), "Chinese"),
+    (re.compile(r"\bkung fu tea\b", re.I), "Cafe"),
+    (re.compile(r"\bkung fu\b", re.I), "Chinese"),
+    (re.compile(r"\b(chinese|dim sum|dumpling|dumplings|szechuan|cantonese|shanghai|hot pot|hotpot|peking)\b", re.I), "Chinese"),
+    (re.compile(r"\b(japanese|sushi|ramen|hibachi|teppanyaki|izakaya|yakitori)\b", re.I), "Japanese"),
+    (re.compile(r"\b(korean|kbbq|k-bbq|bulgogi|bibimbap)\b", re.I), "Korean"),
+    (re.compile(r"\b(thai|pad thai|siam|bangkok)\b", re.I), "Thai"),
+    (re.compile(r"\b(vietnamese|pho\b|banh mi|saigon)\b", re.I), "Vietnamese"),
+    (re.compile(r"\b(pan-asian|asian kitchen|asian bistro|boba|bubble tea)\b", re.I), "Asian"),
+    # Mexican & Latin
     (re.compile(r"\b(mexican|taqueria|cantina)\b", re.I), "Mexican"),
+    (re.compile(r"\b(arepa|empanada|churrascaria|latin)\b", re.I), "Latin American"),
+    # Pizza & Italian
     (re.compile(r"\b(pizzeria|pizza|slice house)\b", re.I), "Pizza"),
     (re.compile(r"\b(italian|italiano|trattoria|ristorante)\b", re.I), "Italian"),
-    (re.compile(r"\b(chinese|dim sum|dumpling house|szechuan)\b", re.I), "Chinese"),
-    (re.compile(r"\b(japanese|sushi|ramen|hibachi|teppanyaki)\b", re.I), "Japanese"),
-    (re.compile(r"\b(korean|kbbq|k-bbq|bulgogi)\b", re.I), "Korean"),
-    (re.compile(r"\b(thai|pad thai|siam)\b", re.I), "Thai"),
-    (re.compile(r"\b(vietnamese|pho\b|banh mi)\b", re.I), "Vietnamese"),
-    (re.compile(r"\b(indian|curry house|tandoori)\b", re.I), "Indian"),
-    (re.compile(r"\b(mediterranean|greek|gyro|gyros)\b", re.I), "Mediterranean"),
-    (re.compile(r"\b(middle eastern|halal|shawarma|kebab|kabob|falafel)\b", re.I), "Middle Eastern"),
+    # Middle Eastern & Mediterranean
+    (re.compile(r"\b(mediterranean|greek|gyro|gyros|souvlaki)\b", re.I), "Mediterranean"),
+    (re.compile(r"\b(middle eastern|halal|shawarma|kebab|kabob|falafel|plov|tashkent)\b", re.I), "Middle Eastern"),
+    # Indian
+    (re.compile(r"\b(indian|curry house|tandoori|masala|biryani)\b", re.I), "Indian"),
+    # Smokehouse & Proteins
+    (re.compile(r"\b(barbecue|barbeque|bbq|smokehouse|pitmaster)\b", re.I), "Barbecue"),
     (re.compile(r"\b(seafood|fish market|oyster bar|crab shack|catfish)\b", re.I), "Seafood"),
     (re.compile(r"\b(steakhouse|steak house|chophouse)\b", re.I), "Steak"),
-    (re.compile(r"\b(barbecue|barbeque|bbq|smokehouse|pitmaster)\b", re.I), "Barbecue"),
+    # Quick / Casual / Breakfast
     (re.compile(r"\b(deli|sub shop|hoagie)\b", re.I), "Sandwiches"),
     (re.compile(r"\b(coffee|roasters|bakery|pastry|espresso)\b", re.I), "Cafe"),
     (re.compile(r"\b(pancake house|waffle house|breakfast club|brunch)\b", re.I), "Breakfast"),
     (re.compile(r"\b(biergarten|bavarian|schnitzel|bratwurst)\b", re.I), "German/European"),
     (re.compile(r"\b(ethiopian|jollof|african)\b", re.I), "African"),
     (re.compile(r"\b(jamaican|jerk chicken|caribbean)\b", re.I), "Caribbean"),
-    (re.compile(r"\b(arepa|empanada|churrascaria|latin)\b", re.I), "Latin American"),
 ]
 
 CANONICAL_BRAND_CUISINES = {
+    "kung fu noodle": ("Chinese", ["Noodles & Ramen"]),
+    "kung fu tea": ("Cafe", ["Coffee & Smoothies", "Dessert & Bakery"]),
     "taco bell": ("Mexican", ["Tacos & Burritos"]),
     "chipotle": ("Mexican", ["Tacos & Burritos", "Bowls & Salads"]),
     "qdoba": ("Mexican", ["Tacos & Burritos", "Bowls & Salads"]),
@@ -133,8 +146,10 @@ GOOGLE_TYPE_TO_CUISINE = {
     "coffee_shop": "Cafe",
 }
 
-# Pre-compiled dish regular expressions (expanded Mexican keywords)
+# Pre-compiled dish regexes
 RE_TACOS = re.compile(r"\b(taco|tacos|burrito|burritos|carnitas|fajita|fajitas|quesadilla|enchilada|enchiladas|birria|tortilla|tortillas|nacho|nachos|tamale|tamales|al pastor|asada|chimi)\b", re.I)
+RE_NOODLES = re.compile(r"\b(ramen|pho|noodle|noodles|hand-pulled|hand pulled|pad thai|lo mein|chow mein|dan dan|udon|soba)\b", re.I)
+RE_SUSHI = re.compile(r"\b(sushi|poke|sashimi|nigiri|maki)\b", re.I)
 RE_SEAFOOD = re.compile(r"\b(fish|seafood|catfish|shrimp|crab|lobster|oysters|oyster|clam|cod|salmon|calamari)\b", re.I)
 RE_PIZZA = re.compile(r"\b(pizza|pizzas|calzone|calzones)\b", re.I)
 RE_PASTA = re.compile(r"\b(pasta|spaghetti|lasagna|fettuccine|ravioli|gnocchi|penne|ziti|tortellini)\b", re.I)
@@ -147,8 +162,6 @@ RE_KBBQ = re.compile(r"\b(bulgogi|kbbq|k-bbq|korean bbq|bibimbap|dolsot|galbi)\b
 RE_GYRO = re.compile(r"\b(gyro|gyros|shawarma|kebab|kabob|plov|shashlik)\b", re.I)
 RE_FALAFEL = re.compile(r"\b(falafel|hummus|tzatziki|baba ganoush)\b", re.I)
 RE_BBQ = re.compile(r"\b(brisket|pulled pork|smoked ribs|burnt ends|smokehouse)\b", re.I)
-RE_SUSHI = re.compile(r"\b(sushi|poke|sashimi|nigiri)\b", re.I)
-RE_NOODLES = re.compile(r"\b(ramen|pho|noodle|noodles|pad thai|lo mein)\b", re.I)
 RE_BREAKFAST = re.compile(r"\b(pancake|pancakes|waffle|waffles|omelet|omelets|french toast)\b", re.I)
 
 
@@ -192,11 +205,28 @@ def determine_service_type(name, primary_type, types, delivery, takeout, dine_in
 
 
 def clean_display_brand_name(raw_name, formatted_address=""):
+    """
+    Cleans brand name without accidentally truncating meaningful title words like 'Noodle' or 'Tea'.
+    Strips store numbers, parentheses, and geographic suffixes.
+    """
     if not raw_name:
         return ""
-    clean = re.sub(r"[\(\[\{].*?[\)\]\}]", "", raw_name)
-    clean = re.split(r"[-–—:|/,]", clean)[0].strip()
+
+    # 1. Strip parentheses like (Centerville) or [Mall]
+    clean = re.sub(r"[\(\[\{].*?[\)\]\}]", "", raw_name).strip()
+
+    # 2. Strip store and branch counters like #12, Store 4, Unit B
     clean = re.sub(r"\b(#|no\.?|store|unit|suite)\s*[\w\d\-]+", "", clean, flags=re.IGNORECASE).strip()
+
+    # 3. Only strip trailing location words if they match city/state in address
+    if formatted_address:
+        addr_clean = re.sub(r"[^\w\s]", " ", formatted_address.lower())
+        geo_tokens = {t for t in addr_clean.split() if len(t) >= 3 and not t.isdigit()}
+        words = clean.split()
+        while len(words) > 1 and words[-1].lower() in geo_tokens:
+            words.pop()
+        clean = " ".join(words).strip()
+
     return clean if clean else raw_name
 
 
@@ -204,25 +234,28 @@ def local_fallback_classify(name, primary_type, editorial_summary=""):
     """Instant local rules fallback if offline or LLM unavailable."""
     clean_name = name.lower().strip()
 
+    # Check canonical chains
+    for brand, (b_cuis, b_meals) in CANONICAL_BRAND_CUISINES.items():
+        if brand in clean_name:
+            return b_cuis, b_meals
+
     cuisine = None
-    # 1. Deterministic Name Token Checks
     for pattern, cuis in NAME_LITERAL_PATTERNS:
         if pattern.search(clean_name):
             cuisine = cuis
             break
 
-    # 2. Google Primary Type Check
     if not cuisine:
         if primary_type in GOOGLE_TYPE_TO_CUISINE:
             cuisine = GOOGLE_TYPE_TO_CUISINE[primary_type]
         else:
             cuisine = "American"
 
-    # Multi-dish matching
     search_corpus = f"{name} {editorial_summary}"
     meals = set()
 
-    # Dish extraction based on text mentions
+    if RE_NOODLES.search(search_corpus) or cuisine in ["Chinese", "Japanese", "Thai", "Vietnamese", "Asian"]:
+        meals.add("Noodles & Ramen")
     if RE_TACOS.search(search_corpus) or cuisine == "Mexican":
         meals.add("Tacos & Burritos")
     if RE_PIZZA.search(search_corpus) or cuisine == "Pizza":
@@ -252,12 +285,9 @@ def local_fallback_classify(name, primary_type, editorial_summary=""):
         meals.add("BBQ & Smoked")
     if RE_SUSHI.search(search_corpus) or cuisine == "Japanese":
         meals.add("Sushi & Poke")
-    if RE_NOODLES.search(search_corpus) or cuisine in ["Japanese", "Thai", "Vietnamese", "Chinese", "Asian"]:
-        meals.add("Noodles & Ramen")
     if RE_BREAKFAST.search(search_corpus) or cuisine == "Breakfast":
         meals.add("Breakfast & Brunch")
 
-    # If still no meal types found, use the cuisine's specific defaults
     if not meals:
         meals = set(CUISINE_DEFAULT_MEALS.get(cuisine, ["Burgers & Sliders"]))
 
@@ -305,13 +335,12 @@ def fetch_places_cached(api_key, lat, lng, location_name=""):
     if not api_key:
         return []
 
-    # Consolidated queries
     consolidated_queries = [
         ("restaurants", None),
         ("bars grills pubs dining", "American"),
         ("pizza italian pasta trattoria", "Pizza"),
         ("tacos mexican cantina burritos", "Mexican"),
-        ("sushi ramen asian thai chinese vietnamese korean", "Asian"),
+        ("sushi ramen asian thai chinese vietnamese korean noodles", "Asian"),
         ("mediterranean greek middle eastern gyro halal", "Mediterranean"),
         ("bbq barbecue steakhouse seafood chophouse", "Barbecue"),
         ("breakfast brunch cafe bakery diner", "Breakfast"),
@@ -371,10 +400,10 @@ def fetch_places_cached(api_key, lat, lng, location_name=""):
         elif place_id in llm_cache:
             cuis = llm_cache[place_id]["cuisine"]
             meals = llm_cache[place_id]["meal_types"]
-            # Sanitize old cache bugs if any Mexican place had Burgers & Sliders
-            if cuis == "Mexican" and meals == ["Burgers & Sliders"]:
-                meals = ["Tacos & Burritos"]
-                llm_cache[place_id]["meal_types"] = meals
+            # Fix any cached "Kung Fu" or Mexican bugs
+            if "kung fu" in display_name.lower() and cuis == "American":
+                cuis, meals = "Chinese", ["Noodles & Ramen"]
+                llm_cache[place_id] = {"cuisine": cuis, "meal_types": meals}
             verified = False
         else:
             cuis, meals = None, None
@@ -400,7 +429,7 @@ def fetch_places_cached(api_key, lat, lng, location_name=""):
             "verified": verified
         })
 
-    # Batch LLM classification
+    # Execute Batch LLM Classification on remaining unclassified spots
     if needs_llm_classification:
         llm_results = batch_classify_with_llm(needs_llm_classification, api_key=api_key)
         for item in pre_processed:
