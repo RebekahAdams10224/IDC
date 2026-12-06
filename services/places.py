@@ -1,8 +1,8 @@
 """
 Universal Restaurant Classifier & High-Speed Google Places Search.
 Hybrid Engine: Instant Brand/Name Rules + Batch LLM Classification + Local Fallback.
-Fixes Asian cuisine extraction (e.g. Sky Asian Cuisine), maps pan-Asian titles,
-and auto-sanitizes previously misclassified cache entries.
+Maps Breakfast & Brunch institutions (like The Blueberry Cafe), handles pan-Asian,
+K-BBQ, and auto-sanitizes previously misclassified cache entries.
 """
 
 from concurrent.futures import ThreadPoolExecutor, as_completed
@@ -48,6 +48,8 @@ CUISINE_DEFAULT_MEALS = {
 
 # Pre-compiled high-speed deterministic regexes
 NAME_LITERAL_PATTERNS = [
+    # Breakfast & Brunch (Includes Blueberry Cafe, Diners, Pancake Houses)
+    (re.compile(r"\b(blueberry cafe|pancake|pancakes|waffle|waffles|breakfast|brunch|omelet|omelette|crepe|creperie|biscuit|biscuits|bagel|bagels|diner)\b", re.I), "Breakfast"),
     # Asian General & Pan-Asian (Catches "Sky Asian Cuisine", "Asian Grill", etc.)
     (re.compile(r"\b(asian cuisine|asian bistro|asian kitchen|asian grill|asian garden|asian palace|pan-asian|asian|boba|bubble tea)\b", re.I), "Asian"),
     # Asian Bowls & Korean
@@ -77,16 +79,23 @@ NAME_LITERAL_PATTERNS = [
     (re.compile(r"\b(barbecue|barbeque|bbq|smokehouse|pitmaster)\b", re.I), "Barbecue"),
     (re.compile(r"\b(seafood|fish market|oyster bar|crab shack|catfish)\b", re.I), "Seafood"),
     (re.compile(r"\b(steakhouse|steak house|chophouse)\b", re.I), "Steak"),
-    # Quick / Casual / Breakfast
+    # Quick / Casual / Bakery
     (re.compile(r"\b(deli|sub shop|hoagie)\b", re.I), "Sandwiches"),
     (re.compile(r"\b(coffee|roasters|bakery|pastry|espresso)\b", re.I), "Cafe"),
-    (re.compile(r"\b(pancake house|waffle house|breakfast club|brunch)\b", re.I), "Breakfast"),
     (re.compile(r"\b(biergarten|bavarian|schnitzel|bratwurst)\b", re.I), "German/European"),
     (re.compile(r"\b(ethiopian|jollof|african)\b", re.I), "African"),
     (re.compile(r"\b(jamaican|jerk chicken|caribbean)\b", re.I), "Caribbean"),
 ]
 
 CANONICAL_BRAND_CUISINES = {
+    # Breakfast Local & National
+    "blueberry cafe": ("Breakfast", ["Breakfast & Brunch"]),
+    "the blueberry cafe": ("Breakfast", ["Breakfast & Brunch"]),
+    "first watch": ("Breakfast", ["Breakfast & Brunch"]),
+    "waffle house": ("Breakfast", ["Breakfast & Brunch"]),
+    "ihop": ("Breakfast", ["Breakfast & Brunch"]),
+    "another broken egg": ("Breakfast", ["Breakfast & Brunch"]),
+    "original pancake house": ("Breakfast", ["Breakfast & Brunch"]),
     # Asian Specialties
     "sky asian cuisine": ("Asian", ["Sushi & Poke", "Noodles & Ramen"]),
     "bibibop": ("Asian", ["Bowls & Salads", "Noodles & Ramen"]),
@@ -124,12 +133,9 @@ CANONICAL_BRAND_CUISINES = {
     "burger king": ("American", ["Burgers & Sliders"]),
     "five guys": ("American", ["Burgers & Sliders"]),
     "culver's": ("American", ["Burgers & Sliders"]),
-    # Cafe & Breakfast
+    # Cafe
     "starbucks": ("Cafe", ["Coffee & Smoothies", "Dessert & Bakery"]),
     "dunkin'": ("Cafe", ["Coffee & Smoothies", "Dessert & Bakery"]),
-    "first watch": ("Breakfast", ["Breakfast & Brunch"]),
-    "waffle house": ("Breakfast", ["Breakfast & Brunch"]),
-    "ihop": ("Breakfast", ["Breakfast & Brunch"]),
     # Steak & Seafood
     "longhorn steakhouse": ("Steak", ["Steak & Chops"]),
     "outback steakhouse": ("Steak", ["Steak & Chops"]),
@@ -140,6 +146,9 @@ CANONICAL_BRAND_CUISINES = {
 }
 
 GOOGLE_TYPE_TO_CUISINE = {
+    "breakfast_restaurant": "Breakfast",
+    "brunch_restaurant": "Breakfast",
+    "diner": "Breakfast",
     "mexican_restaurant": "Mexican",
     "tex_mex_restaurant": "Mexican",
     "taco_restaurant": "Mexican",
@@ -167,6 +176,7 @@ GOOGLE_TYPE_TO_CUISINE = {
 }
 
 # Pre-compiled dish regexes
+RE_BREAKFAST = re.compile(r"\b(pancake|pancakes|waffle|waffles|omelet|omelets|french toast|hash browns|skillet|muffin|muffins|eggs benedict|crepe|crepes)\b", re.I)
 RE_BOWLS = re.compile(r"\b(grain bowl|rice bowl|salad bowl|bibimbap|bibibop|poke bowl|acai bowl)\b", re.I)
 RE_TACOS = re.compile(r"\b(taco|tacos|burrito|burritos|carnitas|fajita|fajitas|quesadilla|enchilada|enchiladas|birria|tortilla|tortillas|nacho|nachos|tamale|tamales|al pastor|asada|chimi)\b", re.I)
 RE_NOODLES = re.compile(r"\b(ramen|pho|noodle|noodles|hand-pulled|hand pulled|pad thai|lo mein|chow mein|dan dan|udon|soba)\b", re.I)
@@ -183,7 +193,6 @@ RE_KBBQ = re.compile(r"\b(kpot|k-pot|bulgogi|kbbq|k-bbq|korean bbq|bibimbap|dols
 RE_GYRO = re.compile(r"\b(gyro|gyros|shawarma|kebab|kabob|plov|shashlik)\b", re.I)
 RE_FALAFEL = re.compile(r"\b(falafel|hummus|tzatziki|baba ganoush)\b", re.I)
 RE_BBQ = re.compile(r"\b(brisket|pulled pork|smoked ribs|burnt ends|smokehouse)\b", re.I)
-RE_BREAKFAST = re.compile(r"\b(pancake|pancakes|waffle|waffles|omelet|omelets|french toast)\b", re.I)
 
 
 def haversine_miles(lat1, lon1, lat2, lon2):
@@ -266,6 +275,8 @@ def local_fallback_classify(name, primary_type, editorial_summary=""):
     search_corpus = f"{name} {editorial_summary}"
     meals = set()
 
+    if RE_BREAKFAST.search(search_corpus) or cuisine == "Breakfast":
+        meals.add("Breakfast & Brunch")
     if RE_SUSHI.search(search_corpus) or cuisine == "Japanese":
         meals.add("Sushi & Poke")
     if RE_NOODLES.search(search_corpus) or cuisine in ["Chinese", "Japanese", "Thai", "Vietnamese", "Asian"]:
@@ -299,8 +310,6 @@ def local_fallback_classify(name, primary_type, editorial_summary=""):
         meals.add("Falafel & Hummus Bowls")
     if RE_BBQ.search(search_corpus) or cuisine == "Barbecue":
         meals.add("BBQ & Smoked")
-    if RE_BREAKFAST.search(search_corpus) or cuisine == "Breakfast":
-        meals.add("Breakfast & Brunch")
 
     if not meals:
         meals = set(CUISINE_DEFAULT_MEALS.get(cuisine, ["Burgers & Sliders"]))
@@ -417,7 +426,11 @@ def fetch_places_cached(api_key, lat, lng, location_name=""):
             meals = llm_cache[place_id]["meal_types"]
 
             # Auto-sanitize any past misclassifications in cache
-            if "asian" in lower_name and cuis == "American":
+            if "blueberry cafe" in lower_name:
+                cuis = "Breakfast"
+                meals = ["Breakfast & Brunch"]
+                llm_cache[place_id] = {"cuisine": cuis, "meal_types": meals}
+            elif "asian" in lower_name and cuis == "American":
                 cuis = "Asian"
                 llm_cache[place_id] = {"cuisine": cuis, "meal_types": meals}
             elif "bibibop" in lower_name:
