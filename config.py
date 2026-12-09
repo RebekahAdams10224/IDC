@@ -143,48 +143,40 @@ GLOBAL_CSS = """
     }
 
     /* ------------------------------------------------------------- */
-    /* SERVICE CHECKBOXES: RESPONSIVE 50/50 ROW (NO CLIPPING/STACKING)*/
+    /* SERVICE CHECKBOXES: CLEAN RESPONSIVE FIT                     */
     /* ------------------------------------------------------------- */
     div[data-testid="stHorizontalBlock"]:has(div[data-testid="stCheckbox"]) {
         display: flex !important;
         flex-direction: row !important;
         flex-wrap: nowrap !important;
         align-items: center !important;
-        justify-content: space-between !important;
-        gap: 6px !important;
+        justify-content: flex-start !important;
+        gap: 8px !important;
         width: 100% !important;
-        margin-bottom: 4px !important;
+        margin-bottom: 6px !important;
     }
 
     div[data-testid="stHorizontalBlock"]:has(div[data-testid="stCheckbox"]) > div[data-testid="column"] {
         flex: 1 1 50% !important;
         min-width: 0 !important;
-        max-width: 50% !important;
         width: 50% !important;
-    }
-
-    div[data-testid="stHorizontalBlock"]:has(div[data-testid="stCheckbox"]) div[data-testid="stCheckbox"] {
-        width: 100% !important;
-        min-width: 0 !important;
     }
 
     div[data-testid="stHorizontalBlock"]:has(div[data-testid="stCheckbox"]) label {
         display: flex !important;
         align-items: center !important;
         gap: 6px !important;
-        margin: 0 !important;
         padding: 0 !important;
+        margin: 0 !important;
         width: 100% !important;
-        min-width: 0 !important;
     }
 
     div[data-testid="stHorizontalBlock"]:has(div[data-testid="stCheckbox"]) label p {
-        font-size: 0.83rem !important;
+        font-size: 0.88rem !important;
         font-weight: 500 !important;
-        white-space: nowrap !important;
-        overflow: hidden !important;
-        text-overflow: ellipsis !important;
         margin: 0 !important;
+        white-space: normal !important;
+        line-height: 1.2 !important;
     }
 
     div[data-testid="stRadio"], 
