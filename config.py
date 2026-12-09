@@ -178,5 +178,11 @@ GLOBAL_CSS = """
         color: #0f172a;
         border: 1px solid #e2e8f0;
     }
+    .badge-advantage {
+        background-color: #ecfdf5;
+        color: #047857;
+        border: 1px solid #a7f3d0;
+        font-weight: 600;
+    }
 </style>
 """
