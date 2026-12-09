@@ -72,9 +72,9 @@ PRICE_HIERARCHY = ["$", "$$", "$$$", "$$$$"]
 GLOBAL_CSS = """
 <style>
     .block-container {
-        padding-top: 2.2rem !important;
+        padding-top: 2.8rem !important;
         padding-bottom: 2rem !important;
-        max-width: 860px !important;
+        max-width: 480px;
         margin: auto;
     }
 
@@ -87,14 +87,14 @@ GLOBAL_CSS = """
     /* Uniform Action Buttons */
     .stButton>button:not([key*="_btn_back"]):not([key*="_btn_home"]):not([key*="nav_"]) {
         border-radius: 14px !important;
-        height: 3.3rem !important;
-        min-height: 3.3rem !important;
-        font-size: 1.05rem !important;
+        height: 3.2rem !important;
+        min-height: 3.2rem !important;
+        font-size: 1.02rem !important;
         font-weight: 600 !important;
         box-shadow: 0 3px 10px rgba(0,0,0,0.06) !important;
         transition: all 0.12s ease !important;
         width: 100% !important;
-        margin-top: 8px !important;
+        margin-top: 6px !important;
         display: flex !important;
         align-items: center !important;
         justify-content: center !important;
@@ -158,57 +158,25 @@ GLOBAL_CSS = """
         box-shadow: 0 4px 15px rgba(0,0,0,0.04);
         margin-bottom: 12px;
     }
-
-    /* Spacious Fixed-Grid Duel Card */
-    .food-duel-card {
-        background: #ffffff;
-        border-radius: 20px;
-        padding: 20px;
-        border: 1px solid #edeef0;
-        box-shadow: 0 5px 18px rgba(0,0,0,0.05);
-        box-sizing: border-box !important;
-        display: flex;
-        flex-direction: column;
-        justify-content: flex-start;
-        margin-bottom: 6px;
-    }
-
     .badge {
         display: inline-block;
         padding: 4px 10px;
-        border-radius: 7px;
+        border-radius: 8px;
         font-size: 0.78rem;
         font-weight: 600;
-        line-height: 1.3;
-        margin-right: 5px;
+        margin-right: 4px;
         margin-bottom: 4px;
-        background-color: #f1f5f9;
-        color: #475569;
-        vertical-align: middle;
-        white-space: nowrap;
+        background-color: #f0f2f5;
+        color: #4b5563;
     }
     .badge-primary {
         background-color: #eff6ff;
         color: #2563eb;
     }
     .badge-meal {
-        background-color: #f8fafc;
+        background-color: #f1f5f9;
         color: #0f172a;
         border: 1px solid #e2e8f0;
-    }
-
-    /* Comparison Advantage Badges */
-    .badge-win {
-        background: #ecfdf5;
-        color: #047857;
-        border: 1px solid #a7f3d0;
-        font-weight: 700;
-    }
-    .badge-diff {
-        background: #eff6ff;
-        color: #1d4ed8;
-        border: 1px solid #bfdbfe;
-        font-weight: 700;
     }
 </style>
 """
