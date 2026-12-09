@@ -72,7 +72,7 @@ PRICE_HIERARCHY = ["$", "$$", "$$$", "$$$$"]
 GLOBAL_CSS = """
 <style>
     .block-container {
-        padding-top: 2.4rem !important;
+        padding-top: 2.2rem !important;
         padding-bottom: 2rem !important;
         max-width: 760px;
         margin: auto;
@@ -87,8 +87,8 @@ GLOBAL_CSS = """
     /* Uniform Action Buttons */
     .stButton>button:not([key*="_btn_back"]):not([key*="_btn_home"]):not([key*="nav_"]) {
         border-radius: 14px !important;
-        height: 3.2rem !important;
-        min-height: 3.2rem !important;
+        height: 3.1rem !important;
+        min-height: 3.1rem !important;
         font-size: 1.02rem !important;
         font-weight: 600 !important;
         box-shadow: 0 3px 10px rgba(0,0,0,0.06) !important;
@@ -159,31 +159,31 @@ GLOBAL_CSS = """
         margin-bottom: 12px;
     }
 
-    /* Pixel-Identical Duel Card Dimensions */
+    /* Tight, Pixel-Identical Duel Card Baseline */
     .food-duel-card {
         background: #ffffff;
-        border-radius: 18px;
-        padding: 16px;
+        border-radius: 16px;
+        padding: 13px 14px;
         border: 1px solid #edeef0;
         box-shadow: 0 4px 15px rgba(0,0,0,0.04);
-        height: 310px !important;
+        height: 245px !important;
         box-sizing: border-box !important;
         overflow: hidden !important;
         display: flex;
         flex-direction: column;
         justify-content: flex-start;
-        margin-bottom: 8px;
+        margin-bottom: 6px;
     }
 
     .badge {
         display: inline-block;
-        padding: 4px 8px;
-        border-radius: 8px;
-        font-size: 0.76rem;
+        padding: 3px 7px;
+        border-radius: 6px;
+        font-size: 0.74rem;
         font-weight: 600;
         line-height: 1.25;
         margin-right: 4px;
-        margin-bottom: 4px;
+        margin-bottom: 3px;
         background-color: #f0f2f5;
         color: #4b5563;
         vertical-align: middle;
