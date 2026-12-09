@@ -72,7 +72,7 @@ PRICE_HIERARCHY = ["$", "$$", "$$$", "$$$$"]
 GLOBAL_CSS = """
 <style>
     .block-container {
-        padding-top: 2.8rem !important;
+        padding-top: 2.2rem !important;
         padding-bottom: 2rem !important;
         max-width: 480px;
         margin: auto;
@@ -103,93 +103,62 @@ GLOBAL_CSS = """
         transform: scale(0.97) !important;
     }
 
-    /* Borderless Navigation Header Buttons (Home, Back, Feedback) */
-    button[key*="_btn_back"],
-    button[key*="_btn_home"],
-    button[key*="_btn_feedback"],
-    button[key*="nav_home_"],
-    button[key*="nav_feedback_"],
-    button[key*="nav_"] {
-        height: 32px !important;
-        width: 32px !important;
-        min-height: 32px !important;
-        min-width: 32px !important;
-        padding: 0 !important;
-        margin: 0 !important;
+    /* ------------------------------------------------------------- */
+    /* SINGLE-ROW UNIFIED NAVBAR: ZERO COLUMNS, CANNOT STACK         */
+    /* ------------------------------------------------------------- */
+    .nav-single-bar {
+        width: 100% !important;
         margin-bottom: 8px !important;
+    }
+
+    /* Push the last item (Feedback) all the way to the right */
+    .nav-single-bar div[data-testid="stSegmentedControl"] {
+        display: flex !important;
+        flex-direction: row !important;
+        flex-wrap: nowrap !important;
+        align-items: center !important;
+        width: 100% !important;
         background: transparent !important;
         border: none !important;
         box-shadow: none !important;
-        cursor: pointer !important;
+        gap: 6px !important;
+    }
+
+    .nav-single-bar div[data-testid="stSegmentedControl"] > div:last-child {
+        margin-left: auto !important;
+    }
+
+    .nav-single-bar div[data-testid="stSegmentedControl"] button {
+        background: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+        height: 36px !important;
+        width: 36px !important;
+        min-height: 36px !important;
+        min-width: 36px !important;
+        padding: 0 !important;
+        margin: 0 !important;
+        border-radius: 10px !important;
+        color: #9ca3af !important;
         display: inline-flex !important;
         align-items: center !important;
         justify-content: center !important;
     }
-    button[key*="_btn_back"]:hover,
-    button[key*="_btn_home"]:hover,
-    button[key*="_btn_feedback"]:hover,
-    button[key*="nav_"]:hover {
-        background: transparent !important;
-        border: none !important;
-        transform: scale(1.1) !important;
+
+    .nav-single-bar div[data-testid="stSegmentedControl"] button:hover {
+        background: rgba(255, 255, 255, 0.08) !important;
+        color: #2563eb !important;
+        transform: scale(1.06) !important;
     }
-    button[key*="_btn_back"] span[data-testid="stIconMaterial"],
-    button[key*="_btn_home"] span[data-testid="stIconMaterial"],
-    button[key*="_btn_feedback"] span[data-testid="stIconMaterial"],
-    button[key*="nav_"] span[data-testid="stIconMaterial"] {
-        font-size: 26px !important;
-        color: #9ca3af !important;
-        line-height: 1 !important;
-    }
-    button[key*="_btn_back"]:hover span[data-testid="stIconMaterial"],
-    button[key*="_btn_home"]:hover span[data-testid="stIconMaterial"],
-    button[key*="_btn_feedback"]:hover span[data-testid="stIconMaterial"],
-    button[key*="nav_"]:hover span[data-testid="stIconMaterial"] {
+
+    .nav-single-bar div[data-testid="stSegmentedControl"] button[aria-checked="true"] {
+        background: rgba(37, 99, 235, 0.15) !important;
         color: #2563eb !important;
     }
 
-    /* ------------------------------------------------------------- */
-    /* FORCE NO STACKING ON MOBILE FOR NAV & CHECKBOXES             */
-    /* Overrides Streamlit's @media (max-width: 640px) breakpoints  */
-    /* ------------------------------------------------------------- */
-    @media (max-width: 768px) {
-        /* Force Header Navigation Row to stay side-by-side */
-        div[data-testid="stHorizontalBlock"]:has(button[key*="nav_"]),
-        div[data-testid="stHorizontalBlock"]:has(button[key*="_btn_home"]),
-        div[data-testid="stHorizontalBlock"]:has(button[key*="_btn_feedback"]) {
-            display: flex !important;
-            flex-direction: row !important;
-            flex-wrap: nowrap !important;
-            align-items: center !important;
-            justify-content: space-between !important;
-            width: 100% !important;
-        }
-        div[data-testid="stHorizontalBlock"]:has(button[key*="nav_"]) > div[data-testid="column"],
-        div[data-testid="stHorizontalBlock"]:has(button[key*="_btn_home"]) > div[data-testid="column"],
-        div[data-testid="stHorizontalBlock"]:has(button[key*="_btn_feedback"]) > div[data-testid="column"] {
-            width: auto !important;
-            min-width: 0 !important;
-            flex: 0 0 auto !important;
-        }
-
-        /* Force Service Checkboxes to stay side-by-side */
-        div[data-testid="stHorizontalBlock"]:has(div[data-testid="stCheckbox"]) {
-            display: flex !important;
-            flex-direction: row !important;
-            flex-wrap: nowrap !important;
-            align-items: center !important;
-            gap: 12px !important;
-            width: 100% !important;
-        }
-        div[data-testid="stHorizontalBlock"]:has(div[data-testid="stCheckbox"]) > div[data-testid="column"] {
-            width: 50% !important;
-            min-width: 0 !important;
-            flex: 1 1 50% !important;
-        }
-        div[data-testid="stHorizontalBlock"]:has(div[data-testid="stCheckbox"]) label p {
-            font-size: 0.86rem !important;
-            white-space: nowrap !important;
-        }
+    .nav-single-bar div[data-testid="stSegmentedControl"] span[data-testid="stIconMaterial"] {
+        font-size: 24px !important;
+        line-height: 1 !important;
     }
 
     div[data-testid="stRadio"], 
