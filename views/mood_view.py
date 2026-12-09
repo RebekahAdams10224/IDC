@@ -78,10 +78,42 @@ def render_mood_screen():
         except Exception:
             pass
 
-    st.markdown("<div style='margin-top: 14px;'></div>", unsafe_allow_html=True)
+    # -----------------------------------------------------------------
+    # Live Computation of Matching Restaurants
+    # -----------------------------------------------------------------
+    current_pool = get_filtered_pool_for_duel()
+    match_count = len(current_pool)
+
+    if match_count >= 2:
+        badge_bg = "#eff6ff"
+        badge_border = "#bfdbfe"
+        badge_color = "#1d4ed8"
+        count_text = f"🎯 <b>{match_count}</b> restaurants match your mood"
+    elif match_count == 1:
+        badge_bg = "#fefce8"
+        badge_border = "#fef08a"
+        badge_color = "#854d0e"
+        count_text = f"⚠️ Only <b>1</b> restaurant matches (need 2+ to duel)"
+    else:
+        badge_bg = "#fef2f2"
+        badge_border = "#fecaca"
+        badge_color = "#b91c1c"
+        count_text = "🚫 <b>0</b> restaurants match (relax some filters)"
+
+    st.markdown(
+        f"""
+        <div style="margin-top: 14px; margin-bottom: 10px; text-align: center;">
+            <span style="display: inline-block; background-color: {badge_bg}; border: 1px solid {badge_border}; color: {badge_color}; padding: 6px 14px; border-radius: 20px; font-size: 0.88rem; font-weight: 500;">
+                {count_text}
+            </span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
     # Row 1: Primary Duel Action
-    if st.button("⚔️ Duel Selected!", type="primary", use_container_width=True):
+    duel_disabled = match_count < 2
+    if st.button("⚔️ Duel Selected!", type="primary", use_container_width=True, disabled=duel_disabled):
         st.session_state.is_dice_roll = False
         success = start_duel_from_pool()
         if not success:
@@ -99,15 +131,15 @@ def render_mood_screen():
             "🎲 Roll the Dice",
             key="btn_roll_dice",
             use_container_width=True,
+            disabled=(match_count == 0),
             help="Randomly selects a restaurant meeting your identified preferences",
         ):
-            matched = get_filtered_pool_for_duel()
-            if not matched:
+            if not current_pool:
                 st.error("No restaurants matched your filters! Try relaxing your selections.")
             else:
                 st.session_state.is_dice_roll = True
-                st.session_state.filtered_dice_pool = matched
-                st.session_state.duel_champion = random.choice(matched)
+                st.session_state.filtered_dice_pool = current_pool
+                st.session_state.duel_champion = random.choice(current_pool)
                 navigate_to("winner")
                 st.rerun()
 
