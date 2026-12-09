@@ -116,26 +116,33 @@ def render_feedback_dialog():
 
 def render_header_nav(key=None, key_prefix="nav"):
     """
-    Renders borderless Back (⬅️) and Home (🏠) navigation controls on the left,
+    Renders borderless Back (⬅️) and Home (🏠) grouped closely together on the left,
     and a Feedback (💬) button aligned on the far right.
     """
     prefix = key or key_prefix
     has_history = bool(st.session_state.get("history", []))
 
-    # 4 columns with exact width ratios
-    col_back, col_home, col_spacer, col_feedback = st.columns([1, 1, 8, 1])
-
-    with col_back:
-        if has_history:
+    # Two flex zones: Left cluster (Back & Home) and Right (Feedback)
+    # Using [4, 1] keeps Back and Home closely paired, with Feedback flush right
+    if has_history:
+        col_back, col_home, col_spacer, col_feedback = st.columns([0.15, 0.15, 0.55, 0.15])
+        with col_back:
             if st.button("", icon=":material/arrow_back:", key=f"{prefix}_back_btn", help="Go Back"):
                 go_back()
                 st.rerun()
-
-    with col_home:
-        if st.button("", icon=":material/home:", key=f"{prefix}_home_btn", help="Return to Start"):
-            reset_to_home()
-            st.rerun()
-
-    with col_feedback:
-        if st.button("", icon=":material/feedback:", key=f"{prefix}_feedback_btn", help="Send Feedback"):
-            render_feedback_dialog()
+        with col_home:
+            if st.button("", icon=":material/home:", key=f"{prefix}_home_btn", help="Return to Start"):
+                reset_to_home()
+                st.rerun()
+        with col_feedback:
+            if st.button("", icon=":material/feedback:", key=f"{prefix}_feedback_btn", help="Send Feedback"):
+                render_feedback_dialog()
+    else:
+        col_home, col_spacer, col_feedback = st.columns([0.15, 0.70, 0.15])
+        with col_home:
+            if st.button("", icon=":material/home:", key=f"{prefix}_home_btn", help="Return to Start"):
+                reset_to_home()
+                st.rerun()
+        with col_feedback:
+            if st.button("", icon=":material/feedback:", key=f"{prefix}_feedback_btn", help="Send Feedback"):
+                render_feedback_dialog()
