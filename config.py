@@ -71,8 +71,9 @@ PRICE_HIERARCHY = ["$", "$$", "$$$", "$$$$"]
 # 3. Global CSS Styling
 GLOBAL_CSS = """
 <style>
+    /* Generous top padding so header controls are never clipped on mobile */
     .block-container {
-        padding-top: 2.2rem !important;
+        padding-top: 3.4rem !important;
         padding-bottom: 2rem !important;
         max-width: 480px;
         margin: auto;
@@ -85,7 +86,7 @@ GLOBAL_CSS = """
     }
 
     /* Uniform Action Buttons */
-    .stButton>button:not([key*="_btn_back"]):not([key*="_btn_home"]):not([key*="_btn_feedback"]):not([key*="nav_"]) {
+    .stButton>button {
         border-radius: 14px !important;
         height: 3.2rem !important;
         min-height: 3.2rem !important;
@@ -104,60 +105,40 @@ GLOBAL_CSS = """
     }
 
     /* ------------------------------------------------------------- */
-    /* SINGLE-ROW UNIFIED NAVBAR: ZERO COLUMNS, CANNOT STACK         */
+    /* UNIFIED NAVIGATION PILL (BACK, HOME, FEEDBACK IN ONE GROUP)   */
     /* ------------------------------------------------------------- */
-    .nav-single-bar {
-        width: 100% !important;
-        margin-bottom: 8px !important;
+    div[data-testid="stSegmentedControl"]:has(span[data-testid="stIconMaterial"]) {
+        margin-bottom: 12px !important;
+        border-radius: 12px !important;
+        padding: 3px !important;
+        background: rgba(255, 255, 255, 0.05) !important;
+        border: 1px solid rgba(255, 255, 255, 0.12) !important;
+        width: fit-content !important;
     }
 
-    /* Push the last item (Feedback) all the way to the right */
-    .nav-single-bar div[data-testid="stSegmentedControl"] {
-        display: flex !important;
-        flex-direction: row !important;
-        flex-wrap: nowrap !important;
-        align-items: center !important;
-        width: 100% !important;
-        background: transparent !important;
-        border: none !important;
-        box-shadow: none !important;
-        gap: 6px !important;
-    }
-
-    .nav-single-bar div[data-testid="stSegmentedControl"] > div:last-child {
-        margin-left: auto !important;
-    }
-
-    .nav-single-bar div[data-testid="stSegmentedControl"] button {
-        background: transparent !important;
-        border: none !important;
-        box-shadow: none !important;
-        height: 36px !important;
-        width: 36px !important;
-        min-height: 36px !important;
-        min-width: 36px !important;
+    div[data-testid="stSegmentedControl"]:has(span[data-testid="stIconMaterial"]) button {
+        height: 34px !important;
+        width: 38px !important;
+        min-height: 34px !important;
+        min-width: 38px !important;
         padding: 0 !important;
         margin: 0 !important;
-        border-radius: 10px !important;
-        color: #9ca3af !important;
+        background: transparent !important;
+        border: none !important;
+        box-shadow: none !important;
+        border-radius: 8px !important;
         display: inline-flex !important;
         align-items: center !important;
         justify-content: center !important;
     }
 
-    .nav-single-bar div[data-testid="stSegmentedControl"] button:hover {
-        background: rgba(255, 255, 255, 0.08) !important;
-        color: #2563eb !important;
-        transform: scale(1.06) !important;
+    div[data-testid="stSegmentedControl"]:has(span[data-testid="stIconMaterial"]) button:hover {
+        background: rgba(255, 255, 255, 0.12) !important;
     }
 
-    .nav-single-bar div[data-testid="stSegmentedControl"] button[aria-checked="true"] {
-        background: rgba(37, 99, 235, 0.15) !important;
-        color: #2563eb !important;
-    }
-
-    .nav-single-bar div[data-testid="stSegmentedControl"] span[data-testid="stIconMaterial"] {
-        font-size: 24px !important;
+    div[data-testid="stSegmentedControl"]:has(span[data-testid="stIconMaterial"]) span[data-testid="stIconMaterial"] {
+        font-size: 20px !important;
+        color: #9ca3af !important;
         line-height: 1 !important;
     }
 
