@@ -87,8 +87,8 @@ GLOBAL_CSS = """
     /* Uniform Action Buttons */
     .stButton>button:not([key*="_btn_back"]):not([key*="_btn_home"]):not([key*="nav_"]) {
         border-radius: 14px !important;
-        height: 3.1rem !important;
-        min-height: 3.1rem !important;
+        height: 3.2rem !important;
+        min-height: 3.2rem !important;
         font-size: 1.02rem !important;
         font-weight: 600 !important;
         box-shadow: 0 3px 10px rgba(0,0,0,0.06) !important;
@@ -159,31 +159,30 @@ GLOBAL_CSS = """
         margin-bottom: 12px;
     }
 
-    /* Tight, Pixel-Identical Duel Card Baseline */
+    /* Duel Card: dynamic height injected inline */
     .food-duel-card {
         background: #ffffff;
         border-radius: 16px;
-        padding: 13px 14px;
+        padding: 14px 16px;
         border: 1px solid #edeef0;
         box-shadow: 0 4px 15px rgba(0,0,0,0.04);
-        height: 245px !important;
         box-sizing: border-box !important;
-        overflow: hidden !important;
         display: flex;
         flex-direction: column;
         justify-content: flex-start;
+        overflow: hidden;
         margin-bottom: 6px;
     }
 
     .badge {
         display: inline-block;
-        padding: 3px 7px;
+        padding: 4px 8px;
         border-radius: 6px;
         font-size: 0.74rem;
         font-weight: 600;
         line-height: 1.25;
         margin-right: 4px;
-        margin-bottom: 3px;
+        margin-bottom: 4px;
         background-color: #f0f2f5;
         color: #4b5563;
         vertical-align: middle;
