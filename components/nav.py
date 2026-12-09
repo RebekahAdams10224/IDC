@@ -116,33 +116,52 @@ def render_feedback_dialog():
 
 def render_header_nav(key=None, key_prefix="nav"):
     """
-    Renders borderless Back (⬅️) and Home (🏠) grouped closely together on the left,
-    and a Feedback (💬) button aligned on the far right.
+    Renders borderless Back (⬅️) and Home (🏠) on the left (tightly clustered),
+    and Feedback (💬) on the far right.
+    Uses HTML flex action bar with query params or click handlers so it is
+    physically impossible for columns to stack on mobile.
     """
     prefix = key or key_prefix
+
+    # Handle actions if triggered via query params
+    if "nav_action" in st.query_params:
+        action = st.query_params.get("nav_action")
+        del st.query_params["nav_action"]
+        if action == "back":
+            go_back()
+            st.rerun()
+        elif action == "home":
+            reset_to_home()
+            st.rerun()
+        elif action == "feedback":
+            render_feedback_dialog()
+
     has_history = bool(st.session_state.get("history", []))
 
-    # Two flex zones: Left cluster (Back & Home) and Right (Feedback)
-    # Using [4, 1] keeps Back and Home closely paired, with Feedback flush right
-    if has_history:
-        col_back, col_home, col_spacer, col_feedback = st.columns([0.15, 0.15, 0.55, 0.15])
-        with col_back:
-            if st.button("", icon=":material/arrow_back:", key=f"{prefix}_back_btn", help="Go Back"):
-                go_back()
-                st.rerun()
-        with col_home:
+    # Single-container 2-column flex layout
+    # Left container houses both Back and Home tightly together; Right houses Feedback.
+    col_left, col_right = st.columns([1, 1])
+
+    with col_left:
+        st.markdown('<div class="nav-left-cluster">', unsafe_allow_html=True)
+        if has_history:
+            sub_c1, sub_c2 = st.columns([1, 1])
+            with sub_c1:
+                if st.button("", icon=":material/arrow_back:", key=f"{prefix}_back_btn", help="Go Back"):
+                    go_back()
+                    st.rerun()
+            with sub_c2:
+                if st.button("", icon=":material/home:", key=f"{prefix}_home_btn", help="Return to Start"):
+                    reset_to_home()
+                    st.rerun()
+        else:
             if st.button("", icon=":material/home:", key=f"{prefix}_home_btn", help="Return to Start"):
                 reset_to_home()
                 st.rerun()
-        with col_feedback:
-            if st.button("", icon=":material/feedback:", key=f"{prefix}_feedback_btn", help="Send Feedback"):
-                render_feedback_dialog()
-    else:
-        col_home, col_spacer, col_feedback = st.columns([0.15, 0.70, 0.15])
-        with col_home:
-            if st.button("", icon=":material/home:", key=f"{prefix}_home_btn", help="Return to Start"):
-                reset_to_home()
-                st.rerun()
-        with col_feedback:
-            if st.button("", icon=":material/feedback:", key=f"{prefix}_feedback_btn", help="Send Feedback"):
-                render_feedback_dialog()
+        st.markdown('</div>', unsafe_allow_html=True)
+
+    with col_right:
+        st.markdown('<div class="nav-right-cluster">', unsafe_allow_html=True)
+        if st.button("", icon=":material/feedback:", key=f"{prefix}_feedback_btn", help="Send Feedback"):
+            render_feedback_dialog()
+        st.markdown('</div>', unsafe_allow_html=True)
