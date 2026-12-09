@@ -143,7 +143,7 @@ GLOBAL_CSS = """
     }
 
     /* ------------------------------------------------------------- */
-    /* SERVICE CHECKBOXES: CLEAN RESPONSIVE FIT                     */
+    /* SERVICE CHECKBOXES: INLINE COMPACT (NO JUMPING OR CLIPPING)   */
     /* ------------------------------------------------------------- */
     div[data-testid="stHorizontalBlock"]:has(div[data-testid="stCheckbox"]) {
         display: flex !important;
@@ -151,32 +151,39 @@ GLOBAL_CSS = """
         flex-wrap: nowrap !important;
         align-items: center !important;
         justify-content: flex-start !important;
-        gap: 8px !important;
-        width: 100% !important;
+        gap: 16px !important;
+        width: auto !important;
+        max-width: 100% !important;
         margin-bottom: 6px !important;
     }
 
     div[data-testid="stHorizontalBlock"]:has(div[data-testid="stCheckbox"]) > div[data-testid="column"] {
-        flex: 1 1 50% !important;
+        flex: 0 0 auto !important;
         min-width: 0 !important;
-        width: 50% !important;
+        width: auto !important;
+        max-width: none !important;
+    }
+
+    div[data-testid="stHorizontalBlock"]:has(div[data-testid="stCheckbox"]) div[data-testid="stCheckbox"] {
+        width: auto !important;
+        min-width: 0 !important;
     }
 
     div[data-testid="stHorizontalBlock"]:has(div[data-testid="stCheckbox"]) label {
-        display: flex !important;
+        display: inline-flex !important;
         align-items: center !important;
         gap: 6px !important;
         padding: 0 !important;
         margin: 0 !important;
-        width: 100% !important;
+        width: auto !important;
     }
 
     div[data-testid="stHorizontalBlock"]:has(div[data-testid="stCheckbox"]) label p {
         font-size: 0.88rem !important;
         font-weight: 500 !important;
         margin: 0 !important;
-        white-space: normal !important;
-        line-height: 1.2 !important;
+        white-space: nowrap !important;
+        line-height: 1 !important;
     }
 
     div[data-testid="stRadio"], 
