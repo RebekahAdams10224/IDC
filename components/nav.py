@@ -116,34 +116,36 @@ def render_feedback_dialog():
 
 def render_header_nav(key=None, key_prefix="nav"):
     """
-    Renders borderless Back (⬅️) and Home (🏠) navigation controls on the left,
-    and a Feedback (💬) button aligned on the far right.
-    Uses a 2-group layout to prevent mobile column stacking.
+    Renders borderless Back and Home on the left, and Feedback on the right.
+    Uses ONE single st.segmented_control (ZERO columns) to make vertical stacking
+    technically impossible on any phone screen.
     """
     prefix = key or key_prefix
     has_history = bool(st.session_state.get("history", []))
 
-    # Two columns: Left (Back & Home) and Right (Feedback)
-    col_left, col_right = st.columns([8, 2])
+    if has_history:
+        nav_options = [":material/arrow_back:", ":material/home:", ":material/feedback:"]
+    else:
+        nav_options = [":material/home:", ":material/feedback:"]
 
-    with col_left:
-        # Render Back and Home inline next to each other
-        btn_cols = st.columns([1, 1, 6]) if has_history else st.columns([1, 7])
-        if has_history:
-            with btn_cols[0]:
-                if st.button("", icon=":material/arrow_back:", key=f"{prefix}_back_btn", help="Go Back"):
-                    go_back()
-                    st.rerun()
-            with btn_cols[1]:
-                if st.button("", icon=":material/home:", key=f"{prefix}_home_btn", help="Return to Start"):
-                    reset_to_home()
-                    st.rerun()
-        else:
-            with btn_cols[0]:
-                if st.button("", icon=":material/home:", key=f"{prefix}_home_btn", help="Return to Start"):
-                    reset_to_home()
-                    st.rerun()
+    # Wrap in a custom div to style the single widget with space-between
+    st.markdown('<div class="nav-single-bar">', unsafe_allow_html=True)
+    selected_nav = st.segmented_control(
+        "Navigation",
+        options=nav_options,
+        label_visibility="collapsed",
+        key=f"{prefix}_unified_nav",
+    )
+    st.markdown('</div>', unsafe_allow_html=True)
 
-    with col_right:
-        if st.button("", icon=":material/feedback:", key=f"{prefix}_feedback_btn", help="Send Feedback"):
-            render_feedback_dialog()
+    if selected_nav == ":material/arrow_back:":
+        del st.session_state[f"{prefix}_unified_nav"]
+        go_back()
+        st.rerun()
+    elif selected_nav == ":material/home:":
+        del st.session_state[f"{prefix}_unified_nav"]
+        reset_to_home()
+        st.rerun()
+    elif selected_nav == ":material/feedback:":
+        del st.session_state[f"{prefix}_unified_nav"]
+        render_feedback_dialog()
