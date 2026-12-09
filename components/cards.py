@@ -49,9 +49,12 @@ def render_restaurant_card(r, opponent=None):
 
     # Compute comparison badges strictly when in duel view and opponent is supplied
     adv_badges_list = compute_comparison_badges(r, opponent)
-    comparison_badges_html = "".join(
-        [f'<span class="badge badge-advantage">{badge}</span>' for badge in adv_badges_list]
-    )
+    comparison_row_html = ""
+    if adv_badges_list:
+        badges_spans = "".join(
+            [f'<span class="badge badge-advantage">{badge}</span>' for badge in adv_badges_list]
+        )
+        comparison_row_html = f'<div style="margin-top: 2px; margin-bottom: 6px;">{badges_spans}</div>'
 
     card_html = (
         f'<div class="food-card">'
@@ -59,9 +62,9 @@ def render_restaurant_card(r, opponent=None):
         f'<span class="badge badge-primary">{r.get("cuisine", "")}</span>'
         f'{meal_badges}'
         f'<span class="badge">{r.get("price", "$$")}</span>'
-        f'{comparison_badges_html}'
         f'</div>'
         f'<h3 style="margin-top: 4px; margin-bottom: 4px; color: #0f172a; font-weight: 700; font-size: 1.25rem;">{r.get("name", "")}</h3>'
+        f'{comparison_row_html}'
         f'<p style="color: #475569; font-size: 0.86rem; font-weight: 500; margin-bottom: 8px;">🚗 {r.get("drive_time", 10)} mins away • ⭐ {r.get("rating", 4.3)} ({r.get("reviews", 100)})</p>'
         f'<p style="font-size: 0.92rem; color: #334155; line-height: 1.4; margin-bottom: 0;">{r.get("desc", "")}</p>'
         f'</div>'
