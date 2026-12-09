@@ -3,6 +3,7 @@
 import json
 import random
 import streamlit as st
+import streamlit.components.v1 as components
 from components.cuisine_grid import render_cuisine_grid
 from components.nav import render_header_nav
 from config import ALL_MEAL_TYPES, ALL_CUISINES
@@ -15,22 +16,112 @@ from state import navigate_to
 
 def render_mood_screen():
     render_header_nav(key="nav_mood")
+
+    # Sync checkbox states from query params if toggled
+    if "dine_in" in st.query_params:
+        st.session_state.only_dine_in = st.query_params.get("dine_in") == "1"
+        del st.query_params["dine_in"]
+    if "fast_food" in st.query_params:
+        st.session_state.only_fast_food = st.query_params.get("fast_food") == "1"
+        del st.query_params["fast_food"]
+
     st.markdown(
-        "<div style='text-align: center; margin-top: 2px; margin-bottom: 16px;'>"
+        "<div style='text-align: center; margin-top: 2px; margin-bottom: 12px;'>"
         "<h2>🍽️ What's the Mood?</h2></div>",
         unsafe_allow_html=True,
     )
 
-    # Render checkboxes sequentially; CSS rules pull them into a single horizontal row
-    st.session_state.only_dine_in = st.checkbox(
-        "🍽️ Sit-down", value=st.session_state.only_dine_in, key="chk_dine_in"
-    )
-    st.session_state.only_fast_food = st.checkbox(
-        "⚡ Quick bite", value=st.session_state.only_fast_food, key="chk_fast_food"
-    )
+    # -------------------------------------------------------------
+    # Side-by-side Checkbox Bar (Single HTML block, impossible to stack)
+    # -------------------------------------------------------------
+    dine_checked = "checked" if st.session_state.only_dine_in else ""
+    fast_checked = "checked" if st.session_state.only_fast_food else ""
 
-    # Small vertical breathing room before next filter
-    st.markdown("<div style='margin-bottom: 10px;'></div>", unsafe_allow_html=True)
+    checkboxes_html = f"""
+    <!DOCTYPE html>
+    <html>
+    <head>
+        <meta charset="utf-8"/>
+        <style>
+            * {{
+                box-sizing: border-box;
+                margin: 0;
+                padding: 0;
+                user-select: none;
+                -webkit-user-select: none;
+                font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            }}
+            body {{
+                background: transparent;
+                overflow: hidden;
+            }}
+            .chk-row {{
+                display: flex;
+                flex-direction: row;
+                align-items: center;
+                gap: 18px;
+                height: 32px;
+            }}
+            .chk-label {{
+                display: inline-flex;
+                align-items: center;
+                gap: 8px;
+                color: #f1f5f9;
+                font-size: 0.90rem;
+                font-weight: 500;
+                cursor: pointer;
+            }}
+            input[type="checkbox"] {{
+                appearance: none;
+                -webkit-appearance: none;
+                width: 18px;
+                height: 18px;
+                border: 2px solid #64748b;
+                border-radius: 4px;
+                background-color: transparent;
+                cursor: pointer;
+                display: inline-flex;
+                align-items: center;
+                justify-content: center;
+                transition: all 0.15s ease;
+                margin: 0;
+            }}
+            input[type="checkbox"]:checked {{
+                background-color: #2563eb;
+                border-color: #2563eb;
+            }}
+            input[type="checkbox"]:checked::after {{
+                content: "✓";
+                color: #ffffff;
+                font-size: 13px;
+                font-weight: 800;
+                line-height: 1;
+            }}
+        </style>
+    </head>
+    <body>
+        <div class="chk-row">
+            <label class="chk-label">
+                <input type="checkbox" id="chk_dine" {dine_checked} onchange="toggleFilter('dine_in', this.checked)"/>
+                <span>🍽️ Sit-down</span>
+            </label>
+            <label class="chk-label">
+                <input type="checkbox" id="chk_fast" {fast_checked} onchange="toggleFilter('fast_food', this.checked)"/>
+                <span>⚡ Quick bite</span>
+            </label>
+        </div>
+
+        <script>
+            function toggleFilter(key, isChecked) {{
+                const url = new URL(window.parent.location.href);
+                url.searchParams.set(key, isChecked ? "1" : "0");
+                window.parent.location.assign(url.toString());
+            }}
+        </script>
+    </body>
+    </html>
+    """
+    components.html(checkboxes_html, height=36)
 
     # Price Multi-Select
     st.session_state.budget = st.multiselect(
