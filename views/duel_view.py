@@ -1,4 +1,4 @@
-"""Screen 2: Head-to-Head Side-by-Side Elimination Showdowns with Spacious Dynamic Cards."""
+"""Screen 2: Head-to-Head Side-by-Side Elimination Showdowns with Locked-Row Alignment."""
 
 import streamlit as st
 from components.nav import render_header_nav
@@ -9,7 +9,8 @@ from services.duel_engine import start_duel_from_pool
 def compute_comparisons(r_a, r_b):
     """
     Computes comparative badges for restaurant A relative to restaurant B.
-    Returns a list of formatted HTML badge strings.
+    Caps at the top 2 highest-impact advantages so comparison badges
+    never wrap into multiple lines and throw off card heights.
     """
     badges = []
 
@@ -27,13 +28,7 @@ def compute_comparisons(r_a, r_b):
         diff_r = round(rate_a - rate_b, 1)
         badges.append(f'<span class="badge badge-win">⭐ Higher rated (+{diff_r})</span>')
 
-    # 3. Reviews Volume (social proof)
-    rev_a = int(r_a.get("reviews", 0))
-    rev_b = int(r_b.get("reviews", 0))
-    if rev_a >= rev_b * 1.5 and rev_a > 150:
-        badges.append('<span class="badge badge-diff">🔥 More popular</span>')
-
-    # 4. Price Comparison
+    # 3. Price Comparison
     p_a_str = r_a.get("price", "$$")
     p_b_str = r_b.get("price", "$$")
     idx_a = PRICE_HIERARCHY.index(p_a_str) if p_a_str in PRICE_HIERARCHY else 1
@@ -44,80 +39,63 @@ def compute_comparisons(r_a, r_b):
     elif idx_a > idx_b:
         badges.append('<span class="badge badge-diff">✨ Upscale</span>')
 
-    return badges
+    # 4. Reviews Volume
+    rev_a = int(r_a.get("reviews", 0))
+    rev_b = int(r_b.get("reviews", 0))
+    if rev_a >= rev_b * 1.5 and rev_a > 150:
+        badges.append('<span class="badge badge-diff">🔥 More popular</span>')
+
+    # Keep at most top 2 so it stays strictly on 1 clean horizontal row
+    return badges[:2]
 
 
-def compute_round_card_dimensions(champ, challenger, champ_badges, challenger_badges):
+def render_duel_card(r, comp_badges, has_any_badges):
     """
-    Calculates balanced, breathable heights customized for the active matchup.
-    Gives generous padding and spacing while locking both cards to the exact same pixel height.
+    Renders a competitor card with consistent, spacious internal section heights.
+    When neither card has badges, the badge slot collapses completely on both sides.
+    When at least one card has badges, both cards reserve the same clean 32px slot.
     """
-    # Title height: 1 line (~30px) vs 2 lines (~52px)
-    max_title_len = max(len(champ.get("name", "")), len(challenger.get("name", "")))
-    title_height = 52 if max_title_len > 21 else 30
-
-    # Badges slot: 0 badges = 0px, 1-2 badges = 32px (1 clean row), 3+ badges = 62px (2 rows)
-    max_badges = max(len(champ_badges), len(challenger_badges))
-    if max_badges == 0:
-        badge_slot_height = 0
-    elif max_badges <= 2:
-        badge_slot_height = 32
-    else:
-        badge_slot_height = 62
-
-    # Description: 2 lines (~42px) or 3 lines (~62px)
-    max_desc_len = max(len(champ.get("desc", "")), len(challenger.get("desc", "")))
-    desc_height = 62 if max_desc_len > 80 else 44
-
-    # Generous base padding (40px) + top tags (28px) + stats (22px) + gaps (24px)
-    total_card_height = 114 + title_height + badge_slot_height + desc_height
-
-    return total_card_height, title_height, badge_slot_height
-
-
-def render_duel_card(r, comp_badges, card_height, title_height, badge_slot_height):
-    """Renders a spacious competitor card with natural margins and breathing room."""
-    meal_badges = "".join(
-        [
-            f'<span class="badge badge-meal">{m}</span>'
-            for m in r.get("meal_types", [r.get("meal_type", "")])[:2]
-            if m
-        ]
-    )
+    # Show at most 2 category tags to ensure single-line fit
+    categories = [r.get("cuisine", "")] + [
+        m for m in r.get("meal_types", [r.get("meal_type", "")]) if m
+    ]
+    tag_htmls = [f'<span class="badge badge-primary">{categories[0]}</span>']
+    if len(categories) > 1 and categories[1]:
+        tag_htmls.append(f'<span class="badge badge-meal">{categories[1]}</span>')
+    tag_htmls.append(f'<span class="badge">{r.get("price", "$$")}</span>')
 
     diff_chips_html = "".join(comp_badges) if comp_badges else ""
 
-    badge_container_html = ""
-    if badge_slot_height > 0:
-        badge_container_html = (
-            f'<div style="height: {badge_slot_height}px; overflow: hidden; display: flex; '
-            f'flex-wrap: wrap; align-content: flex-start; gap: 4px; margin-top: 6px; margin-bottom: 8px;">'
+    # Synchronized comparison slot
+    badge_slot_html = ""
+    if has_any_badges:
+        badge_slot_html = (
+            f'<div style="height: 32px; display: flex; align-items: center; '
+            f'overflow: hidden; gap: 4px; margin-top: 6px; margin-bottom: 8px;">'
             f'{diff_chips_html}'
             f'</div>'
         )
 
     card_html = (
-        f'<div class="food-duel-card" style="height: {card_height}px !important;">'
-        # Top Tags Row
-        f'<div style="height: 28px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin-bottom: 4px;">'
-        f'<span class="badge badge-primary">{r.get("cuisine", "")}</span>'
-        f'{meal_badges}'
-        f'<span class="badge">{r.get("price", "$$")}</span>'
+        f'<div class="food-duel-card">'
+        # Top Tags (Row 1)
+        f'<div style="height: 28px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin-bottom: 6px;">'
+        f'{"".join(tag_htmls)}'
         f'</div>'
-        # Restaurant Title
-        f'<h3 style="margin: 4px 0 6px 0; color: #0f172a; font-weight: 700; font-size: 1.25rem; '
-        f'height: {title_height}px; line-height: 1.28; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">'
+        # Restaurant Title (Row 2 - 2 lines guaranteed)
+        f'<h3 style="margin: 0 0 6px 0; color: #0f172a; font-weight: 700; font-size: 1.25rem; '
+        f'height: 52px; line-height: 1.3; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">'
         f'{r.get("name", "")}'
         f'</h3>'
-        # Stats Line (Drive time & Reviews)
-        f'<p style="color: #475569; font-size: 0.88rem; font-weight: 500; height: 20px; margin: 0 0 6px 0; line-height: 20px; overflow: hidden;">'
+        # Stats Line (Row 3)
+        f'<p style="color: #475569; font-size: 0.88rem; font-weight: 500; height: 20px; margin: 0 0 4px 0; line-height: 20px; overflow: hidden;">'
         f'🚗 {r.get("drive_time", 10)} mins away • ⭐ {r.get("rating", 4.3)} ({r.get("reviews", 100)})'
         f'</p>'
-        # Comparison Chips Container
-        f'{badge_container_html}'
-        # Restaurant Description
+        # Comparison Slot (Row 4 - identical height on both sides)
+        f'{badge_slot_html}'
+        # Restaurant Description (Row 5 - comfortable 3 lines)
         f'<p style="font-size: 0.90rem; color: #334155; line-height: 1.45; margin: 4px 0 0 0; '
-        f'display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;">'
+        f'height: 64px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;">'
         f'{r.get("desc", "")}'
         f'</p>'
         f'</div>'
@@ -145,21 +123,17 @@ def render_duel_screen():
         unsafe_allow_html=True,
     )
 
-    # 1. Calculate comparison advantages relative to each other
+    # 1. Calculate comparisons (capped at top 2 differentiators for clean single-line fit)
     champ_badges = compute_comparisons(champ, challenger)
     challenger_badges = compute_comparisons(challenger, champ)
+    has_any_badges = bool(champ_badges or challenger_badges)
 
-    # 2. Dynamically calculate balanced card dimensions for this specific matchup
-    card_h, title_h, badge_h = compute_round_card_dimensions(
-        champ, challenger, champ_badges, challenger_badges
-    )
-
-    # Side-by-Side Dual Columns with comfortable gap
+    # Side-by-Side Dual Columns
     col_champ, col_challenger = st.columns(2, gap="large")
 
     # Contender A (Champion)
     with col_champ:
-        render_duel_card(champ, champ_badges, card_h, title_h, badge_h)
+        render_duel_card(champ, champ_badges, has_any_badges)
         if st.button(
             f"😋 Choose {champ['name']}",
             key="btn_champ",
@@ -176,7 +150,7 @@ def render_duel_screen():
 
     # Contender B (Challenger)
     with col_challenger:
-        render_duel_card(challenger, challenger_badges, card_h, title_h, badge_h)
+        render_duel_card(challenger, challenger_badges, has_any_badges)
         if st.button(
             f"😋 Choose {challenger['name']}",
             key="btn_challenger",
