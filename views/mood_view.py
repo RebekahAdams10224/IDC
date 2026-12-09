@@ -21,15 +21,16 @@ def render_mood_screen():
         unsafe_allow_html=True,
     )
 
-    # ZERO-COLUMN INLINE CHECKBOXES: Cannot jump, snap, or cut off
-    st.markdown('<div class="checkbox-row-container">', unsafe_allow_html=True)
+    # Render checkboxes sequentially; CSS rules pull them into a single horizontal row
     st.session_state.only_dine_in = st.checkbox(
         "🍽️ Sit-down", value=st.session_state.only_dine_in, key="chk_dine_in"
     )
     st.session_state.only_fast_food = st.checkbox(
         "⚡ Quick bite", value=st.session_state.only_fast_food, key="chk_fast_food"
     )
-    st.markdown('</div>', unsafe_allow_html=True)
+
+    # Small vertical breathing room before next filter
+    st.markdown("<div style='margin-bottom: 10px;'></div>", unsafe_allow_html=True)
 
     # Price Multi-Select
     st.session_state.budget = st.multiselect(
