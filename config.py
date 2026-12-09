@@ -103,7 +103,35 @@ GLOBAL_CSS = """
         transform: scale(0.97) !important;
     }
 
-    /* Borderless Navigation Header Buttons (Home, Back, Feedback) */
+    /* ------------------------------------------------------------- */
+    /* ZERO-COLUMN NAVBAR FLEXBOX: CANNOT STACK ON ANY SCREEN WIDTH  */
+    /* ------------------------------------------------------------- */
+    .nav-bar-flex {
+        display: flex !important;
+        flex-direction: row !important;
+        justify-content: space-between !important;
+        align-items: center !important;
+        width: 100% !important;
+        margin-bottom: 12px !important;
+    }
+
+    .nav-bar-left {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        gap: 6px !important;
+    }
+
+    .nav-bar-right {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: flex-end !important;
+    }
+
+    /* Target buttons inside the custom nav wrappers */
+    .nav-bar-left button,
+    .nav-bar-right button,
     button[key*="_btn_back"],
     button[key*="_btn_home"],
     button[key*="_btn_feedback"],
@@ -125,6 +153,9 @@ GLOBAL_CSS = """
         justify-content: center !important;
         border-radius: 10px !important;
     }
+
+    .nav-bar-left button:hover,
+    .nav-bar-right button:hover,
     button[key*="_btn_back"]:hover,
     button[key*="_btn_home"]:hover,
     button[key*="_btn_feedback"]:hover,
@@ -133,6 +164,7 @@ GLOBAL_CSS = """
         border: none !important;
         transform: scale(1.06) !important;
     }
+
     button[key*="_btn_back"] span[data-testid="stIconMaterial"],
     button[key*="_btn_home"] span[data-testid="stIconMaterial"],
     button[key*="_btn_feedback"] span[data-testid="stIconMaterial"],
@@ -141,61 +173,12 @@ GLOBAL_CSS = """
         color: #9ca3af !important;
         line-height: 1 !important;
     }
+
     button[key*="_btn_back"]:hover span[data-testid="stIconMaterial"],
     button[key*="_btn_home"]:hover span[data-testid="stIconMaterial"],
     button[key*="_btn_feedback"]:hover span[data-testid="stIconMaterial"],
     button[key*="nav_"]:hover span[data-testid="stIconMaterial"] {
         color: #2563eb !important;
-    }
-
-    /* Strict horizontal lock for header navigation row */
-    div[data-testid="stVerticalBlock"]:has(> div > .header-nav-row) div[data-testid="stHorizontalBlock"],
-    div[data-testid="stHorizontalBlock"]:has(button[key*="_btn_feedback"]) {
-        display: flex !important;
-        flex-direction: row !important;
-        flex-wrap: nowrap !important;
-        align-items: center !important;
-        justify-content: space-between !important;
-        width: 100% !important;
-        margin-bottom: 8px !important;
-    }
-
-    div[data-testid="stHorizontalBlock"]:has(button[key*="_btn_feedback"]) > div[data-testid="column"]:first-child {
-        display: flex !important;
-        flex-direction: row !important;
-        align-items: center !important;
-        gap: 6px !important;
-        flex: 0 0 auto !important;
-        width: auto !important;
-        min-width: 0 !important;
-    }
-
-    div[data-testid="stHorizontalBlock"]:has(button[key*="_btn_feedback"]) > div[data-testid="column"]:first-child div[data-testid="stHorizontalBlock"] {
-        display: flex !important;
-        flex-direction: row !important;
-        flex-wrap: nowrap !important;
-        gap: 6px !important;
-        width: auto !important;
-    }
-
-    div[data-testid="stHorizontalBlock"]:has(button[key*="_btn_feedback"]) > div[data-testid="column"]:first-child div[data-testid="column"] {
-        flex: 0 0 auto !important;
-        width: auto !important;
-        min-width: 0 !important;
-    }
-
-    div[data-testid="stHorizontalBlock"]:has(button[key*="_btn_feedback"]) > div[data-testid="column"]:nth-child(2) {
-        flex: 1 1 auto !important;
-        width: auto !important;
-        min-width: 0 !important;
-    }
-
-    div[data-testid="stHorizontalBlock"]:has(button[key*="_btn_feedback"]) > div[data-testid="column"]:last-child {
-        display: flex !important;
-        justify-content: flex-end !important;
-        flex: 0 0 auto !important;
-        width: auto !important;
-        min-width: 0 !important;
     }
 
     div[data-testid="stRadio"], 
