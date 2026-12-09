@@ -1,151 +1,101 @@
-"""Interactive 1-tap Tri-State Cuisine Matrix.
-
+"""
+Interactive 1-tap Tri-State Cuisine Matrix.
 0 = Neutral, 1 = Green Craving (✓), -1 = Red Veto (✕)
+Native reactive Streamlit implementation for instant state synchronization.
 """
 
-import json
-from config import ALL_CUISINES
 import streamlit as st
-import streamlit.components.v1 as components
+from config import ALL_CUISINES
 
 
 def render_cuisine_grid():
-  if "grid_data" in st.query_params:
-    try:
-      raw_param = st.query_params.get("grid_data", "{}")
-      parsed = json.loads(raw_param)
-      for k, v in parsed.items():
-        if k in ALL_CUISINES:
-          st.session_state.cuisine_states[k] = int(v)
-    except Exception:
-      pass
+    if "cuisine_states" not in st.session_state:
+        st.session_state.cuisine_states = {c: 0 for c in ALL_CUISINES}
 
-  if "cuisine_states" not in st.session_state:
-    st.session_state.cuisine_states = {c: 0 for c in ALL_CUISINES}
+    # Custom styling for native tri-state cuisine buttons
+    st.markdown(
+        """
+        <style>
+        div[data-testid="column"] button[key^="c_btn_"] {
+            border-radius: 12px !important;
+            height: 44px !important;
+            min-height: 44px !important;
+            font-size: 0.86rem !important;
+            font-weight: 600 !important;
+            padding: 0 4px !important;
+            margin-top: 2px !important;
+            margin-bottom: 2px !important;
+            box-shadow: 0 2px 5px rgba(0,0,0,0.06) !important;
+            transition: all 0.12s ease !important;
+        }
+        
+        /* 1. Neutral (State 0) */
+        div[data-testid="column"] button[key^="c_btn_"][data-state="0"] {
+            background-color: #f8fafc !important;
+            border: 1.5px solid #cbd5e1 !important;
+            color: #334155 !important;
+        }
+        div[data-testid="column"] button[key^="c_btn_"][data-state="0"]:hover {
+            background-color: #f1f5f9 !important;
+            border-color: #94a3b8 !important;
+            color: #0f172a !important;
+        }
 
-  cuisines_init = [
-      {"name": c, "state": st.session_state.cuisine_states.get(c, 0)}
-      for c in ALL_CUISINES
-  ]
-  cuisines_json_str = json.dumps(cuisines_init)
+        /* 2. Craving (State 1: Green) */
+        div[data-testid="column"] button[key^="c_btn_"][data-state="1"] {
+            background: linear-gradient(135deg, #16a34a, #15803d) !important;
+            border: 1.5px solid #16a34a !important;
+            color: #ffffff !important;
+            box-shadow: 0 3px 10px rgba(22, 163, 74, 0.35) !important;
+        }
 
-  grid_component_html = f"""
-<!DOCTYPE html>
-<html>
-<head>
-    <meta charset="utf-8"/>
-    <style>
-        * {{
-            box-sizing: border-box;
-            user-select: none;
-            -webkit-user-select: none;
-            margin: 0;
-            padding: 0;
-            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
-        }}
-        body {{
-            background: transparent;
-            padding: 4px;
-        }}
-        #cuisine-grid {{
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 8px;
-            width: 100%;
-        }}
-        .tile {{
-            border-radius: 12px;
-            height: 48px;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            font-size: 0.88rem;
-            font-weight: 500;
-            cursor: pointer;
-            text-align: center;
-            padding: 0 4px;
-            transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
-            box-shadow: 0 2px 5px rgba(0,0,0,0.25);
-        }}
-        .tile:active {{
-            transform: scale(0.96);
-        }}
+        /* 3. Veto (State -1: Red) */
+        div[data-testid="column"] button[key^="c_btn_"][data-state="-1"] {
+            background: linear-gradient(135deg, #dc2626, #b91c1c) !important;
+            border: 1.5px solid #dc2626 !important;
+            color: #ffffff !important;
+            box-shadow: 0 3px 10px rgba(220, 38, 38, 0.35) !important;
+        }
+        </style>
+        """,
+        unsafe_allow_html=True,
+    )
 
-        .state-0 {{
-            background-color: #1e293b;
-            border: 1px solid #334155;
-            color: #f1f5f9;
-        }}
-        .tile.state-0:hover {{
-            background-color: #273549;
-            border-color: #475569;
-            color: #ffffff;
-        }}
+    # 3-Column Grid for the 24 Cuisines
+    cols = st.columns(3)
+    for i, cuis in enumerate(ALL_CUISINES):
+        curr_state = st.session_state.cuisine_states.get(cuis, 0)
+        col = cols[i % 3]
 
-        .state-1 {{
-            background: linear-gradient(135deg, #16a34a, #15803d);
-            border: 1.5px solid #4ade80;
-            color: #ffffff;
-            font-weight: 700;
-            box-shadow: 0 4px 14px rgba(22, 163, 74, 0.45);
-        }}
+        if curr_state == 1:
+            label = f"✓ {cuis}"
+        elif curr_state == -1:
+            label = f"✕ {cuis}"
+        else:
+            label = cuis
 
-        .state-neg1 {{
-            background: linear-gradient(135deg, #dc2626, #b91c1c);
-            border: 1.5px solid #f87171;
-            color: #ffffff;
-            font-weight: 700;
-            box-shadow: 0 4px 14px rgba(220, 38, 38, 0.45);
-        }}
-    </style>
-</head>
-<body>
-    <div id="cuisine-grid"></div>
+        with col:
+            # Inject data-state attribute into DOM so CSS styles it cleanly
+            st.markdown(
+                f"""
+                <script>
+                const btn = window.parent.document.querySelector('button[key="c_btn_{i}"]');
+                if (btn) btn.setAttribute('data-state', '{curr_state}');
+                </script>
+                """,
+                unsafe_allow_html=True,
+            )
 
-    <script>
-        let items = {cuisines_json_str};
-
-        function syncWithParent() {{
-            const stateMap = {{}};
-            items.forEach(i => stateMap[i.name] = i.state);
-            const jsonStr = encodeURIComponent(JSON.stringify(stateMap));
-            window.parent.history.replaceState(null, '', '?grid_data=' + jsonStr);
-        }}
-
-        function render() {{
-            const container = document.getElementById('cuisine-grid');
-            container.innerHTML = '';
-            items.forEach((item, idx) => {{
-                const el = document.createElement('div');
-                const cssClass = item.state === 1 ? 'state-1' : (item.state === -1 ? 'state-neg1' : 'state-0');
-                el.className = 'tile ' + cssClass;
-                
-                let prefix = '';
-                if (item.state === 1) prefix = '✓ ';
-                if (item.state === -1) prefix = '✕ ';
-                el.innerText = prefix + item.name;
-
-                el.onpointerdown = (e) => {{
-                    e.preventDefault();
-                    if (item.state === 0) item.state = 1;
-                    else if (item.state === 1) item.state = -1;
-                    else item.state = 0;
-                    
-                    const nextClass = item.state === 1 ? 'state-1' : (item.state === -1 ? 'state-neg1' : 'state-0');
-                    el.className = 'tile ' + nextClass;
-                    let p = '';
-                    if (item.state === 1) p = '✓ ';
-                    if (item.state === -1) p = '✕ ';
-                    el.innerText = p + item.name;
-                    syncWithParent();
-                }};
-                container.appendChild(el);
-            }});
-        }}
-        render();
-    </script>
-</body>
-</html>
-"""
-
-  components.html(grid_component_html, height=480)
+            if st.button(
+                label,
+                key=f"c_btn_{i}",
+                use_container_width=True,
+            ):
+                # Cycle: 0 (Neutral) -> 1 (Craving) -> -1 (Veto) -> 0 (Neutral)
+                if curr_state == 0:
+                    st.session_state.cuisine_states[cuis] = 1
+                elif curr_state == 1:
+                    st.session_state.cuisine_states[cuis] = -1
+                else:
+                    st.session_state.cuisine_states[cuis] = 0
+                st.rerun()
