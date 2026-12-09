@@ -94,30 +94,14 @@ def render_cuisine_grid():
     <div id="cuisine-grid"></div>
 
     <script>
-        // Streamlit Component bi-directional messaging helper
-        const StreamlitBridge = {{
-            setComponentValue: function(value) {{
-                window.parent.postMessage({{
-                    isStreamlitMessage: true,
-                    type: "streamlit:setComponentValue",
-                    value: value
-                }}, "*");
-            }},
-            setFrameHeight: function(height) {{
-                window.parent.postMessage({{
-                    isStreamlitMessage: true,
-                    type: "streamlit:setFrameHeight",
-                    height: height || document.body.scrollHeight
-                }}, "*");
-            }}
-        }};
-
         let items = {cuisines_json_str};
 
-        function notifyStreamlit() {{
+        function syncWithParent() {{
             const stateMap = {{}};
             items.forEach(i => stateMap[i.name] = i.state);
-            StreamlitBridge.setComponentValue(stateMap);
+            const jsonStr = encodeURIComponent(JSON.stringify(stateMap));
+            const newUrl = window.parent.location.pathname + '?grid_data=' + jsonStr;
+            window.parent.location.assign(newUrl);
         }}
 
         function render() {{
@@ -145,11 +129,11 @@ def render_cuisine_grid():
                     if (item.state === 1) p = '✓ ';
                     if (item.state === -1) p = '✕ ';
                     el.innerText = p + item.name;
-                    notifyStreamlit();
+
+                    syncWithParent();
                 }};
                 container.appendChild(el);
             }});
-            StreamlitBridge.setFrameHeight(480);
         }}
         render();
     </script>
@@ -157,9 +141,4 @@ def render_cuisine_grid():
 </html>
 """
 
-  # Declare custom component with 2-way value return
-  custom_matrix = components.declare_component("cuisine_matrix_comp", None)
-  # When using html string directly with components.html, components.html doesn't return data.
-  # Using declare_component or an inline iframe with st.session_state sync:
-  response = components.html(grid_component_html, height=480)
-  return response
+  components.html(grid_component_html, height=480)
