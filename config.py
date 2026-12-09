@@ -74,7 +74,7 @@ GLOBAL_CSS = """
     .block-container {
         padding-top: 2.2rem !important;
         padding-bottom: 2rem !important;
-        max-width: 760px;
+        max-width: 860px !important;
         margin: auto;
     }
 
@@ -87,14 +87,14 @@ GLOBAL_CSS = """
     /* Uniform Action Buttons */
     .stButton>button:not([key*="_btn_back"]):not([key*="_btn_home"]):not([key*="nav_"]) {
         border-radius: 14px !important;
-        height: 3.2rem !important;
-        min-height: 3.2rem !important;
-        font-size: 1.02rem !important;
+        height: 3.3rem !important;
+        min-height: 3.3rem !important;
+        font-size: 1.05rem !important;
         font-weight: 600 !important;
         box-shadow: 0 3px 10px rgba(0,0,0,0.06) !important;
         transition: all 0.12s ease !important;
         width: 100% !important;
-        margin-top: 6px !important;
+        margin-top: 8px !important;
         display: flex !important;
         align-items: center !important;
         justify-content: center !important;
@@ -153,19 +153,19 @@ GLOBAL_CSS = """
     .food-card {
         background: #ffffff;
         border-radius: 18px;
-        padding: 16px;
+        padding: 18px;
         border: 1px solid #edeef0;
         box-shadow: 0 4px 15px rgba(0,0,0,0.04);
         margin-bottom: 12px;
     }
 
-    /* Duel Card: dynamic height injected inline */
+    /* Spacious Duel Card Container */
     .food-duel-card {
         background: #ffffff;
-        border-radius: 16px;
-        padding: 14px 16px;
+        border-radius: 20px;
+        padding: 20px 20px 18px 20px;
         border: 1px solid #edeef0;
-        box-shadow: 0 4px 15px rgba(0,0,0,0.04);
+        box-shadow: 0 5px 18px rgba(0,0,0,0.05);
         box-sizing: border-box !important;
         display: flex;
         flex-direction: column;
@@ -176,15 +176,15 @@ GLOBAL_CSS = """
 
     .badge {
         display: inline-block;
-        padding: 4px 8px;
-        border-radius: 6px;
-        font-size: 0.74rem;
+        padding: 4px 9px;
+        border-radius: 7px;
+        font-size: 0.77rem;
         font-weight: 600;
-        line-height: 1.25;
-        margin-right: 4px;
+        line-height: 1.3;
+        margin-right: 5px;
         margin-bottom: 4px;
-        background-color: #f0f2f5;
-        color: #4b5563;
+        background-color: #f1f5f9;
+        color: #475569;
         vertical-align: middle;
     }
     .badge-primary {
@@ -192,7 +192,7 @@ GLOBAL_CSS = """
         color: #2563eb;
     }
     .badge-meal {
-        background-color: #f1f5f9;
+        background-color: #f8fafc;
         color: #0f172a;
         border: 1px solid #e2e8f0;
     }
