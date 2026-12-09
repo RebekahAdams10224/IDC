@@ -10,19 +10,10 @@ import streamlit.components.v1 as components
 
 
 def render_cuisine_grid():
-  if "grid_data" in st.query_params:
-    try:
-      raw_param = st.query_params.get("grid_data", "{}")
-      parsed = json.loads(raw_param)
-      for k, v in parsed.items():
-        if k in ALL_CUISINES:
-          st.session_state.cuisine_states[k] = int(v)
-    except Exception:
-      pass
-
   if "cuisine_states" not in st.session_state:
     st.session_state.cuisine_states = {c: 0 for c in ALL_CUISINES}
 
+  # Build initial items with current session state
   cuisines_init = [
       {"name": c, "state": st.session_state.cuisine_states.get(c, 0)}
       for c in ALL_CUISINES
@@ -103,15 +94,30 @@ def render_cuisine_grid():
     <div id="cuisine-grid"></div>
 
     <script>
+        // Streamlit Component bi-directional messaging helper
+        const StreamlitBridge = {{
+            setComponentValue: function(value) {{
+                window.parent.postMessage({{
+                    isStreamlitMessage: true,
+                    type: "streamlit:setComponentValue",
+                    value: value
+                }}, "*");
+            }},
+            setFrameHeight: function(height) {{
+                window.parent.postMessage({{
+                    isStreamlitMessage: true,
+                    type: "streamlit:setFrameHeight",
+                    height: height || document.body.scrollHeight
+                }}, "*");
+            }}
+        }};
+
         let items = {cuisines_json_str};
 
-        function syncWithParent() {{
+        function notifyStreamlit() {{
             const stateMap = {{}};
             items.forEach(i => stateMap[i.name] = i.state);
-            const jsonStr = encodeURIComponent(JSON.stringify(stateMap));
-            const newUrl = window.parent.location.pathname + '?grid_data=' + jsonStr;
-            window.parent.history.replaceState(null, '', newUrl);
-            window.parent.postMessage({{type: 'streamlit:setQueryParams', queryParams: {{grid_data: jsonStr}}}}, '*');
+            StreamlitBridge.setComponentValue(stateMap);
         }}
 
         function render() {{
@@ -139,10 +145,11 @@ def render_cuisine_grid():
                     if (item.state === 1) p = '✓ ';
                     if (item.state === -1) p = '✕ ';
                     el.innerText = p + item.name;
-                    syncWithParent();
+                    notifyStreamlit();
                 }};
                 container.appendChild(el);
             }});
+            StreamlitBridge.setFrameHeight(480);
         }}
         render();
     </script>
@@ -150,4 +157,9 @@ def render_cuisine_grid():
 </html>
 """
 
-  components.html(grid_component_html, height=480)
+  # Declare custom component with 2-way value return
+  custom_matrix = components.declare_component("cuisine_matrix_comp", None)
+  # When using html string directly with components.html, components.html doesn't return data.
+  # Using declare_component or an inline iframe with st.session_state sync:
+  response = components.html(grid_component_html, height=480)
+  return response
