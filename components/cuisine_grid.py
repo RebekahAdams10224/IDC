@@ -109,7 +109,9 @@ def render_cuisine_grid():
             const stateMap = {{}};
             items.forEach(i => stateMap[i.name] = i.state);
             const jsonStr = encodeURIComponent(JSON.stringify(stateMap));
-            window.parent.history.replaceState(null, '', '?grid_data=' + jsonStr);
+            const newUrl = window.parent.location.pathname + '?grid_data=' + jsonStr;
+            window.parent.history.replaceState(null, '', newUrl);
+            window.parent.postMessage({{type: 'streamlit:setQueryParams', queryParams: {{grid_data: jsonStr}}}}, '*');
         }}
 
         function render() {{
