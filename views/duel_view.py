@@ -1,9 +1,9 @@
 """Screen 2: Head-to-Head Elimination Showdowns."""
 
+import streamlit as st
 from components.cards import render_restaurant_card
 from components.nav import render_header_nav
 from services.duel_engine import start_duel_from_pool
-import streamlit as st
 
 
 def render_duel_screen():
@@ -26,9 +26,9 @@ def render_duel_screen():
       unsafe_allow_html=True,
   )
 
-  # Contender A
+  # Contender A (Champ compared against Challenger)
   with st.container():
-    render_restaurant_card(champ)
+    render_restaurant_card(champ, opponent=challenger)
     if st.button(
         f"😋 Choose {champ['name']}",
         key="btn_champ",
@@ -49,9 +49,9 @@ def render_duel_screen():
       unsafe_allow_html=True,
   )
 
-  # Contender B
+  # Contender B (Challenger compared against Champ)
   with st.container():
-    render_restaurant_card(challenger)
+    render_restaurant_card(challenger, opponent=champ)
     if st.button(
         f"😋 Choose {challenger['name']}",
         key="btn_challenger",
