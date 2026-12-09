@@ -122,7 +122,7 @@ def render_header_nav(key=None, key_prefix="nav"):
     """
     prefix = key or key_prefix
 
-    col_back, col_home, col_spacer, col_feedback = st.columns([1, 1, 7, 1])
+    col_back, col_home, col_spacer, col_feedback = st.columns([1, 1, 8, 1])
 
     has_history = bool(st.session_state.get("history", []))
 
