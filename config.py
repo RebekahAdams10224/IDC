@@ -103,47 +103,6 @@ GLOBAL_CSS = """
         transform: scale(0.97) !important;
     }
 
-    /* Header Nav Row: Prevent mobile stacking */
-    div[data-testid="stHorizontalBlock"]:has(button[key*="nav_"]),
-    div[data-testid="stHorizontalBlock"]:has(button[key*="_btn_home"]),
-    div[data-testid="stHorizontalBlock"]:has(button[key*="_btn_feedback"]) {
-        display: flex !important;
-        flex-direction: row !important;
-        flex-wrap: nowrap !important;
-        align-items: center !important;
-        margin-bottom: 10px !important;
-        width: 100% !important;
-        gap: 6px !important;
-    }
-
-    /* Keep Nav Columns compact without overlapping */
-    div[data-testid="stHorizontalBlock"]:has(button[key*="nav_"]) > div[data-testid="column"]:not(:nth-last-child(2)),
-    div[data-testid="stHorizontalBlock"]:has(button[key*="_btn_home"]) > div[data-testid="column"]:not(:nth-last-child(2)) {
-        width: 38px !important;
-        min-width: 38px !important;
-        max-width: 38px !important;
-        flex: 0 0 38px !important;
-    }
-
-    /* Middle spacer column absorbs all dynamic space */
-    div[data-testid="stHorizontalBlock"]:has(button[key*="nav_"]) > div[data-testid="column"]:nth-last-child(2),
-    div[data-testid="stHorizontalBlock"]:has(button[key*="_btn_home"]) > div[data-testid="column"]:nth-last-child(2) {
-        flex: 1 1 auto !important;
-        width: auto !important;
-        min-width: 0 !important;
-    }
-
-    /* Right feedback column aligns flush right */
-    div[data-testid="stHorizontalBlock"]:has(button[key*="nav_"]) > div[data-testid="column"]:last-child,
-    div[data-testid="stHorizontalBlock"]:has(button[key*="_btn_home"]) > div[data-testid="column"]:last-child {
-        display: flex !important;
-        justify-content: flex-end !important;
-        width: 38px !important;
-        min-width: 38px !important;
-        max-width: 38px !important;
-        flex: 0 0 38px !important;
-    }
-
     /* Borderless Navigation Header Buttons (Home, Back, Feedback) */
     button[key*="_btn_back"],
     button[key*="_btn_home"],
@@ -172,7 +131,7 @@ GLOBAL_CSS = """
     button[key*="nav_"]:hover {
         background: rgba(255, 255, 255, 0.08) !important;
         border: none !important;
-        transform: scale(1.05) !important;
+        transform: scale(1.06) !important;
     }
     button[key*="_btn_back"] span[data-testid="stIconMaterial"],
     button[key*="_btn_home"] span[data-testid="stIconMaterial"],
@@ -187,6 +146,56 @@ GLOBAL_CSS = """
     button[key*="_btn_feedback"]:hover span[data-testid="stIconMaterial"],
     button[key*="nav_"]:hover span[data-testid="stIconMaterial"] {
         color: #2563eb !important;
+    }
+
+    /* Strict horizontal lock for header navigation row */
+    div[data-testid="stVerticalBlock"]:has(> div > .header-nav-row) div[data-testid="stHorizontalBlock"],
+    div[data-testid="stHorizontalBlock"]:has(button[key*="_btn_feedback"]) {
+        display: flex !important;
+        flex-direction: row !important;
+        flex-wrap: nowrap !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        width: 100% !important;
+        margin-bottom: 8px !important;
+    }
+
+    div[data-testid="stHorizontalBlock"]:has(button[key*="_btn_feedback"]) > div[data-testid="column"]:first-child {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        gap: 6px !important;
+        flex: 0 0 auto !important;
+        width: auto !important;
+        min-width: 0 !important;
+    }
+
+    div[data-testid="stHorizontalBlock"]:has(button[key*="_btn_feedback"]) > div[data-testid="column"]:first-child div[data-testid="stHorizontalBlock"] {
+        display: flex !important;
+        flex-direction: row !important;
+        flex-wrap: nowrap !important;
+        gap: 6px !important;
+        width: auto !important;
+    }
+
+    div[data-testid="stHorizontalBlock"]:has(button[key*="_btn_feedback"]) > div[data-testid="column"]:first-child div[data-testid="column"] {
+        flex: 0 0 auto !important;
+        width: auto !important;
+        min-width: 0 !important;
+    }
+
+    div[data-testid="stHorizontalBlock"]:has(button[key*="_btn_feedback"]) > div[data-testid="column"]:nth-child(2) {
+        flex: 1 1 auto !important;
+        width: auto !important;
+        min-width: 0 !important;
+    }
+
+    div[data-testid="stHorizontalBlock"]:has(button[key*="_btn_feedback"]) > div[data-testid="column"]:last-child {
+        display: flex !important;
+        justify-content: flex-end !important;
+        flex: 0 0 auto !important;
+        width: auto !important;
+        min-width: 0 !important;
     }
 
     div[data-testid="stRadio"], 
