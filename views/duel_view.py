@@ -1,4 +1,4 @@
-"""Screen 2: Head-to-Head Side-by-Side Elimination Showdowns with Equal-Height Comparison Cards."""
+"""Screen 2: Head-to-Head Side-by-Side Elimination Showdowns with Naturally Matching Heights."""
 
 import streamlit as st
 from components.nav import render_header_nav
@@ -48,7 +48,7 @@ def compute_comparisons(r_a, r_b):
 
 
 def render_duel_card(r, comp_badges):
-    """Renders a pixel-uniform card so both sides align seamlessly with their action buttons."""
+    """Renders a competitor card sized naturally to the larger card without clipping."""
     meal_badges = "".join(
         [
             f'<span class="badge badge-meal">{m}</span>'
@@ -56,36 +56,32 @@ def render_duel_card(r, comp_badges):
             if m
         ]
     )
+
     diff_chips_html = (
+        f'<div style="margin-top: 6px; margin-bottom: 8px; display: flex; flex-wrap: wrap; gap: 2px;">'
         f'{"".join(comp_badges)}'
+        f'</div>'
         if comp_badges
-        else '<span style="color: #94a3b8; font-size: 0.78rem; font-style: italic;">Even matchup</span>'
+        else ""
     )
 
     card_html = (
         f'<div class="food-duel-card">'
-        # Top Tags Row (fixed height)
-        f'<div style="height: 32px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;">'
+        f'<div>'
+        f'<div style="margin-bottom: 6px; display: flex; flex-wrap: wrap; gap: 2px;">'
         f'<span class="badge badge-primary">{r.get("cuisine", "")}</span>'
         f'{meal_badges}'
         f'<span class="badge">{r.get("price", "$$")}</span>'
         f'</div>'
-        # Restaurant Title (fixed 2-line clamp height)
-        f'<h3 style="margin-top: 6px; margin-bottom: 4px; color: #0f172a; font-weight: 700; font-size: 1.15rem; '
-        f'height: 48px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">'
+        f'<h3 style="margin-top: 4px; margin-bottom: 6px; color: #0f172a; font-weight: 700; font-size: 1.2rem; line-height: 1.3;">'
         f'{r.get("name", "")}'
         f'</h3>'
-        # Stats Line
-        f'<p style="color: #475569; font-size: 0.83rem; font-weight: 500; margin-bottom: 6px; height: 18px; overflow: hidden;">'
+        f'<p style="color: #475569; font-size: 0.85rem; font-weight: 500; margin-bottom: 4px;">'
         f'🚗 {r.get("drive_time", 10)} mins • ⭐ {r.get("rating", 4.3)} ({r.get("reviews", 100)})'
         f'</p>'
-        # Comparison Slot (fixed height ensures equal vertical alignment)
-        f'<div style="height: 30px; display: flex; align-items: center; overflow: hidden; margin-bottom: 6px;">'
         f'{diff_chips_html}'
         f'</div>'
-        # Description (clamped to 3 lines)
-        f'<p style="font-size: 0.86rem; color: #334155; line-height: 1.35; margin-bottom: 0; '
-        f'display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;">'
+        f'<p style="font-size: 0.88rem; color: #334155; line-height: 1.42; margin-top: 6px; margin-bottom: 0;">'
         f'{r.get("desc", "")}'
         f'</p>'
         f'</div>'
@@ -117,7 +113,7 @@ def render_duel_screen():
     champ_badges = compute_comparisons(champ, challenger)
     challenger_badges = compute_comparisons(challenger, champ)
 
-    # Side-by-Side Dual Columns
+    # Side-by-Side Dual Columns matching height
     col_champ, col_challenger = st.columns(2, gap="medium")
 
     # Contender A (Champion)
