@@ -15,6 +15,20 @@ from state import navigate_to
 
 def render_mood_screen():
     render_header_nav(key="nav_mood")
+
+    # 1. Immediate sync of grid states from query params on page load
+    if "grid_data" in st.query_params:
+        try:
+            raw_param = st.query_params.get("grid_data", "{}")
+            parsed = json.loads(raw_param)
+            if "cuisine_states" not in st.session_state:
+                st.session_state.cuisine_states = {c: 0 for c in ALL_CUISINES}
+            for k, v in parsed.items():
+                if k in ALL_CUISINES:
+                    st.session_state.cuisine_states[k] = int(v)
+        except Exception:
+            pass
+
     st.markdown(
         "<div style='text-align: center; margin-top: 2px; margin-bottom: 16px;'>"
         "<h2>🍽️ What's the Mood?</h2></div>",
@@ -65,22 +79,10 @@ def render_mood_screen():
         unsafe_allow_html=True,
     )
 
+    # 2. Render Cuisine Grid
     render_cuisine_grid()
 
-    # Sync URL parameter grid_data if set
-    if "grid_data" in st.query_params:
-        try:
-            raw_param = st.query_params.get("grid_data", "{}")
-            parsed = json.loads(raw_param)
-            for k, v in parsed.items():
-                if k in ALL_CUISINES:
-                    st.session_state.cuisine_states[k] = int(v)
-        except Exception:
-            pass
-
-    # -----------------------------------------------------------------
-    # Live Computation of Matching Restaurants
-    # -----------------------------------------------------------------
+    # 3. Live Computation of Matching Restaurants
     current_pool = get_filtered_pool_for_duel()
     match_count = len(current_pool)
 
