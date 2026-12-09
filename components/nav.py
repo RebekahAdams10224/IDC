@@ -117,28 +117,42 @@ def render_feedback_dialog():
 def render_header_nav(key=None, key_prefix="nav"):
     """
     Renders borderless Back and Home on the left, and Feedback on the right.
-    Does NOT use st.columns(), guaranteeing that mobile responsive engines
-    can NEVER stack these buttons vertically.
+    Uses native segmented_control which renders as a horizontal flex container
+    and cannot stack on mobile viewports.
     """
     prefix = key or key_prefix
     has_history = bool(st.session_state.get("history", []))
 
-    # Single flex container: left buttons clustered, feedback on right
-    st.markdown('<div class="nav-bar-flex">', unsafe_allow_html=True)
+    left_options = [":material/arrow_back:", ":material/home:"] if has_history else [":material/home:"]
 
-    st.markdown('<div class="nav-bar-left">', unsafe_allow_html=True)
-    if has_history:
-        if st.button("", icon=":material/arrow_back:", key=f"{prefix}_back_btn", help="Go Back"):
+    col_nav_left, col_nav_right = st.columns([1, 1])
+
+    with col_nav_left:
+        selected_nav = st.segmented_control(
+            "Navigation",
+            options=left_options,
+            label_visibility="collapsed",
+            key=f"{prefix}_seg_left",
+        )
+        if selected_nav == ":material/arrow_back:":
+            del st.session_state[f"{prefix}_seg_left"]
             go_back()
             st.rerun()
-    if st.button("", icon=":material/home:", key=f"{prefix}_home_btn", help="Return to Start"):
-        reset_to_home()
-        st.rerun()
-    st.markdown('</div>', unsafe_allow_html=True)
+        elif selected_nav == ":material/home:":
+            del st.session_state[f"{prefix}_seg_left"]
+            reset_to_home()
+            st.rerun()
 
-    st.markdown('<div class="nav-bar-right">', unsafe_allow_html=True)
-    if st.button("", icon=":material/feedback:", key=f"{prefix}_feedback_btn", help="Send Feedback"):
-        render_feedback_dialog()
-    st.markdown('</div>', unsafe_allow_html=True)
+    with col_nav_right:
+        st.markdown('<div style="display: flex; justify-content: flex-end;">', unsafe_allow_html=True)
+        selected_fb = st.segmented_control(
+            "Feedback",
+            options=[":material/feedback:"],
+            label_visibility="collapsed",
+            key=f"{prefix}_seg_fb",
+        )
+        st.markdown('</div>', unsafe_allow_html=True)
 
-    st.markdown('</div>', unsafe_allow_html=True)
+        if selected_fb == ":material/feedback:":
+            del st.session_state[f"{prefix}_seg_fb"]
+            render_feedback_dialog()
