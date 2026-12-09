@@ -143,43 +143,31 @@ GLOBAL_CSS = """
     }
 
     /* ------------------------------------------------------------- */
-    /* SERVICE CHECKBOXES: INLINE COMPACT (NO JUMPING OR CLIPPING)   */
+    /* SERVICE CHECKBOXES: INLINE FLEX CONTAINER (ZERO COLUMNS)      */
     /* ------------------------------------------------------------- */
-    div[data-testid="stHorizontalBlock"]:has(div[data-testid="stCheckbox"]) {
-        display: flex !important;
-        flex-direction: row !important;
-        flex-wrap: nowrap !important;
-        align-items: center !important;
-        justify-content: flex-start !important;
-        gap: 16px !important;
-        width: auto !important;
-        max-width: 100% !important;
-        margin-bottom: 6px !important;
+    div:has(> .checkbox-row-container) {
+        margin-bottom: 8px !important;
     }
 
-    div[data-testid="stHorizontalBlock"]:has(div[data-testid="stCheckbox"]) > div[data-testid="column"] {
-        flex: 0 0 auto !important;
-        min-width: 0 !important;
+    /* Target the container holding the two checkboxes */
+    div[data-testid="stVerticalBlock"]:has(> div > div > .checkbox-row-container) > div[data-testid="stElementContainer"]:has(div[data-testid="stCheckbox"]) {
+        display: inline-block !important;
         width: auto !important;
-        max-width: none !important;
+        margin-right: 18px !important;
+        vertical-align: middle !important;
     }
 
-    div[data-testid="stHorizontalBlock"]:has(div[data-testid="stCheckbox"]) div[data-testid="stCheckbox"] {
-        width: auto !important;
-        min-width: 0 !important;
-    }
-
-    div[data-testid="stHorizontalBlock"]:has(div[data-testid="stCheckbox"]) label {
+    div[data-testid="stCheckbox"] label {
         display: inline-flex !important;
         align-items: center !important;
         gap: 6px !important;
         padding: 0 !important;
         margin: 0 !important;
-        width: auto !important;
+        cursor: pointer !important;
     }
 
-    div[data-testid="stHorizontalBlock"]:has(div[data-testid="stCheckbox"]) label p {
-        font-size: 0.88rem !important;
+    div[data-testid="stCheckbox"] label p {
+        font-size: 0.90rem !important;
         font-weight: 500 !important;
         margin: 0 !important;
         white-space: nowrap !important;
