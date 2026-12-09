@@ -72,7 +72,7 @@ PRICE_HIERARCHY = ["$", "$$", "$$$", "$$$$"]
 GLOBAL_CSS = """
 <style>
     .block-container {
-        padding-top: 2.5rem !important;
+        padding-top: 2.2rem !important;
         padding-bottom: 2rem !important;
         max-width: 480px;
         margin: auto;
@@ -147,43 +147,52 @@ GLOBAL_CSS = """
         color: #2563eb !important;
     }
 
-    /* Tight grouping for left nav buttons (Back & Home) */
-    div[data-testid="stHorizontalBlock"]:has(button[key*="nav_"]) {
+    /* Target the Nav Header wrapper: STRICT NO-STACK FLEX ROW */
+    div:has(> .nav-left-cluster),
+    div:has(> .nav-right-cluster) {
+        display: flex !important;
+        align-items: center !important;
+    }
+    .nav-left-cluster {
+        display: inline-flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        gap: 6px !important;
+    }
+    .nav-right-cluster {
+        display: flex !important;
+        flex-direction: row !important;
+        justify-content: flex-end !important;
+        align-items: center !important;
+        width: 100% !important;
+    }
+
+    /* Force the parent horizontal block of nav to ALWAYS stay a horizontal split row */
+    div[data-testid="stHorizontalBlock"]:has(.nav-left-cluster) {
         display: flex !important;
         flex-direction: row !important;
         flex-wrap: nowrap !important;
-        align-items: center !important;
         justify-content: space-between !important;
-        margin-bottom: 6px !important;
-    }
-
-    div[data-testid="stHorizontalBlock"]:has(button[key*="nav_"]) > div[data-testid="column"]:first-child {
-        display: flex !important;
-        flex-direction: row !important;
         align-items: center !important;
-        gap: 4px !important;
-        flex: 0 0 auto !important;
+        width: 100% !important;
+        margin-bottom: 8px !important;
+    }
+    div[data-testid="stHorizontalBlock"]:has(.nav-left-cluster) > div[data-testid="column"] {
+        width: auto !important;
+        min-width: 0 !important;
+        flex: 1 1 50% !important;
+    }
+    div[data-testid="stHorizontalBlock"]:has(.nav-left-cluster) div[data-testid="stHorizontalBlock"] {
+        display: inline-flex !important;
+        flex-direction: row !important;
+        flex-wrap: nowrap !important;
+        gap: 6px !important;
         width: auto !important;
     }
-
-    div[data-testid="stHorizontalBlock"]:has(button[key*="nav_"]) > div[data-testid="column"]:last-child {
-        display: flex !important;
-        flex-direction: row !important;
-        align-items: center !important;
-        justify-content: flex-end !important;
-        flex: 0 0 auto !important;
+    div[data-testid="stHorizontalBlock"]:has(.nav-left-cluster) div[data-testid="stHorizontalBlock"] > div[data-testid="column"] {
         width: auto !important;
-    }
-
-    @media screen and (max-width: 768px) {
-        div[data-testid="stHorizontalBlock"]:has(button[key*="nav_"]) {
-            flex-direction: row !important;
-            flex-wrap: nowrap !important;
-        }
-        div[data-testid="stHorizontalBlock"]:has(button[key*="nav_"]) > div[data-testid="column"] {
-            width: auto !important;
-            min-width: 0 !important;
-        }
+        min-width: 0 !important;
+        flex: 0 0 auto !important;
     }
 
     div[data-testid="stRadio"], 
