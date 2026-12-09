@@ -85,7 +85,7 @@ GLOBAL_CSS = """
     }
 
     /* Uniform Action Buttons */
-    .stButton>button:not([key*="_btn_back"]):not([key*="_btn_home"]):not([key*="nav_"]) {
+    .stButton>button:not([key*="_btn_back"]):not([key*="_btn_home"]):not([key*="_btn_feedback"]):not([key*="nav_"]) {
         border-radius: 14px !important;
         height: 3.2rem !important;
         min-height: 3.2rem !important;
@@ -103,10 +103,12 @@ GLOBAL_CSS = """
         transform: scale(0.97) !important;
     }
 
-    /* Borderless Navigation Header Buttons (Home & Back) */
+    /* Borderless Navigation Header Buttons (Home, Back, Feedback) */
     button[key*="_btn_back"],
     button[key*="_btn_home"],
+    button[key*="_btn_feedback"],
     button[key*="nav_home_"],
+    button[key*="nav_feedback_"],
     button[key*="nav_"] {
         height: 32px !important;
         width: 32px !important;
@@ -121,10 +123,11 @@ GLOBAL_CSS = """
         cursor: pointer !important;
         display: inline-flex !important;
         align-items: center !important;
-        justify-content: flex-start !important;
+        justify-content: center !important;
     }
     button[key*="_btn_back"]:hover,
     button[key*="_btn_home"]:hover,
+    button[key*="_btn_feedback"]:hover,
     button[key*="nav_"]:hover {
         background: transparent !important;
         border: none !important;
@@ -132,6 +135,7 @@ GLOBAL_CSS = """
     }
     button[key*="_btn_back"] span[data-testid="stIconMaterial"],
     button[key*="_btn_home"] span[data-testid="stIconMaterial"],
+    button[key*="_btn_feedback"] span[data-testid="stIconMaterial"],
     button[key*="nav_"] span[data-testid="stIconMaterial"] {
         font-size: 26px !important;
         color: #9ca3af !important;
@@ -139,6 +143,7 @@ GLOBAL_CSS = """
     }
     button[key*="_btn_back"]:hover span[data-testid="stIconMaterial"],
     button[key*="_btn_home"]:hover span[data-testid="stIconMaterial"],
+    button[key*="_btn_feedback"]:hover span[data-testid="stIconMaterial"],
     button[key*="nav_"]:hover span[data-testid="stIconMaterial"] {
         color: #2563eb !important;
     }
