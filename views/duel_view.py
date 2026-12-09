@@ -1,4 +1,4 @@
-"""Screen 2: Head-to-Head Side-by-Side Elimination Showdowns with Pixel-Identical Heights."""
+"""Screen 2: Head-to-Head Side-by-Side Elimination Showdowns with Tight, Level Cards."""
 
 import streamlit as st
 from components.nav import render_header_nav
@@ -49,8 +49,8 @@ def compute_comparisons(r_a, r_b):
 
 def render_duel_card(r, comp_badges):
     """
-    Renders an exact fixed-geometry card where tags, title, stats, badges,
-    and descriptions occupy fixed vertical budget slots across both columns.
+    Renders a compact, perfectly proportioned card with zero wasted space,
+    ensuring identical heights and level buttons in both columns.
     """
     meal_badges = "".join(
         [
@@ -64,27 +64,27 @@ def render_duel_card(r, comp_badges):
 
     card_html = (
         f'<div class="food-duel-card">'
-        # Top Tags Row: Fixed 26px height, single-line clip
-        f'<div style="height: 26px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin-bottom: 4px;">'
+        # Top Tags Row (single line)
+        f'<div style="height: 24px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin-bottom: 2px;">'
         f'<span class="badge badge-primary">{r.get("cuisine", "")}</span>'
         f'{meal_badges}'
         f'<span class="badge">{r.get("price", "$$")}</span>'
         f'</div>'
-        # Restaurant Title: Fixed 48px height (2-line clamp)
-        f'<h3 style="margin-top: 2px; margin-bottom: 4px; color: #0f172a; font-weight: 700; font-size: 1.15rem; '
-        f'height: 48px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">'
+        # Restaurant Title (budgeted for 1 or 2 lines)
+        f'<h3 style="margin: 2px 0 2px 0; color: #0f172a; font-weight: 700; font-size: 1.12rem; '
+        f'height: 44px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">'
         f'{r.get("name", "")}'
         f'</h3>'
-        # Stats Line: Fixed 20px height
-        f'<p style="color: #475569; font-size: 0.84rem; font-weight: 500; height: 20px; margin: 0 0 6px 0; line-height: 20px; overflow: hidden;">'
+        # Drive time & rating stats
+        f'<p style="color: #475569; font-size: 0.83rem; font-weight: 500; height: 18px; margin: 0 0 4px 0; line-height: 18px; overflow: hidden;">'
         f'🚗 {r.get("drive_time", 10)} mins • ⭐ {r.get("rating", 4.3)} ({r.get("reviews", 100)})'
         f'</p>'
-        # Dedicated 2-Row Comparison Badge Slot: Fixed 58px height
-        f'<div style="height: 58px; overflow: hidden; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 2px; margin-bottom: 6px;">'
+        # Dedicated Comparison Badges Slot (2 rows budget: 50px)
+        f'<div style="height: 50px; overflow: hidden; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 2px; margin-bottom: 4px;">'
         f'{diff_chips_html}'
         f'</div>'
-        # Description: Fixed 3-line clamp height
-        f'<p style="font-size: 0.86rem; color: #334155; line-height: 1.38; margin: 0; '
+        # Restaurant Description (clamped to 3 lines)
+        f'<p style="font-size: 0.85rem; color: #334155; line-height: 1.35; margin: 0; '
         f'display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;">'
         f'{r.get("desc", "")}'
         f'</p>'
