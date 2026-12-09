@@ -72,9 +72,9 @@ PRICE_HIERARCHY = ["$", "$$", "$$$", "$$$$"]
 GLOBAL_CSS = """
 <style>
     .block-container {
-        padding-top: 2.8rem !important;
+        padding-top: 2.4rem !important;
         padding-bottom: 2rem !important;
-        max-width: 480px;
+        max-width: 760px;
         margin: auto;
     }
 
@@ -153,16 +153,20 @@ GLOBAL_CSS = """
     .food-card {
         background: #ffffff;
         border-radius: 18px;
-        padding: 18px;
+        padding: 16px;
         border: 1px solid #edeef0;
         box-shadow: 0 4px 15px rgba(0,0,0,0.04);
         margin-bottom: 12px;
+        height: 100%;
+        display: flex;
+        flex-direction: column;
+        justify-content: space-between;
     }
     .badge {
         display: inline-block;
-        padding: 4px 10px;
+        padding: 4px 8px;
         border-radius: 8px;
-        font-size: 0.78rem;
+        font-size: 0.76rem;
         font-weight: 600;
         margin-right: 4px;
         margin-bottom: 4px;
@@ -177,6 +181,20 @@ GLOBAL_CSS = """
         background-color: #f1f5f9;
         color: #0f172a;
         border: 1px solid #e2e8f0;
+    }
+
+    /* Comparison Advantage Badges */
+    .badge-win {
+        background: #ecfdf5;
+        color: #047857;
+        border: 1px solid #a7f3d0;
+        font-weight: 700;
+    }
+    .badge-diff {
+        background: #eff6ff;
+        color: #1d4ed8;
+        border: 1px solid #bfdbfe;
+        font-weight: 700;
     }
 </style>
 """
