@@ -1,4 +1,4 @@
-"""Screen 2: Head-to-Head Side-by-Side Elimination Showdowns with Dynamic Equal Heights."""
+"""Screen 2: Head-to-Head Side-by-Side Elimination Showdowns with Locked Alignment."""
 
 import streamlit as st
 from components.nav import render_header_nav
@@ -48,7 +48,10 @@ def compute_comparisons(r_a, r_b):
 
 
 def render_duel_card(r, comp_badges):
-    """Renders a competitor card whose content flexes naturally."""
+    """
+    Renders a competitor card with fixed-slot heights for titles and badges,
+    guaranteeing uniform card heights and perfectly aligned buttons across both columns.
+    """
     meal_badges = "".join(
         [
             f'<span class="badge badge-meal">{m}</span>'
@@ -57,31 +60,32 @@ def render_duel_card(r, comp_badges):
         ]
     )
 
-    diff_chips_html = (
-        f'<div style="margin-top: 6px; margin-bottom: 8px; display: flex; flex-wrap: wrap; gap: 2px;">'
-        f'{"".join(comp_badges)}'
-        f'</div>'
-        if comp_badges
-        else ""
-    )
+    diff_chips_html = "".join(comp_badges) if comp_badges else ""
 
     card_html = (
         f'<div class="food-duel-card">'
-        f'<div>'
-        f'<div style="margin-bottom: 6px; display: flex; flex-wrap: wrap; gap: 2px;">'
+        # Top Tags Row (single-line clip)
+        f'<div style="height: 28px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; margin-bottom: 4px;">'
         f'<span class="badge badge-primary">{r.get("cuisine", "")}</span>'
         f'{meal_badges}'
         f'<span class="badge">{r.get("price", "$$")}</span>'
         f'</div>'
-        f'<h3 style="margin-top: 4px; margin-bottom: 6px; color: #0f172a; font-weight: 700; font-size: 1.2rem; line-height: 1.3;">'
+        # Restaurant Title (fixed 2-line height so 1-line and 2-line names match exactly)
+        f'<h3 style="margin-top: 2px; margin-bottom: 4px; color: #0f172a; font-weight: 700; font-size: 1.15rem; '
+        f'line-height: 1.3; min-height: 2.8rem; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">'
         f'{r.get("name", "")}'
         f'</h3>'
-        f'<p style="color: #475569; font-size: 0.85rem; font-weight: 500; margin-bottom: 4px;">'
+        # Stats Line
+        f'<p style="color: #475569; font-size: 0.84rem; font-weight: 500; margin-bottom: 6px; line-height: 1.2;">'
         f'🚗 {r.get("drive_time", 10)} mins • ⭐ {r.get("rating", 4.3)} ({r.get("reviews", 100)})'
         f'</p>'
+        # Dedicated 2-Row Comparison Badge Slot (min-height prevents cards from shifting when badges wrap)
+        f'<div style="min-height: 56px; display: flex; flex-wrap: wrap; align-content: flex-start; gap: 2px; margin-bottom: 8px;">'
         f'{diff_chips_html}'
         f'</div>'
-        f'<p style="font-size: 0.88rem; color: #334155; line-height: 1.42; margin-top: 6px; margin-bottom: 0;">'
+        # Description
+        f'<p style="font-size: 0.86rem; color: #334155; line-height: 1.4; margin: 0; '
+        f'display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;">'
         f'{r.get("desc", "")}'
         f'</p>'
         f'</div>'
@@ -150,29 +154,6 @@ def render_duel_screen():
             else:
                 st.session_state.screen = "winner"
                 st.rerun()
-
-    # Dynamic Height Sync Script: equalizes card heights to the larger one on every render/resize
-    equalizer_script = """
-    <script>
-    function equalizeDuelCards() {
-        const cards = window.parent.document.querySelectorAll('.food-duel-card');
-        if (cards.length >= 2) {
-            cards.forEach(c => c.style.minHeight = 'auto');
-            let maxHeight = 0;
-            cards.forEach(c => {
-                if (c.offsetHeight > maxHeight) maxHeight = c.offsetHeight;
-            });
-            if (maxHeight > 0) {
-                cards.forEach(c => c.style.minHeight = maxHeight + 'px');
-            }
-        }
-    }
-    setTimeout(equalizeDuelCards, 50);
-    setTimeout(equalizeDuelCards, 200);
-    window.addEventListener('resize', equalizeDuelCards);
-    </script>
-    """
-    st.components.v1.html(equalizer_script, height=0)
 
     st.write("")
     if st.button("🚫 Pass on Both", use_container_width=True):
