@@ -159,7 +159,7 @@ GLOBAL_CSS = """
         margin-bottom: 12px;
     }
 
-    /* Duel Card Styling */
+    /* Duel Card Styling (top-aligned content with clean bottom whitespace) */
     .food-duel-card {
         background: #ffffff;
         border-radius: 18px;
@@ -168,7 +168,7 @@ GLOBAL_CSS = """
         box-shadow: 0 4px 15px rgba(0,0,0,0.04);
         display: flex;
         flex-direction: column;
-        justify-content: space-between;
+        justify-content: flex-start;
         box-sizing: border-box;
         margin-bottom: 8px;
         min-height: 250px;
