@@ -1,4 +1,4 @@
-"""Screen 2: Head-to-Head Side-by-Side Elimination Showdowns with Dynamic Equal Heights."""
+"""Screen 2: Head-to-Head Side-by-Side Elimination Showdowns with Naturally Matching Heights."""
 
 import streamlit as st
 from components.nav import render_header_nav
@@ -48,7 +48,7 @@ def compute_comparisons(r_a, r_b):
 
 
 def render_duel_card(r, comp_badges):
-    """Renders a competitor card whose content flexes naturally."""
+    """Renders a competitor card with top-to-bottom layout, leaving clean space at the bottom."""
     meal_badges = "".join(
         [
             f'<span class="badge badge-meal">{m}</span>'
@@ -67,7 +67,6 @@ def render_duel_card(r, comp_badges):
 
     card_html = (
         f'<div class="food-duel-card">'
-        f'<div>'
         f'<div style="margin-bottom: 6px; display: flex; flex-wrap: wrap; gap: 2px;">'
         f'<span class="badge badge-primary">{r.get("cuisine", "")}</span>'
         f'{meal_badges}'
@@ -80,7 +79,6 @@ def render_duel_card(r, comp_badges):
         f'🚗 {r.get("drive_time", 10)} mins • ⭐ {r.get("rating", 4.3)} ({r.get("reviews", 100)})'
         f'</p>'
         f'{diff_chips_html}'
-        f'</div>'
         f'<p style="font-size: 0.88rem; color: #334155; line-height: 1.42; margin-top: 6px; margin-bottom: 0;">'
         f'{r.get("desc", "")}'
         f'</p>'
@@ -151,7 +149,7 @@ def render_duel_screen():
                 st.session_state.screen = "winner"
                 st.rerun()
 
-    # Dynamic Height Sync Script: equalizes card heights to the larger one on every render/resize
+    # Dynamic Height Sync: matches shorter card's height to the taller card on render/resize
     equalizer_script = """
     <script>
     function equalizeDuelCards() {
