@@ -103,6 +103,47 @@ GLOBAL_CSS = """
         transform: scale(0.97) !important;
     }
 
+    /* Header Nav Row: Prevent mobile stacking */
+    div[data-testid="stHorizontalBlock"]:has(button[key*="nav_"]),
+    div[data-testid="stHorizontalBlock"]:has(button[key*="_btn_home"]),
+    div[data-testid="stHorizontalBlock"]:has(button[key*="_btn_feedback"]) {
+        display: flex !important;
+        flex-direction: row !important;
+        flex-wrap: nowrap !important;
+        align-items: center !important;
+        margin-bottom: 10px !important;
+        width: 100% !important;
+        gap: 6px !important;
+    }
+
+    /* Keep Nav Columns compact without overlapping */
+    div[data-testid="stHorizontalBlock"]:has(button[key*="nav_"]) > div[data-testid="column"]:not(:nth-last-child(2)),
+    div[data-testid="stHorizontalBlock"]:has(button[key*="_btn_home"]) > div[data-testid="column"]:not(:nth-last-child(2)) {
+        width: 38px !important;
+        min-width: 38px !important;
+        max-width: 38px !important;
+        flex: 0 0 38px !important;
+    }
+
+    /* Middle spacer column absorbs all dynamic space */
+    div[data-testid="stHorizontalBlock"]:has(button[key*="nav_"]) > div[data-testid="column"]:nth-last-child(2),
+    div[data-testid="stHorizontalBlock"]:has(button[key*="_btn_home"]) > div[data-testid="column"]:nth-last-child(2) {
+        flex: 1 1 auto !important;
+        width: auto !important;
+        min-width: 0 !important;
+    }
+
+    /* Right feedback column aligns flush right */
+    div[data-testid="stHorizontalBlock"]:has(button[key*="nav_"]) > div[data-testid="column"]:last-child,
+    div[data-testid="stHorizontalBlock"]:has(button[key*="_btn_home"]) > div[data-testid="column"]:last-child {
+        display: flex !important;
+        justify-content: flex-end !important;
+        width: 38px !important;
+        min-width: 38px !important;
+        max-width: 38px !important;
+        flex: 0 0 38px !important;
+    }
+
     /* Borderless Navigation Header Buttons (Home, Back, Feedback) */
     button[key*="_btn_back"],
     button[key*="_btn_home"],
@@ -110,10 +151,10 @@ GLOBAL_CSS = """
     button[key*="nav_home_"],
     button[key*="nav_feedback_"],
     button[key*="nav_"] {
-        height: 34px !important;
-        width: 34px !important;
-        min-height: 34px !important;
-        min-width: 34px !important;
+        height: 36px !important;
+        width: 36px !important;
+        min-height: 36px !important;
+        min-width: 36px !important;
         padding: 0 !important;
         margin: 0 !important;
         background: transparent !important;
@@ -123,14 +164,15 @@ GLOBAL_CSS = """
         display: inline-flex !important;
         align-items: center !important;
         justify-content: center !important;
+        border-radius: 10px !important;
     }
     button[key*="_btn_back"]:hover,
     button[key*="_btn_home"]:hover,
     button[key*="_btn_feedback"]:hover,
     button[key*="nav_"]:hover {
-        background: transparent !important;
+        background: rgba(255, 255, 255, 0.08) !important;
         border: none !important;
-        transform: scale(1.1) !important;
+        transform: scale(1.05) !important;
     }
     button[key*="_btn_back"] span[data-testid="stIconMaterial"],
     button[key*="_btn_home"] span[data-testid="stIconMaterial"],
@@ -145,54 +187,6 @@ GLOBAL_CSS = """
     button[key*="_btn_feedback"]:hover span[data-testid="stIconMaterial"],
     button[key*="nav_"]:hover span[data-testid="stIconMaterial"] {
         color: #2563eb !important;
-    }
-
-    /* Target the Nav Header wrapper: STRICT NO-STACK FLEX ROW */
-    div:has(> .nav-left-cluster),
-    div:has(> .nav-right-cluster) {
-        display: flex !important;
-        align-items: center !important;
-    }
-    .nav-left-cluster {
-        display: inline-flex !important;
-        flex-direction: row !important;
-        align-items: center !important;
-        gap: 6px !important;
-    }
-    .nav-right-cluster {
-        display: flex !important;
-        flex-direction: row !important;
-        justify-content: flex-end !important;
-        align-items: center !important;
-        width: 100% !important;
-    }
-
-    /* Force the parent horizontal block of nav to ALWAYS stay a horizontal split row */
-    div[data-testid="stHorizontalBlock"]:has(.nav-left-cluster) {
-        display: flex !important;
-        flex-direction: row !important;
-        flex-wrap: nowrap !important;
-        justify-content: space-between !important;
-        align-items: center !important;
-        width: 100% !important;
-        margin-bottom: 8px !important;
-    }
-    div[data-testid="stHorizontalBlock"]:has(.nav-left-cluster) > div[data-testid="column"] {
-        width: auto !important;
-        min-width: 0 !important;
-        flex: 1 1 50% !important;
-    }
-    div[data-testid="stHorizontalBlock"]:has(.nav-left-cluster) div[data-testid="stHorizontalBlock"] {
-        display: inline-flex !important;
-        flex-direction: row !important;
-        flex-wrap: nowrap !important;
-        gap: 6px !important;
-        width: auto !important;
-    }
-    div[data-testid="stHorizontalBlock"]:has(.nav-left-cluster) div[data-testid="stHorizontalBlock"] > div[data-testid="column"] {
-        width: auto !important;
-        min-width: 0 !important;
-        flex: 0 0 auto !important;
     }
 
     div[data-testid="stRadio"], 
