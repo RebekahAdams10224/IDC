@@ -21,15 +21,15 @@ def render_mood_screen():
         unsafe_allow_html=True,
     )
 
-    # Side-by-side Checkboxes for Service Type (50/50 responsive row)
-    c1, c2 = st.columns([1, 1])
+    # Clean, concise side-by-side checkboxes that fit comfortably on all mobile screens
+    c1, c2 = st.columns(2)
     with c1:
         st.session_state.only_dine_in = st.checkbox(
-            "🍽️ Sit-down only", value=st.session_state.only_dine_in
+            "🍽️ Sit-down", value=st.session_state.only_dine_in
         )
     with c2:
         st.session_state.only_fast_food = st.checkbox(
-            "⚡ Quick bite only", value=st.session_state.only_fast_food
+            "⚡ Quick bite", value=st.session_state.only_fast_food
         )
 
     # Price Multi-Select
