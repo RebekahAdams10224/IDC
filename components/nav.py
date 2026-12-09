@@ -117,34 +117,28 @@ def render_feedback_dialog():
 def render_header_nav(key=None, key_prefix="nav"):
     """
     Renders borderless Back and Home on the left, and Feedback on the right.
-    Uses native Streamlit buttons tagged with CSS classes so clicks work immediately
-    and never stack.
+    Does NOT use st.columns(), guaranteeing that mobile responsive engines
+    can NEVER stack these buttons vertically.
     """
     prefix = key or key_prefix
     has_history = bool(st.session_state.get("history", []))
 
-    # Single custom horizontal container
-    st.markdown('<div class="header-nav-row">', unsafe_allow_html=True)
-    c_left, _, c_right = st.columns([2, 5, 1])
+    # Single flex container: left buttons clustered, feedback on right
+    st.markdown('<div class="nav-bar-flex">', unsafe_allow_html=True)
 
-    with c_left:
-        sub_cols = st.columns([1, 1]) if has_history else [st.container()]
-        if has_history:
-            with sub_cols[0]:
-                if st.button("", icon=":material/arrow_back:", key=f"{prefix}_back_btn", help="Go Back"):
-                    go_back()
-                    st.rerun()
-            with sub_cols[1]:
-                if st.button("", icon=":material/home:", key=f"{prefix}_home_btn", help="Return to Start"):
-                    reset_to_home()
-                    st.rerun()
-        else:
-            if st.button("", icon=":material/home:", key=f"{prefix}_home_btn", help="Return to Start"):
-                reset_to_home()
-                st.rerun()
+    st.markdown('<div class="nav-bar-left">', unsafe_allow_html=True)
+    if has_history:
+        if st.button("", icon=":material/arrow_back:", key=f"{prefix}_back_btn", help="Go Back"):
+            go_back()
+            st.rerun()
+    if st.button("", icon=":material/home:", key=f"{prefix}_home_btn", help="Return to Start"):
+        reset_to_home()
+        st.rerun()
+    st.markdown('</div>', unsafe_allow_html=True)
 
-    with c_right:
-        if st.button("", icon=":material/feedback:", key=f"{prefix}_feedback_btn", help="Send Feedback"):
-            render_feedback_dialog()
+    st.markdown('<div class="nav-bar-right">', unsafe_allow_html=True)
+    if st.button("", icon=":material/feedback:", key=f"{prefix}_feedback_btn", help="Send Feedback"):
+        render_feedback_dialog()
+    st.markdown('</div>', unsafe_allow_html=True)
 
     st.markdown('</div>', unsafe_allow_html=True)
