@@ -1,4 +1,4 @@
-"""Screen 1B: Cuisine Matrix, Filters, & Roll the Dice."""
+"""Screen 1B: Cuisine Matrix, Filters, Live Match Count & Roll the Dice."""
 
 import json
 import random
@@ -20,6 +20,17 @@ def render_mood_screen():
         "<h2>🍽️ What's the Mood?</h2></div>",
         unsafe_allow_html=True,
     )
+
+    # Sync URL parameter grid_data if set (before computing pool)
+    if "grid_data" in st.query_params:
+        try:
+            raw_param = st.query_params.get("grid_data", "{}")
+            parsed = json.loads(raw_param)
+            for k, v in parsed.items():
+                if k in ALL_CUISINES:
+                    st.session_state.cuisine_states[k] = int(v)
+        except Exception:
+            pass
 
     # Service Checkboxes
     c1, c2 = st.columns(2)
@@ -67,7 +78,7 @@ def render_mood_screen():
 
     render_cuisine_grid()
 
-    # Sync URL parameter grid_data if set
+    # Re-sync if changed
     if "grid_data" in st.query_params:
         try:
             raw_param = st.query_params.get("grid_data", "{}")
@@ -78,15 +89,60 @@ def render_mood_screen():
         except Exception:
             pass
 
-    st.markdown("<div style='margin-top: 14px;'></div>", unsafe_allow_html=True)
+    # ------------------------------------------------------------------
+    # Dynamic Live Match Counter
+    # ------------------------------------------------------------------
+    current_pool = get_filtered_pool_for_duel()
+    match_count = len(current_pool)
 
-    # Row 1: Primary Duel Action
-    if st.button("⚔️ Duel Selected!", type="primary", use_container_width=True):
+    if match_count >= 2:
+        counter_badge_html = (
+            f"<div style='text-align: center; margin-top: 14px; margin-bottom: 8px;'>"
+            f"<span style='background-color: #ecfdf5; color: #047857; border: 1px solid #a7f3d0; "
+            f"padding: 6px 14px; border-radius: 9999px; font-size: 0.90rem; font-weight: 700; display: inline-flex; align-items: center; gap: 6px;'>"
+            f"✨ <b>{match_count}</b> restaurants match your vibe"
+            f"</span>"
+            f"</div>"
+        )
+    elif match_count == 1:
+        counter_badge_html = (
+            f"<div style='text-align: center; margin-top: 14px; margin-bottom: 8px;'>"
+            f"<span style='background-color: #fefce8; color: #a16207; border: 1px solid #fef08a; "
+            f"padding: 6px 14px; border-radius: 9999px; font-size: 0.88rem; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;'>"
+            f"⚠️ Only 1 restaurant found — add another or loosen filters to duel"
+            f"</span>"
+            f"</div>"
+        )
+    else:
+        counter_badge_html = (
+            f"<div style='text-align: center; margin-top: 14px; margin-bottom: 8px;'>"
+            f"<span style='background-color: #fef2f2; color: #b91c1c; border: 1px solid #fecaca; "
+            f"padding: 6px 14px; border-radius: 9999px; font-size: 0.88rem; font-weight: 600; display: inline-flex; align-items: center; gap: 6px;'>"
+            f"🚫 No restaurants match all filters — try broadening your budget or cuisines"
+            f"</span>"
+            f"</div>"
+        )
+
+    st.markdown(counter_badge_html, unsafe_allow_html=True)
+
+    # ------------------------------------------------------------------
+    # Action Buttons
+    # ------------------------------------------------------------------
+    duel_button_label = (
+        f"⚔️ Duel {min(6, match_count)} Spots!" if match_count >= 2 else "⚔️ Duel (Needs 2+ Spots)"
+    )
+
+    if st.button(
+        duel_button_label,
+        type="primary",
+        use_container_width=True,
+        disabled=match_count < 2,
+    ):
         st.session_state.is_dice_roll = False
         success = start_duel_from_pool()
         if not success:
             st.error(
-                "Not enough open restaurants matched your selections within your drive time! Try increasing drive time or budget."
+                "Not enough open restaurants matched your selections! Try increasing drive time or budget."
             )
         else:
             navigate_to("duel")
@@ -99,24 +155,22 @@ def render_mood_screen():
             "🎲 Roll the Dice",
             key="btn_roll_dice",
             use_container_width=True,
-            help="Randomly selects a restaurant meeting your identified preferences",
+            disabled=match_count == 0,
+            help="Randomly selects one restaurant from the matching spots",
         ):
-            matched = get_filtered_pool_for_duel()
-            if not matched:
-                st.error("No restaurants matched your filters! Try relaxing your selections.")
-            else:
-                st.session_state.is_dice_roll = True
-                st.session_state.filtered_dice_pool = matched
-                st.session_state.duel_champion = random.choice(matched)
-                navigate_to("winner")
-                st.rerun()
+            st.session_state.is_dice_roll = True
+            st.session_state.filtered_dice_pool = current_pool
+            st.session_state.duel_champion = random.choice(current_pool)
+            navigate_to("winner")
+            st.rerun()
 
     with c_list:
         if st.button(
-            "Skip to List ➡️",
+            f"View All ({match_count}) ➡️",
             key="btn_skip_to_list",
             use_container_width=True,
-            help="View all restaurants matching these filters without dueling",
+            disabled=match_count == 0,
+            help="View all restaurants matching these filters in directory format",
         ):
             navigate_to("filtered_list")
             st.rerun()
