@@ -159,28 +159,20 @@ GLOBAL_CSS = """
         margin-bottom: 12px;
     }
 
-    /* Duel Columns Flex Layout: equal-height cards matched to taller child */
-    div[data-testid="stHorizontalBlock"]:has(.food-duel-card) {
-        align-items: stretch !important;
-    }
-    div[data-testid="stHorizontalBlock"]:has(.food-duel-card) > div[data-testid="column"] {
-        display: flex !important;
-        flex-direction: column !important;
-        justify-content: space-between !important;
-    }
-
+    /* Duel Card Styling */
     .food-duel-card {
         background: #ffffff;
         border-radius: 18px;
         padding: 18px 16px;
         border: 1px solid #edeef0;
         box-shadow: 0 4px 15px rgba(0,0,0,0.04);
-        flex: 1 1 auto;
         display: flex;
         flex-direction: column;
-        justify-content: flex-start;
+        justify-content: space-between;
         box-sizing: border-box;
-        margin-bottom: 10px;
+        margin-bottom: 8px;
+        min-height: 250px;
+        transition: min-height 0.1s ease;
     }
 
     .badge {
