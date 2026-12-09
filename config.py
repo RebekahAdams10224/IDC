@@ -159,7 +159,7 @@ GLOBAL_CSS = """
         margin-bottom: 12px;
     }
 
-    /* Duel Card Styling */
+    /* Fixed Duel Card Baseline */
     .food-duel-card {
         background: #ffffff;
         border-radius: 18px;
@@ -168,22 +168,21 @@ GLOBAL_CSS = """
         box-shadow: 0 4px 15px rgba(0,0,0,0.04);
         display: flex;
         flex-direction: column;
-        justify-content: space-between;
+        justify-content: flex-start;
         box-sizing: border-box;
         margin-bottom: 8px;
-        min-height: 250px;
-        transition: min-height 0.1s ease;
+        min-height: 295px;
     }
 
     .badge {
         display: inline-block;
-        padding: 5px 9px;
+        padding: 4px 8px;
         border-radius: 8px;
         font-size: 0.76rem;
         font-weight: 600;
         line-height: 1.25;
-        margin-right: 5px;
-        margin-bottom: 6px;
+        margin-right: 4px;
+        margin-bottom: 4px;
         background-color: #f0f2f5;
         color: #4b5563;
         vertical-align: middle;
