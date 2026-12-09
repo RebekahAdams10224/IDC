@@ -6,6 +6,7 @@ import streamlit as st
 def compute_comparison_badges(r, opponent):
     """
     Compares `r` against `opponent` and returns highlight pills for advantages.
+    Accounts for review count credibility before awarding rating advantages.
     Only computes and displays when actively on the 'duel' screen.
     """
     if st.session_state.get("screen") != "duel" or not opponent:
@@ -13,27 +14,54 @@ def compute_comparison_badges(r, opponent):
 
     badges = []
 
+    r_time = r.get("drive_time", 0)
+    opp_time = opponent.get("drive_time", 0)
+
+    r_rating = float(r.get("rating", 0) or 0)
+    opp_rating = float(opponent.get("rating", 0) or 0)
+
+    r_revs = int(r.get("reviews", 0) or 0)
+    opp_revs = int(opponent.get("reviews", 0) or 0)
+
     # 1. Drive Time advantage (at least 2 mins closer)
-    time_diff = opponent.get("drive_time", 0) - r.get("drive_time", 0)
+    time_diff = opp_time - r_time
     if time_diff >= 2:
         badges.append(f"🚗 {time_diff}m closer")
 
-    # 2. Rating advantage (at least 0.2 difference)
-    rating_diff = round(r.get("rating", 0) - opponent.get("rating", 0), 1)
-    if rating_diff >= 0.2:
-        badges.append(f"⭐ Higher rated (+{rating_diff})")
+    # 2. Credibility-Weighted Rating Advantage
+    # Bayesian smoothed rating: R_adj = (v / (v + m)) * R + (m / (v + m)) * C
+    # m = minimum review weight threshold (30), C = assumed baseline rating (4.2)
+    m = 30.0
+    c_prior = 4.2
+    r_bayes = ((r_revs / (r_revs + m)) * r_rating) + ((m / (r_revs + m)) * c_prior) if (r_revs + m) > 0 else r_rating
+    opp_bayes = ((opp_revs / (opp_revs + m)) * opp_rating) + ((m / (opp_revs + m)) * c_prior) if (opp_revs + m) > 0 else opp_rating
 
-    # 3. Price advantage
+    rating_diff = round(r_rating - opp_rating, 1)
+
+    # Both credible enough (or r has higher bayesian rating with adequate sample)
+    if r_bayes - opp_bayes >= 0.18 and r_revs >= 20:
+        if opp_revs < 20 and r_revs >= 100:
+            badges.append(f"⭐ Proven {r_rating:.1f} ({r_revs:,} reviews)")
+        else:
+            badges.append(f"⭐ Higher rated (+{rating_diff})")
+    elif r_rating >= opp_rating and r_revs >= 300 and opp_revs < 50:
+        # High confidence vs unvetted spot with similar star rating
+        badges.append(f"⭐ Proven {r_rating:.1f} ({r_revs:,} reviews)")
+
+    # 3. Popularity / Review Volume Advantage
+    # Only award if r has significantly more social proof (at least 2.5x more reviews and 200+ total)
+    if r_revs >= 200 and r_revs >= (opp_revs * 2.5):
+        if r_revs >= 1000:
+            badges.append(f"🔥 {r_revs:,}+ reviews")
+        else:
+            badges.append(f"🔥 +{r_revs - opp_revs:,} reviews")
+
+    # 4. Price advantage
     price_ranks = {"$": 1, "$$": 2, "$$$": 3, "$$$$": 4}
     r_price_rank = price_ranks.get(r.get("price", "$$"), 2)
     opp_price_rank = price_ranks.get(opponent.get("price", "$$"), 2)
     if opp_price_rank > r_price_rank:
         badges.append("💲 Cheaper")
-
-    # 4. Review count advantage (at least 150 more reviews)
-    rev_diff = r.get("reviews", 0) - opponent.get("reviews", 0)
-    if rev_diff >= 150:
-        badges.append(f"🔥 +{rev_diff} reviews")
 
     return badges
 
