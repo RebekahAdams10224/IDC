@@ -6,7 +6,6 @@ import streamlit as st
 def compute_comparison_badges(r, opponent):
     """
     Compares `r` against `opponent` and returns highlight pills for advantages.
-    Accounts for review count credibility before awarding rating advantages.
     Only computes and displays when actively on the 'duel' screen.
     """
     if st.session_state.get("screen") != "duel" or not opponent:
@@ -28,29 +27,28 @@ def compute_comparison_badges(r, opponent):
     if time_diff >= 2:
         badges.append(f"🚗 {time_diff}m closer")
 
-    # 2. Credibility-Weighted Rating Advantage
-    # Bayesian smoothed rating: R_adj = (v / (v + m)) * R + (m / (v + m)) * C
-    # m = minimum review weight threshold (30), C = assumed baseline rating (4.2)
-    m = 30.0
-    c_prior = 4.2
-    r_bayes = ((r_revs / (r_revs + m)) * r_rating) + ((m / (r_revs + m)) * c_prior) if (r_revs + m) > 0 else r_rating
-    opp_bayes = ((opp_revs / (opp_revs + m)) * opp_rating) + ((m / (opp_revs + m)) * c_prior) if (opp_revs + m) > 0 else opp_rating
-
+    # 2. Rating & Credibility Evaluation
+    # Strictly require raw r_rating > opp_rating to say "Higher rated"
+    # Never claim "Higher rated" if the raw star value is lower or equal.
     rating_diff = round(r_rating - opp_rating, 1)
 
-    # Both credible enough (or r has higher bayesian rating with adequate sample)
-    if r_bayes - opp_bayes >= 0.18 and r_revs >= 20:
-        if opp_revs < 20 and r_revs >= 100:
-            badges.append(f"⭐ Proven {r_rating:.1f} ({r_revs:,} reviews)")
-        else:
+    if rating_diff >= 0.2:
+        # Candidate has higher raw stars.
+        # Only grant "Higher rated" if candidate has a credible baseline of reviews (>= 15)
+        # OR if both are low sample size.
+        if r_revs >= 15 or (r_revs >= opp_revs and opp_revs < 15):
             badges.append(f"⭐ Higher rated (+{rating_diff})")
-    elif r_rating >= opp_rating and r_revs >= 300 and opp_revs < 50:
-        # High confidence vs unvetted spot with similar star rating
-        badges.append(f"⭐ Proven {r_rating:.1f} ({r_revs:,} reviews)")
+    elif rating_diff < 0:
+        # Candidate has lower raw stars, so NEVER call it "Higher rated".
+        # However, if candidate is well-established (e.g. 4.8 with 30+ reviews)
+        # while the opponent is unverified noise (e.g. 5.0 with only 1-5 reviews),
+        # recognize candidate's proven track record:
+        if r_revs >= 25 and opp_revs < 10 and r_rating >= 4.5:
+            badges.append(f"⭐ Proven {r_rating:.1f} ({r_revs} reviews)")
 
     # 3. Popularity / Review Volume Advantage
-    # Only award if r has significantly more social proof (at least 2.5x more reviews and 200+ total)
-    if r_revs >= 200 and r_revs >= (opp_revs * 2.5):
+    # Awarded when candidate has substantial social proof advantage (at least 2.5x more reviews)
+    if r_revs >= 100 and r_revs >= (opp_revs * 2.5):
         if r_revs >= 1000:
             badges.append(f"🔥 {r_revs:,}+ reviews")
         else:
