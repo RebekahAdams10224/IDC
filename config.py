@@ -110,10 +110,10 @@ GLOBAL_CSS = """
     button[key*="nav_home_"],
     button[key*="nav_feedback_"],
     button[key*="nav_"] {
-        height: 36px !important;
-        width: 36px !important;
-        min-height: 36px !important;
-        min-width: 36px !important;
+        height: 34px !important;
+        width: 34px !important;
+        min-height: 34px !important;
+        min-width: 34px !important;
         padding: 0 !important;
         margin: 0 !important;
         background: transparent !important;
@@ -136,7 +136,7 @@ GLOBAL_CSS = """
     button[key*="_btn_home"] span[data-testid="stIconMaterial"],
     button[key*="_btn_feedback"] span[data-testid="stIconMaterial"],
     button[key*="nav_"] span[data-testid="stIconMaterial"] {
-        font-size: 26px !important;
+        font-size: 24px !important;
         color: #9ca3af !important;
         line-height: 1 !important;
     }
@@ -147,26 +147,42 @@ GLOBAL_CSS = """
         color: #2563eb !important;
     }
 
-    /* Force mobile non-stacking for the header navigation bar container */
-    .nav-bar-container {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        width: 100%;
-        margin-bottom: 8px;
+    /* Tight grouping for left nav buttons (Back & Home) */
+    div[data-testid="stHorizontalBlock"]:has(button[key*="nav_"]) {
+        display: flex !important;
+        flex-direction: row !important;
+        flex-wrap: nowrap !important;
+        align-items: center !important;
+        justify-content: space-between !important;
+        margin-bottom: 6px !important;
     }
 
-    /* Unconditional Mobile Row Rules: completely neutralize mobile column stacking */
+    div[data-testid="stHorizontalBlock"]:has(button[key*="nav_"]) > div[data-testid="column"]:first-child {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        gap: 4px !important;
+        flex: 0 0 auto !important;
+        width: auto !important;
+    }
+
+    div[data-testid="stHorizontalBlock"]:has(button[key*="nav_"]) > div[data-testid="column"]:last-child {
+        display: flex !important;
+        flex-direction: row !important;
+        align-items: center !important;
+        justify-content: flex-end !important;
+        flex: 0 0 auto !important;
+        width: auto !important;
+    }
+
     @media screen and (max-width: 768px) {
-        [data-testid="stHorizontalBlock"] {
+        div[data-testid="stHorizontalBlock"]:has(button[key*="nav_"]) {
             flex-direction: row !important;
             flex-wrap: nowrap !important;
         }
-        [data-testid="stColumn"],
-        [data-testid="column"] {
+        div[data-testid="stHorizontalBlock"]:has(button[key*="nav_"]) > div[data-testid="column"] {
             width: auto !important;
             min-width: 0 !important;
-            flex: 1 1 auto !important;
         }
     }
 
