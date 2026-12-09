@@ -143,18 +143,20 @@ GLOBAL_CSS = """
     }
 
     /* ------------------------------------------------------------- */
-    /* SERVICE CHECKBOXES: INLINE FLEX CONTAINER (ZERO COLUMNS)      */
+    /* FORCE THE TWO CHECKBOX CONTAINERS TO SIT INLINE SIDE-BY-SIDE  */
     /* ------------------------------------------------------------- */
-    div:has(> .checkbox-row-container) {
-        margin-bottom: 8px !important;
-    }
-
-    /* Target the container holding the two checkboxes */
-    div[data-testid="stVerticalBlock"]:has(> div > div > .checkbox-row-container) > div[data-testid="stElementContainer"]:has(div[data-testid="stCheckbox"]) {
+    div[data-testid="stElementContainer"]:has(div[data-testid="stCheckbox"]:has(input[aria-label*="Sit-down"])),
+    div[data-testid="stElementContainer"]:has(div[data-testid="stCheckbox"]:has(input[aria-label*="Quick bite"])) {
         display: inline-block !important;
         width: auto !important;
-        margin-right: 18px !important;
         vertical-align: middle !important;
+        margin-right: 18px !important;
+        margin-bottom: 4px !important;
+    }
+
+    div[data-testid="stCheckbox"] {
+        display: inline-flex !important;
+        width: auto !important;
     }
 
     div[data-testid="stCheckbox"] label {
@@ -164,10 +166,11 @@ GLOBAL_CSS = """
         padding: 0 !important;
         margin: 0 !important;
         cursor: pointer !important;
+        width: auto !important;
     }
 
     div[data-testid="stCheckbox"] label p {
-        font-size: 0.90rem !important;
+        font-size: 0.88rem !important;
         font-weight: 500 !important;
         margin: 0 !important;
         white-space: nowrap !important;
