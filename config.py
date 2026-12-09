@@ -72,7 +72,7 @@ PRICE_HIERARCHY = ["$", "$$", "$$$", "$$$$"]
 GLOBAL_CSS = """
 <style>
     .block-container {
-        padding-top: 2.8rem !important;
+        padding-top: 2.5rem !important;
         padding-bottom: 2rem !important;
         max-width: 480px;
         margin: auto;
@@ -110,13 +110,12 @@ GLOBAL_CSS = """
     button[key*="nav_home_"],
     button[key*="nav_feedback_"],
     button[key*="nav_"] {
-        height: 32px !important;
-        width: 32px !important;
-        min-height: 32px !important;
-        min-width: 32px !important;
+        height: 36px !important;
+        width: 36px !important;
+        min-height: 36px !important;
+        min-width: 36px !important;
         padding: 0 !important;
         margin: 0 !important;
-        margin-bottom: 8px !important;
         background: transparent !important;
         border: none !important;
         box-shadow: none !important;
@@ -148,47 +147,26 @@ GLOBAL_CSS = """
         color: #2563eb !important;
     }
 
-    /* ------------------------------------------------------------- */
-    /* FORCE NO STACKING ON MOBILE FOR NAV & CHECKBOXES             */
-    /* Overrides Streamlit's @media (max-width: 640px) breakpoints  */
-    /* ------------------------------------------------------------- */
-    @media (max-width: 768px) {
-        /* Force Header Navigation Row to stay side-by-side */
-        div[data-testid="stHorizontalBlock"]:has(button[key*="nav_"]),
-        div[data-testid="stHorizontalBlock"]:has(button[key*="_btn_home"]),
-        div[data-testid="stHorizontalBlock"]:has(button[key*="_btn_feedback"]) {
-            display: flex !important;
+    /* Force mobile non-stacking for the header navigation bar container */
+    .nav-bar-container {
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        width: 100%;
+        margin-bottom: 8px;
+    }
+
+    /* Unconditional Mobile Row Rules: completely neutralize mobile column stacking */
+    @media screen and (max-width: 768px) {
+        [data-testid="stHorizontalBlock"] {
             flex-direction: row !important;
             flex-wrap: nowrap !important;
-            align-items: center !important;
-            justify-content: space-between !important;
-            width: 100% !important;
         }
-        div[data-testid="stHorizontalBlock"]:has(button[key*="nav_"]) > div[data-testid="column"],
-        div[data-testid="stHorizontalBlock"]:has(button[key*="_btn_home"]) > div[data-testid="column"],
-        div[data-testid="stHorizontalBlock"]:has(button[key*="_btn_feedback"]) > div[data-testid="column"] {
+        [data-testid="stColumn"],
+        [data-testid="column"] {
             width: auto !important;
             min-width: 0 !important;
-            flex: 0 0 auto !important;
-        }
-
-        /* Force Service Checkboxes to stay side-by-side */
-        div[data-testid="stHorizontalBlock"]:has(div[data-testid="stCheckbox"]) {
-            display: flex !important;
-            flex-direction: row !important;
-            flex-wrap: nowrap !important;
-            align-items: center !important;
-            gap: 12px !important;
-            width: 100% !important;
-        }
-        div[data-testid="stHorizontalBlock"]:has(div[data-testid="stCheckbox"]) > div[data-testid="column"] {
-            width: 50% !important;
-            min-width: 0 !important;
-            flex: 1 1 50% !important;
-        }
-        div[data-testid="stHorizontalBlock"]:has(div[data-testid="stCheckbox"]) label p {
-            font-size: 0.86rem !important;
-            white-space: nowrap !important;
+            flex: 1 1 auto !important;
         }
     }
 
