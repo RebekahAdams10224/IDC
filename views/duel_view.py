@@ -1,4 +1,4 @@
-"""Screen 2: Head-to-Head Side-by-Side Elimination Showdowns with Relative Comparisons."""
+"""Screen 2: Head-to-Head Side-by-Side Elimination Showdowns with Equal-Height Comparison Cards."""
 
 import streamlit as st
 from components.nav import render_header_nav
@@ -18,7 +18,7 @@ def compute_comparisons(r_a, r_b):
     t_b = r_b.get("drive_time", 10)
     diff_t = t_b - t_a
     if diff_t > 0:
-        badges.append(f'<span class="badge badge-win">🚗 {diff_t} min closer</span>')
+        badges.append(f'<span class="badge badge-win">🚗 {diff_t}m closer</span>')
 
     # 2. Rating Delta
     rate_a = round(float(r_a.get("rating", 4.0)), 1)
@@ -48,33 +48,46 @@ def compute_comparisons(r_a, r_b):
 
 
 def render_duel_card(r, comp_badges):
-    """Renders a standalone competitor card with comparison advantage chips."""
+    """Renders a pixel-uniform card so both sides align seamlessly with their action buttons."""
     meal_badges = "".join(
         [
             f'<span class="badge badge-meal">{m}</span>'
-            for m in r.get("meal_types", [r.get("meal_type", "")])
+            for m in r.get("meal_types", [r.get("meal_type", "")])[:2]
             if m
         ]
     )
     diff_chips_html = (
-        f'<div style="margin-top: 8px; margin-bottom: 6px;">{"".join(comp_badges)}</div>'
+        f'{"".join(comp_badges)}'
         if comp_badges
-        else '<div style="min-height: 28px;"></div>'
+        else '<span style="color: #94a3b8; font-size: 0.78rem; font-style: italic;">Even matchup</span>'
     )
 
     card_html = (
-        f'<div class="food-card">'
-        f'<div>'
-        f'<div style="margin-bottom: 6px;">'
+        f'<div class="food-duel-card">'
+        # Top Tags Row (fixed height)
+        f'<div style="height: 32px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis;">'
         f'<span class="badge badge-primary">{r.get("cuisine", "")}</span>'
         f'{meal_badges}'
         f'<span class="badge">{r.get("price", "$$")}</span>'
         f'</div>'
-        f'<h3 style="margin-top: 4px; margin-bottom: 4px; color: #0f172a; font-weight: 700; font-size: 1.18rem; min-height: 2.8rem; line-height: 1.3;">{r.get("name", "")}</h3>'
-        f'<p style="color: #475569; font-size: 0.84rem; font-weight: 500; margin-bottom: 4px;">🚗 {r.get("drive_time", 10)} mins • ⭐ {r.get("rating", 4.3)} ({r.get("reviews", 100)})</p>'
+        # Restaurant Title (fixed 2-line clamp height)
+        f'<h3 style="margin-top: 6px; margin-bottom: 4px; color: #0f172a; font-weight: 700; font-size: 1.15rem; '
+        f'height: 48px; line-height: 1.25; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;">'
+        f'{r.get("name", "")}'
+        f'</h3>'
+        # Stats Line
+        f'<p style="color: #475569; font-size: 0.83rem; font-weight: 500; margin-bottom: 6px; height: 18px; overflow: hidden;">'
+        f'🚗 {r.get("drive_time", 10)} mins • ⭐ {r.get("rating", 4.3)} ({r.get("reviews", 100)})'
+        f'</p>'
+        # Comparison Slot (fixed height ensures equal vertical alignment)
+        f'<div style="height: 30px; display: flex; align-items: center; overflow: hidden; margin-bottom: 6px;">'
         f'{diff_chips_html}'
-        f'<p style="font-size: 0.88rem; color: #334155; line-height: 1.4; margin-bottom: 0;">{r.get("desc", "")}</p>'
         f'</div>'
+        # Description (clamped to 3 lines)
+        f'<p style="font-size: 0.86rem; color: #334155; line-height: 1.35; margin-bottom: 0; '
+        f'display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden;">'
+        f'{r.get("desc", "")}'
+        f'</p>'
         f'</div>'
     )
     st.markdown(card_html, unsafe_allow_html=True)
