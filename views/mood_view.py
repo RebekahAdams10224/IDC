@@ -21,16 +21,15 @@ def render_mood_screen():
         unsafe_allow_html=True,
     )
 
-    # Clean, concise side-by-side checkboxes that fit comfortably on all mobile screens
-    c1, c2 = st.columns(2)
-    with c1:
-        st.session_state.only_dine_in = st.checkbox(
-            "🍽️ Sit-down", value=st.session_state.only_dine_in
-        )
-    with c2:
-        st.session_state.only_fast_food = st.checkbox(
-            "⚡ Quick bite", value=st.session_state.only_fast_food
-        )
+    # ZERO-COLUMN INLINE CHECKBOXES: Cannot jump, snap, or cut off
+    st.markdown('<div class="checkbox-row-container">', unsafe_allow_html=True)
+    st.session_state.only_dine_in = st.checkbox(
+        "🍽️ Sit-down", value=st.session_state.only_dine_in, key="chk_dine_in"
+    )
+    st.session_state.only_fast_food = st.checkbox(
+        "⚡ Quick bite", value=st.session_state.only_fast_food, key="chk_fast_food"
+    )
+    st.markdown('</div>', unsafe_allow_html=True)
 
     # Price Multi-Select
     st.session_state.budget = st.multiselect(
