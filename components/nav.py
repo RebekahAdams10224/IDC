@@ -118,32 +118,24 @@ def render_header_nav(key=None, key_prefix="nav"):
     """
     Renders borderless Back (⬅️) and Home (🏠) navigation controls on the left,
     and a Feedback (💬) button aligned on the far right.
-    Uses a 2-group layout to prevent mobile column stacking.
     """
     prefix = key or key_prefix
     has_history = bool(st.session_state.get("history", []))
 
-    # Two columns: Left (Back & Home) and Right (Feedback)
-    col_left, col_right = st.columns([8, 2])
+    # 4 columns with exact width ratios
+    col_back, col_home, col_spacer, col_feedback = st.columns([1, 1, 8, 1])
 
-    with col_left:
-        # Render Back and Home inline next to each other
-        btn_cols = st.columns([1, 1, 6]) if has_history else st.columns([1, 7])
+    with col_back:
         if has_history:
-            with btn_cols[0]:
-                if st.button("", icon=":material/arrow_back:", key=f"{prefix}_back_btn", help="Go Back"):
-                    go_back()
-                    st.rerun()
-            with btn_cols[1]:
-                if st.button("", icon=":material/home:", key=f"{prefix}_home_btn", help="Return to Start"):
-                    reset_to_home()
-                    st.rerun()
-        else:
-            with btn_cols[0]:
-                if st.button("", icon=":material/home:", key=f"{prefix}_home_btn", help="Return to Start"):
-                    reset_to_home()
-                    st.rerun()
+            if st.button("", icon=":material/arrow_back:", key=f"{prefix}_back_btn", help="Go Back"):
+                go_back()
+                st.rerun()
 
-    with col_right:
+    with col_home:
+        if st.button("", icon=":material/home:", key=f"{prefix}_home_btn", help="Return to Start"):
+            reset_to_home()
+            st.rerun()
+
+    with col_feedback:
         if st.button("", icon=":material/feedback:", key=f"{prefix}_feedback_btn", help="Send Feedback"):
             render_feedback_dialog()
