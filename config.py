@@ -157,11 +157,24 @@ GLOBAL_CSS = """
         border: 1px solid #edeef0;
         box-shadow: 0 4px 15px rgba(0,0,0,0.04);
         margin-bottom: 12px;
-        height: 100%;
+    }
+
+    /* Fixed-Height Showdown Duel Cards */
+    .food-duel-card {
+        background: #ffffff;
+        border-radius: 18px;
+        padding: 16px;
+        border: 1px solid #edeef0;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.04);
+        height: 275px;
+        box-sizing: border-box;
         display: flex;
         flex-direction: column;
-        justify-content: space-between;
+        justify-content: flex-start;
+        overflow: hidden;
+        margin-bottom: 8px;
     }
+
     .badge {
         display: inline-block;
         padding: 4px 8px;
