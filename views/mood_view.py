@@ -21,23 +21,16 @@ def render_mood_screen():
         unsafe_allow_html=True,
     )
 
-    # Responsive 50/50 Service Format Pills
-    default_formats = []
-    if st.session_state.only_dine_in:
-        default_formats.append("🍽️ Sit-down only")
-    if st.session_state.only_fast_food:
-        default_formats.append("⚡ Quick bite only")
-
-    selected_formats = st.pills(
-        "Service Format",
-        options=["🍽️ Sit-down only", "⚡ Quick bite only"],
-        selection_mode="multi",
-        default=default_formats,
-        label_visibility="collapsed",
-    )
-
-    st.session_state.only_dine_in = "🍽️ Sit-down only" in selected_formats
-    st.session_state.only_fast_food = "⚡ Quick bite only" in selected_formats
+    # Side-by-side Checkboxes for Service Type (50/50 responsive row)
+    c1, c2 = st.columns([1, 1])
+    with c1:
+        st.session_state.only_dine_in = st.checkbox(
+            "🍽️ Sit-down only", value=st.session_state.only_dine_in
+        )
+    with c2:
+        st.session_state.only_fast_food = st.checkbox(
+            "⚡ Quick bite only", value=st.session_state.only_fast_food
+        )
 
     # Price Multi-Select
     st.session_state.budget = st.multiselect(
