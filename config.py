@@ -142,41 +142,6 @@ GLOBAL_CSS = """
         line-height: 1 !important;
     }
 
-    /* ------------------------------------------------------------- */
-    /* FORCE THE TWO CHECKBOX CONTAINERS TO SIT INLINE SIDE-BY-SIDE  */
-    /* ------------------------------------------------------------- */
-    div[data-testid="stElementContainer"]:has(div[data-testid="stCheckbox"]:has(input[aria-label*="Sit-down"])),
-    div[data-testid="stElementContainer"]:has(div[data-testid="stCheckbox"]:has(input[aria-label*="Quick bite"])) {
-        display: inline-block !important;
-        width: auto !important;
-        vertical-align: middle !important;
-        margin-right: 18px !important;
-        margin-bottom: 4px !important;
-    }
-
-    div[data-testid="stCheckbox"] {
-        display: inline-flex !important;
-        width: auto !important;
-    }
-
-    div[data-testid="stCheckbox"] label {
-        display: inline-flex !important;
-        align-items: center !important;
-        gap: 6px !important;
-        padding: 0 !important;
-        margin: 0 !important;
-        cursor: pointer !important;
-        width: auto !important;
-    }
-
-    div[data-testid="stCheckbox"] label p {
-        font-size: 0.88rem !important;
-        font-weight: 500 !important;
-        margin: 0 !important;
-        white-space: nowrap !important;
-        line-height: 1 !important;
-    }
-
     div[data-testid="stRadio"], 
     div[data-testid="stSlider"],
     hr {
