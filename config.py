@@ -159,32 +159,42 @@ GLOBAL_CSS = """
         margin-bottom: 12px;
     }
 
-    /* Fixed-Height Showdown Duel Cards */
+    /* Duel Columns Flex Layout: equal-height cards matched to taller child */
+    div[data-testid="stHorizontalBlock"]:has(.food-duel-card) {
+        align-items: stretch !important;
+    }
+    div[data-testid="stHorizontalBlock"]:has(.food-duel-card) > div[data-testid="column"] {
+        display: flex !important;
+        flex-direction: column !important;
+        justify-content: space-between !important;
+    }
+
     .food-duel-card {
         background: #ffffff;
         border-radius: 18px;
-        padding: 16px;
+        padding: 18px 16px;
         border: 1px solid #edeef0;
         box-shadow: 0 4px 15px rgba(0,0,0,0.04);
-        height: 275px;
-        box-sizing: border-box;
+        flex: 1 1 auto;
         display: flex;
         flex-direction: column;
         justify-content: flex-start;
-        overflow: hidden;
-        margin-bottom: 8px;
+        box-sizing: border-box;
+        margin-bottom: 10px;
     }
 
     .badge {
         display: inline-block;
-        padding: 4px 8px;
+        padding: 5px 9px;
         border-radius: 8px;
         font-size: 0.76rem;
         font-weight: 600;
-        margin-right: 4px;
-        margin-bottom: 4px;
+        line-height: 1.25;
+        margin-right: 5px;
+        margin-bottom: 6px;
         background-color: #f0f2f5;
         color: #4b5563;
+        vertical-align: middle;
     }
     .badge-primary {
         background-color: #eff6ff;
