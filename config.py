@@ -142,6 +142,57 @@ GLOBAL_CSS = """
         line-height: 1 !important;
     }
 
+    /* ------------------------------------------------------------- */
+    /* RESPONSIVE SERVICE FORMAT PILLS (AUTO 50/50 FIT ON MOBILE)    */
+    /* ------------------------------------------------------------- */
+    div[data-testid="stPills"] {
+        width: 100% !important;
+        margin-bottom: 10px !important;
+    }
+
+    div[data-testid="stPills"] > div {
+        display: flex !important;
+        flex-direction: row !important;
+        flex-wrap: nowrap !important;
+        width: 100% !important;
+        gap: 8px !important;
+    }
+
+    div[data-testid="stPills"] button {
+        flex: 1 1 0% !important;
+        min-width: 0 !important;
+        width: 100% !important;
+        padding: 6px 4px !important;
+        font-size: 0.84rem !important;
+        font-weight: 500 !important;
+        display: inline-flex !important;
+        align-items: center !important;
+        justify-content: center !important;
+        text-align: center !important;
+        white-space: nowrap !important;
+        overflow: hidden !important;
+        text-overflow: ellipsis !important;
+        border-radius: 20px !important;
+    }
+
+    /* Checkbox fallback row styling (if checkboxes are ever used inside horizontal blocks) */
+    div[data-testid="stHorizontalBlock"]:has(div[data-testid="stCheckbox"]) {
+        display: flex !important;
+        flex-direction: row !important;
+        flex-wrap: nowrap !important;
+        gap: 8px !important;
+        width: 100% !important;
+    }
+    div[data-testid="stHorizontalBlock"]:has(div[data-testid="stCheckbox"]) > div[data-testid="column"] {
+        flex: 1 1 50% !important;
+        min-width: 0 !important;
+        max-width: 50% !important;
+    }
+    div[data-testid="stHorizontalBlock"]:has(div[data-testid="stCheckbox"]) label p {
+        font-size: 0.82rem !important;
+        white-space: nowrap !important;
+    }
+
     div[data-testid="stRadio"], 
     div[data-testid="stSlider"],
     hr {
