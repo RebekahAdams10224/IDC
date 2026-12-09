@@ -3,7 +3,42 @@
 import streamlit as st
 
 
-def render_restaurant_card(r):
+def compute_comparison_badges(r, opponent):
+    """
+    Compares `r` against `opponent` and returns highlight pills for advantages.
+    Only computes and displays when actively on the 'duel' screen.
+    """
+    if st.session_state.get("screen") != "duel" or not opponent:
+        return []
+
+    badges = []
+
+    # 1. Drive Time advantage (at least 2 mins closer)
+    time_diff = opponent.get("drive_time", 0) - r.get("drive_time", 0)
+    if time_diff >= 2:
+        badges.append(f"🚗 {time_diff}m closer")
+
+    # 2. Rating advantage (at least 0.2 difference)
+    rating_diff = round(r.get("rating", 0) - opponent.get("rating", 0), 1)
+    if rating_diff >= 0.2:
+        badges.append(f"⭐ Higher rated (+{rating_diff})")
+
+    # 3. Price advantage
+    price_ranks = {"$": 1, "$$": 2, "$$$": 3, "$$$$": 4}
+    r_price_rank = price_ranks.get(r.get("price", "$$"), 2)
+    opp_price_rank = price_ranks.get(opponent.get("price", "$$"), 2)
+    if opp_price_rank > r_price_rank:
+        badges.append("💲 Cheaper")
+
+    # 4. Review count advantage (at least 150 more reviews)
+    rev_diff = r.get("reviews", 0) - opponent.get("reviews", 0)
+    if rev_diff >= 150:
+        badges.append(f"🔥 +{rev_diff} reviews")
+
+    return badges
+
+
+def render_restaurant_card(r, opponent=None):
     meal_badges = "".join(
         [
             f'<span class="badge badge-meal">{m}</span>'
@@ -12,12 +47,19 @@ def render_restaurant_card(r):
         ]
     )
 
+    # Compute comparison badges strictly when in duel view and opponent is supplied
+    adv_badges_list = compute_comparison_badges(r, opponent)
+    comparison_badges_html = "".join(
+        [f'<span class="badge badge-advantage">{badge}</span>' for badge in adv_badges_list]
+    )
+
     card_html = (
         f'<div class="food-card">'
         f'<div style="margin-bottom: 8px;">'
         f'<span class="badge badge-primary">{r.get("cuisine", "")}</span>'
         f'{meal_badges}'
         f'<span class="badge">{r.get("price", "$$")}</span>'
+        f'{comparison_badges_html}'
         f'</div>'
         f'<h3 style="margin-top: 4px; margin-bottom: 4px; color: #0f172a; font-weight: 700; font-size: 1.25rem;">{r.get("name", "")}</h3>'
         f'<p style="color: #475569; font-size: 0.86rem; font-weight: 500; margin-bottom: 8px;">🚗 {r.get("drive_time", 10)} mins away • ⭐ {r.get("rating", 4.3)} ({r.get("reviews", 100)})</p>'
