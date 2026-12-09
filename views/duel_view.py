@@ -1,4 +1,4 @@
-"""Screen 2: Head-to-Head Side-by-Side Elimination Showdowns with Naturally Matching Heights."""
+"""Screen 2: Head-to-Head Side-by-Side Elimination Showdowns with Dynamic Equal Heights."""
 
 import streamlit as st
 from components.nav import render_header_nav
@@ -48,7 +48,7 @@ def compute_comparisons(r_a, r_b):
 
 
 def render_duel_card(r, comp_badges):
-    """Renders a competitor card sized naturally to the larger card without clipping."""
+    """Renders a competitor card whose content flexes naturally."""
     meal_badges = "".join(
         [
             f'<span class="badge badge-meal">{m}</span>'
@@ -113,7 +113,7 @@ def render_duel_screen():
     champ_badges = compute_comparisons(champ, challenger)
     challenger_badges = compute_comparisons(challenger, champ)
 
-    # Side-by-Side Dual Columns matching height
+    # Side-by-Side Dual Columns
     col_champ, col_challenger = st.columns(2, gap="medium")
 
     # Contender A (Champion)
@@ -150,6 +150,29 @@ def render_duel_screen():
             else:
                 st.session_state.screen = "winner"
                 st.rerun()
+
+    # Dynamic Height Sync Script: equalizes card heights to the larger one on every render/resize
+    equalizer_script = """
+    <script>
+    function equalizeDuelCards() {
+        const cards = window.parent.document.querySelectorAll('.food-duel-card');
+        if (cards.length >= 2) {
+            cards.forEach(c => c.style.minHeight = 'auto');
+            let maxHeight = 0;
+            cards.forEach(c => {
+                if (c.offsetHeight > maxHeight) maxHeight = c.offsetHeight;
+            });
+            if (maxHeight > 0) {
+                cards.forEach(c => c.style.minHeight = maxHeight + 'px');
+            }
+        }
+    }
+    setTimeout(equalizeDuelCards, 50);
+    setTimeout(equalizeDuelCards, 200);
+    window.addEventListener('resize', equalizeDuelCards);
+    </script>
+    """
+    st.components.v1.html(equalizer_script, height=0)
 
     st.write("")
     if st.button("🚫 Pass on Both", use_container_width=True):
