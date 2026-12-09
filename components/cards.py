@@ -27,27 +27,24 @@ def compute_comparison_badges(r, opponent):
     if time_diff >= 2:
         badges.append(f"🚗 {time_diff}m closer")
 
-    # 2. Rating & Credibility Evaluation
-    # Strictly require raw r_rating > opp_rating to say "Higher rated"
-    # Never claim "Higher rated" if the raw star value is lower or equal.
+    # 2. Rating Advantage
+    # Any gap >= 0.1 counts, provided the leader isn't an unverified outlier (e.g. 5.0 with <15 reviews vs 25+)
     rating_diff = round(r_rating - opp_rating, 1)
 
-    if rating_diff >= 0.2:
-        # Candidate has higher raw stars.
-        # Only grant "Higher rated" if candidate has a credible baseline of reviews (>= 15)
-        # OR if both are low sample size.
-        if r_revs >= 15 or (r_revs >= opp_revs and opp_revs < 15):
+    if rating_diff >= 0.1:
+        # Don't award "Higher rated" if candidate has < 15 reviews while opponent has 25+
+        is_unvetted_outlier = (r_revs < 15 and opp_revs >= 25)
+        if not is_unvetted_outlier:
             badges.append(f"⭐ Higher rated (+{rating_diff})")
     elif rating_diff < 0:
-        # Candidate has lower raw stars, so NEVER call it "Higher rated".
-        # However, if candidate is well-established (e.g. 4.8 with 30+ reviews)
-        # while the opponent is unverified noise (e.g. 5.0 with only 1-5 reviews),
-        # recognize candidate's proven track record:
+        # If candidate has lower stars, never call it "Higher rated".
+        # But if candidate is well-established (25+ reviews, 4.5+ stars)
+        # while opponent is an unvetted outlier (< 10 reviews), recognize candidate's proven record:
         if r_revs >= 25 and opp_revs < 10 and r_rating >= 4.5:
             badges.append(f"⭐ Proven {r_rating:.1f} ({r_revs} reviews)")
 
     # 3. Popularity / Review Volume Advantage
-    # Awarded when candidate has substantial social proof advantage (at least 2.5x more reviews)
+    # Awarded when candidate has substantial social proof advantage (at least 2.5x more reviews and 100+ total)
     if r_revs >= 100 and r_revs >= (opp_revs * 2.5):
         if r_revs >= 1000:
             badges.append(f"🔥 {r_revs:,}+ reviews")
